@@ -129,6 +129,13 @@ Each feature folder owns its server actions (mutations), queries (reads) and zod
 
 The session logging screen subscribes to Supabase Realtime (Postgres changes on `session_sets`, `session_exercises`, `session_exercise_notes`, filtered by `session_id`) so participants logging on different phones see each other's entries. RLS applies to realtime too.
 
+**Buddy notifications (E05-T06).** `BuddyNotifications` (`src/features/buddies/components/`), mounted once in the `(app)` layout, listens to the signed-in user's `buddy_connections` rows: one channel with two Postgres-changes listeners, `requester_id=eq.<user>` and `addressee_id=eq.<user>` (a filter takes one column; RLS applies on top). Pages stay server-rendered: every change, the tab coming back (`focus` / `visibilitychange`, e.g. a phone waking up) and a re-join after a lost connection call `router.refresh()`, throttled to one per second with a trailing run (`createThrottle()`, `src/lib/utils/`), which updates the request cards, buddy list, Home's pending row and the invite page; `useBuddyConnectionsVersion()` lets client state that isn't server-rendered (the open Add-buddy search) reload too. A new request to the user and an accepted request of theirs also show a toast (`getBuddyNotification()`: payloads are zod-parsed; the user's own actions, declines and deletions show none), once per event (key: row id + status + when it got that status). Rules learnt against the local stack, covered by `tests/db/buddies/buddy-realtime.test.ts`:
+
+- **Join with the user's token.** `subscribeToBuddyConnections()` awaits `realtime.setAuth()` before `channel.subscribe()`: a channel that joins before the Clerk token is set listens as `anon` and receives nothing (or `Error 401` payloads). Afterwards supabase-js asks the `accessToken` callback (Clerk's `getToken()`) on every heartbeat (25 s), so the short-lived Clerk token is renewed on the open socket; the tab coming back also calls `setAuth()` at once.
+- **Deletions need `replica identity full`.** Realtime matches filters on the old row for deletions; with the default identity it only has the primary key, so filtered listeners would never hear of a cancelled request or a removed buddy (and unfiltered ones hear everyone's). With `full` (migration `20261203130000`) a deletion reaches its two users only, still with just the `id` (RLS).
+- **No replay.** Changes made while the socket was down (sleep, offline) are not delivered later; the refresh on return and on re-join covers them, without toasts.
+- **A topic per subscription.** `client.channel(topic)` returns an existing channel with that topic, e.g. one still being removed after a React remount, so every subscription gets its own topic.
+
 ## Environments
 
 | Env | App | DB | Clerk |

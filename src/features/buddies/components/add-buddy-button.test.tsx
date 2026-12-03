@@ -10,6 +10,7 @@ import { renderWithIntl } from "@tests/helpers/render-with-intl";
 import { createTestAccount } from "@tests/helpers/test-account";
 
 import { AddBuddyButton } from "./add-buddy-button";
+import { BuddyConnectionsVersionContext } from "./buddy-connections-version";
 import {
   acceptBuddyRequest,
   cancelBuddyRequest,
@@ -163,6 +164,42 @@ describe("AddBuddyButton", () => {
     expect(
       screen.getByText(noResults, { selector: "p:not([role=status])" }),
     ).toBeVisible();
+  });
+
+  it("searches again, keeping the results, when buddy connections change elsewhere", async () => {
+    vi.mocked(searchUsers)
+      .mockResolvedValueOnce([createResult("none")])
+      .mockResolvedValue([createResult("pending_in")]);
+    const account = createTestAccount();
+    const renderSheet = (version: number) => (
+      <BuddyConnectionsVersionContext value={version}>
+        <AccountContext value={account}>
+          <AddBuddyButton outgoingRequests={[]} inviteCode={null} />
+        </AccountContext>
+      </BuddyConnectionsVersionContext>
+    );
+    const user = userEvent.setup();
+    const { rerender } = renderWithIntl(renderSheet(0), { locale: "en" });
+    await user.click(screen.getByRole("button", { name: "Add buddy" }));
+    await user.type(screen.getByRole("searchbox"), "tomas");
+    expect(
+      await screen.findByRole("button", {
+        name: "Send request to Tomas Žukauskas",
+      }),
+    ).toBeVisible();
+
+    // E05-T06: Tomas sent a request meanwhile (realtime refresh).
+    rerender(renderSheet(1));
+
+    expect(
+      screen.getByRole("list", { name: "People found" }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", {
+        name: "Accept request from Tomas Žukauskas",
+      }),
+    ).toBeVisible();
+    expect(searchUsers).toHaveBeenCalledTimes(2);
   });
 
   it("shows an error with Try again, which searches again", async () => {

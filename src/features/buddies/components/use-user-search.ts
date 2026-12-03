@@ -6,6 +6,7 @@ import { useAccount } from "@/components/common/auth/account-context";
 import { useSupabaseBrowserClient } from "@/components/common/auth/use-supabase-browser-client";
 import { SEARCH_DEBOUNCE_MS } from "@/components/ui/combobox/use-combobox-search";
 
+import { useBuddyConnectionsVersion } from "./buddy-connections-version";
 import { SEARCH_MIN_QUERY_LENGTH, searchUsers } from "../search-users";
 
 import type {
@@ -24,7 +25,9 @@ import type {
  * `anon`, which may not search).
  *
  * After an action, `setRelation()` shows the new relation at once; the next
- * search answer replaces it with the database's.
+ * search answer replaces it with the database's. When a buddy connection
+ * changes elsewhere (E05-T06: a realtime change or the tab coming back),
+ * the search runs again, keeping its results on screen meanwhile.
  */
 export function useUserSearch(query: string): UserSearchState {
   const supabase = useSupabaseBrowserClient();
@@ -34,6 +37,7 @@ export function useUserSearch(query: string): UserSearchState {
     isSignedIn && trimmedQuery.length >= SEARCH_MIN_QUERY_LENGTH;
   const [response, setResponse] = useState<UserSearchResponse | null>(null);
   const [searchCount, setSearchCount] = useState(0);
+  const buddyConnectionsVersion = useBuddyConnectionsVersion();
 
   useEffect(() => {
     if (!isSearchable) return;
@@ -56,8 +60,15 @@ export function useUserSearch(query: string): UserSearchState {
       clearTimeout(timeoutId);
       controller.abort();
     };
-    // `searchCount` only re-runs the search (refresh / retry).
-  }, [isSearchable, supabase, trimmedQuery, searchCount]);
+    // `searchCount` (refresh / retry) and `buddyConnectionsVersion` only
+    // re-run the search.
+  }, [
+    isSearchable,
+    supabase,
+    trimmedQuery,
+    searchCount,
+    buddyConnectionsVersion,
+  ]);
 
   const setRelation = useCallback((userId: string, relation: BuddyRelation) => {
     setResponse(

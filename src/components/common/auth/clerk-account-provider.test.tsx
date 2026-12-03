@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   getToken,
   MOCK_SESSION_TOKEN,
+  MOCK_USER_ID,
   mockSignedInUser,
   openUserProfile,
   signOut,
@@ -46,13 +47,14 @@ describe("ClerkAccountProvider", () => {
     expect(renderAccount()).toBeNull();
   });
 
-  it("passes the Clerk user's name and email, initials instead of Clerk's placeholder image", () => {
+  it("passes the Clerk user's id, name and email, initials instead of Clerk's placeholder image", () => {
     mockSignedInUser({
       displayName: "Jonas Jonaitis",
       email: "jonas+clerk_test@example.com",
     });
 
     expect(renderAccount()).toEqual({
+      id: MOCK_USER_ID,
       name: "Jonas Jonaitis",
       email: "jonas+clerk_test@example.com",
       imageUrl: null,

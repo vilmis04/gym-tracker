@@ -22,7 +22,7 @@ import { createSignInTicket, e2eUser, signInAs } from "./helpers/sign-in";
 // E05-T02: finding a user and sending a buddy request; E05-T03: the
 // incoming request cards, the sent requests in the Add-buddy sheet and
 // Home's pending row; E05-T04: removing a buddy and the empty state;
-// E05-T05: the invite link. Needs two signed-in users (`e2eUser` = A,
+// E05-T05: the invite link; E05-T06: live updates. Needs two signed-in users (`e2eUser` = A,
 // `e2eBuddyUser` = B) and the service-role key to reset their connection,
 // so the file is skipped without them. Both projects would change the same
 // pair at once, so it runs on desktop Chromium only.
@@ -365,3 +365,55 @@ const readInvitePath = async (shareSection: Locator) => {
 
 // An invite link, e.g. "http://localhost:3000/en/buddies/add/BH_3QjV5ihkxm2r5".
 const INVITE_URL_REGEX = /https?:\/\/\S+\/buddies\/add\/[\w-]+/;
+
+test("live updates: B sees A's request without reloading, A sees B accept", async ({
+  browser,
+}) => {
+  const { pageOfA, pageOfB, closeContexts } = await signInBothUsers(browser);
+  // B waits on Home, A's request arrives over Realtime (E05-T06).
+  await pageOfB.goto("/en/dashboard");
+  await expect(
+    pageOfB.getByRole("link", { name: /buddy request/ }),
+  ).toHaveCount(0);
+  // Give B's channel time to join before A sends.
+  await pageOfB.waitForTimeout(2000);
+
+  await sendBuddyRequestFromSheet(pageOfA, e2eBuddyUser.email);
+
+  const requestToast = pageOfB.getByText(/ wants to be your gym buddy$/);
+  await expect(requestToast).toBeVisible({ timeout: 3000 });
+  await expect(
+    pageOfB.getByRole("link", { name: "1 buddy request" }),
+  ).toBeVisible({ timeout: 3000 });
+  await expect(requestToast).toHaveCount(1);
+  // View opens the Buddies page with the request card.
+  await pageOfB.getByRole("button", { name: "View" }).click();
+  await expect(pageOfB).toHaveURL(/\/en\/buddies$/);
+  await expect(getRequestCards(pageOfB)).toHaveCount(1);
+
+  // A waits on the Buddies page; B accepts.
+  await getRequestCards(pageOfB)
+    .getByRole("button", { name: /^Accept request from / })
+    .click();
+
+  await expect(pageOfA.getByText(/are now gym buddies$/)).toHaveCount(1, {
+    timeout: 3000,
+  });
+  await expect(
+    pageOfA.getByRole("list", { name: "Your buddies" }).getByRole("listitem"),
+  ).toHaveCount(1, { timeout: 3000 });
+  // B, who accepted, gets only the confirmation of their own action.
+  await expect(pageOfB.getByText(/are now gym buddies$/)).toHaveCount(1);
+
+  // Waking up: changes made while hidden appear on returning to the tab.
+  await deleteBuddyConnectionBetween(e2eUser, e2eBuddyUser);
+  await pageOfA.evaluate(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(pageOfA.getByText(EMPTY_BUDDIES_MESSAGE)).toBeVisible({
+    timeout: 3000,
+  });
+
+  await closeContexts();
+});

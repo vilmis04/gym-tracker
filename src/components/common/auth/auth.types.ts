@@ -11,6 +11,8 @@ export interface AuthProviderProps {
 
 /** The signed-in user as the avatar menu shows them. */
 export interface AccountUser {
+  /** The Clerk user id, the `sub` RLS sees (e.g. live updates of the user's rows, E05-T06). */
+  id: string;
   /** Full name from Google; the email when Clerk has no name. */
   name: string;
   email: string | null;

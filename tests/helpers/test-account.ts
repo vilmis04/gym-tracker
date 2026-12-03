@@ -7,12 +7,13 @@ import type { Account } from "@/components/common/auth/auth.types";
  * `<AccountContext value={createTestAccount()}>`. Every function is a spy.
  *
  * @example
- * const account = createTestAccount({ user: { name: "Ona", email: null, imageUrl: null } });
+ * const account = createTestAccount({ user: { id: "user_ona", name: "Ona", email: null, imageUrl: null } });
  * expect(account.signOut).toHaveBeenCalledWith("/lt");
  */
 export function createTestAccount(overrides: Partial<Account> = {}): Account {
   return {
     user: {
+      id: "user_ruta",
       name: "Rūta Žemaitė",
       email: "ruta+clerk_test@example.com",
       imageUrl: null,
