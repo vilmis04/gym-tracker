@@ -124,6 +124,8 @@ describe("proxy auth with Clerk", () => {
     ["/lt/sessions?tab=x", "/lt/sign-in"],
     ["/en/settings", "/en/sign-in"],
     ["/en/progress/session/1", "/en/sign-in"],
+    // A scanned buddy invite (E05-T05) comes back to the invite after sign-in.
+    ["/lt/buddies/add/BH_3QjV5ihkxm2r5", "/lt/sign-in"],
   ])(
     "sends signed-out %s to %s, keeping the URL to return to",
     async (path, signInPath) => {

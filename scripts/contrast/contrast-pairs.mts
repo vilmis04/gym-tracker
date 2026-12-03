@@ -80,6 +80,8 @@ export const CONTRAST_PAIRS: ContrastPair[] = [
   ...AVATAR_TOKENS.map((avatarToken) =>
     textPair("avatar-foreground", avatarToken, "avatar initials"),
   ),
+  // Held to the text minimum, not 3:1: phone cameras need a clear difference.
+  textPair("qr-foreground", "qr-background", "invite QR code modules"),
 ];
 
 /** Checks every pair in every theme; never throws, problems are results. */

@@ -130,6 +130,16 @@ describe("proxy auth without Clerk keys", () => {
     );
   });
 
+  it("sends a buddy invite link (E05-T05) to sign-in, keeping the invite to return to", () => {
+    const response = requestPage("/lt/buddies/add/BH_3QjV5ihkxm2r5");
+
+    const redirectUrl = new URL(getRedirectUrl(response) ?? "");
+    expect(redirectUrl.pathname).toBe("/lt/sign-in");
+    expect(redirectUrl.searchParams.get("redirect_url")).toBe(
+      "http://localhost/lt/buddies/add/BH_3QjV5ihkxm2r5",
+    );
+  });
+
   it("answers 404 for a protected API route", () => {
     expect(requestPage("/api/sessions").status).toBe(404);
   });

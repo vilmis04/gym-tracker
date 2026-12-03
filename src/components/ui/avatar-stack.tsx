@@ -65,4 +65,5 @@ const COUNTER_SIZE_CLASS_NAMES: Record<AvatarSize, string> = {
   sm: "h-6.5 min-w-6.5 px-1 text-xs",
   md: "h-10 min-w-10 px-1.5 text-sm",
   lg: "h-11 min-w-11 px-2 text-sm",
+  xl: "h-18 min-w-18 px-3 text-lg",
 };

@@ -46,6 +46,7 @@ import type {
 export function BuddiesPageContent({
   incomingRequests,
   outgoingRequests,
+  inviteCode,
   buddies,
 }: BuddiesPageContentProps) {
   const translate = useTranslations();
@@ -134,6 +135,7 @@ export function BuddiesPageContent({
           action={
             <AddBuddyButton
               outgoingRequests={outgoingRequests}
+              inviteCode={inviteCode}
               variant="labelled"
             />
           }

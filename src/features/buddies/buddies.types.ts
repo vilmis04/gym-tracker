@@ -1,3 +1,4 @@
+import type { Locale } from "@/lib/i18n/i18n.types";
 import type { Enums } from "@/types/database";
 
 import type { ReactNode, RefObject } from "react";
@@ -34,6 +35,16 @@ export type SendBuddyRequestOutcome =
    * from `allowedAt` (ISO 8601, UTC).
    */
   | { status: "cooldown"; allowedAt: string };
+
+/**
+ * Where a buddy invite link leads (E05-T05): `invalid` for an unknown,
+ * regenerated or malformed code, `own` for the signed-in user's own link,
+ * else the inviter with their relation to the signed-in user.
+ */
+export type BuddyInvite =
+  | { status: "invalid" }
+  | { status: "own" }
+  | { status: "found"; inviter: UserSearchResult };
 
 /** Another user as the request cards and lists show them. */
 export interface BuddyUser {
@@ -138,6 +149,8 @@ export interface BuddiesPageContentProps {
   incomingRequests: readonly BuddyRequest[];
   /** For the empty state's "Add buddy" sheet (E05-T04). */
   outgoingRequests: readonly BuddyRequest[];
+  /** For the empty state's "Add buddy" sheet (E05-T05). */
+  inviteCode: string | null;
   buddies: readonly Buddy[];
 }
 
@@ -180,6 +193,11 @@ export interface AddBuddyButtonProps {
   /** The user's pending sent requests, listed in the sheet (E05-T03). */
   outgoingRequests: readonly BuddyRequest[];
   /**
+   * The user's invite code for "Share my invite" (E05-T05); `null` hides
+   * the section (no profile, e.g. without Clerk keys).
+   */
+  inviteCode: string | null;
+  /**
    * `icon`: the header's round + (default); `labelled`: a "+ Add buddy"
    * button, for the empty state (E05-T04).
    */
@@ -196,4 +214,39 @@ export interface UserSearchProps {
 export interface PendingBuddyRequestsLinkProps {
   /** Incoming pending requests; the row is hidden at 0. */
   count: number;
+}
+
+export interface BuddyInviteLinkInput {
+  /** The language the link opens in (the sharer's). */
+  locale: Locale;
+  inviteCode: string;
+}
+
+export interface ShareInviteSectionProps {
+  inviteCode: string;
+}
+
+export interface InviteQrCodeProps {
+  /** The text encoded, the invite link. */
+  value: string;
+  /** Accessible name of the image. */
+  label: string;
+}
+
+export interface RegenerateInviteDialogProps {
+  isRegenerating: boolean;
+  /** Called after **Regenerate** in the confirmation. */
+  onConfirm: () => void;
+}
+
+export interface BuddyInviteCardProps {
+  inviter: UserSearchResult;
+}
+
+export interface InviteMessageProps {
+  icon: ReactNode;
+  title: string;
+  description: string;
+  /** The way on, e.g. a link to the Buddies page. */
+  action: ReactNode;
 }

@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AccountContext } from "@/components/common/auth/account-context";
 import type { Account } from "@/components/common/auth/auth.types";
@@ -13,6 +13,7 @@ import { AddBuddyButton } from "./add-buddy-button";
 import {
   acceptBuddyRequest,
   cancelBuddyRequest,
+  regenerateInviteCode,
   sendBuddyRequest,
 } from "../actions";
 import { searchUsers } from "../search-users";
@@ -27,6 +28,7 @@ vi.mock("../actions", () => ({
   sendBuddyRequest: vi.fn(),
   acceptBuddyRequest: vi.fn(),
   cancelBuddyRequest: vi.fn(),
+  regenerateInviteCode: vi.fn(),
 }));
 vi.mock(import("../search-users"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -59,15 +61,20 @@ const openSheet = async ({
   locale = "en",
   account = createTestAccount(),
   outgoingRequests = [],
+  inviteCode = null,
 }: {
   locale?: Locale;
   account?: Account | null;
   outgoingRequests?: readonly BuddyRequest[];
+  inviteCode?: string | null;
 } = {}) => {
   const user = userEvent.setup();
   renderWithIntl(
     <AccountContext value={account}>
-      <AddBuddyButton outgoingRequests={outgoingRequests} />
+      <AddBuddyButton
+        outgoingRequests={outgoingRequests}
+        inviteCode={inviteCode}
+      />
     </AccountContext>,
     { locale },
   );
@@ -391,5 +398,171 @@ describe("AddBuddyButton", () => {
         expect(findRutaRow()).toHaveTextContent("Rūta Jonaitė");
       },
     );
+  });
+  describe("share my invite", () => {
+    const INVITE_CODE = "BH_3QjV5ihkxm2r5";
+    const INVITE_URL = `http://localhost:3000/en/buddies/add/${INVITE_CODE}`;
+
+    const findShareSection = () =>
+      screen.getByRole("region", { name: "Share my invite" });
+
+    const stubWebShare = (share: (data: ShareData) => Promise<void>) => {
+      Object.defineProperty(navigator, "share", {
+        value: vi.fn(share),
+        configurable: true,
+      });
+      return navigator.share;
+    };
+
+    afterEach(() => {
+      Reflect.deleteProperty(navigator, "share");
+    });
+
+    it("shows the QR code and the link above the sent requests while the search is idle", async () => {
+      const user = await openSheet({ inviteCode: INVITE_CODE });
+
+      const section = findShareSection();
+      expect(
+        within(section).getByRole("img", {
+          name: "QR code of your invite link",
+        }),
+      ).toBeVisible();
+      expect(section).toHaveTextContent(INVITE_URL);
+      expect(
+        section.compareDocumentPosition(
+          screen.getByRole("region", { name: "Sent requests" }),
+        ),
+      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+      await user.type(screen.getByRole("searchbox"), "tomas");
+      expect(
+        screen.queryByRole("region", { name: "Share my invite" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("isn't shown without an invite code", async () => {
+      await openSheet();
+
+      expect(
+        screen.queryByRole("region", { name: "Share my invite" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("links to the configured site in the user's language", async () => {
+      vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://gymtracker.app");
+      await openSheet({ locale: "lt", inviteCode: INVITE_CODE });
+
+      expect(
+        screen.getByRole("region", { name: "Pasidalinti kvietimu" }),
+      ).toHaveTextContent(
+        `https://gymtracker.app/lt/buddies/add/${INVITE_CODE}`,
+      );
+      vi.unstubAllEnvs();
+    });
+
+    it("copies the link where the browser can't share (desktop)", async () => {
+      const user = await openSheet({ inviteCode: INVITE_CODE });
+
+      expect(
+        within(findShareSection()).queryByRole("button", { name: "Share" }),
+      ).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Copy link" }));
+
+      expect(await navigator.clipboard.readText()).toBe(INVITE_URL);
+      expect(showToast).toHaveBeenCalledWith("Link copied");
+    });
+
+    it("says so when copying fails", async () => {
+      const user = await openSheet({ inviteCode: INVITE_CODE });
+      vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(
+        new DOMException("Denied", "NotAllowedError"),
+      );
+
+      await user.click(screen.getByRole("button", { name: "Copy link" }));
+
+      expect(showToast).toHaveBeenCalledWith(
+        "Couldn’t copy the link. Select it and copy it yourself.",
+      );
+    });
+
+    it("opens the system share sheet where the browser has one (mobile)", async () => {
+      const share = stubWebShare(async () => {});
+      const user = await openSheet({ inviteCode: INVITE_CODE });
+
+      await user.click(screen.getByRole("button", { name: "Share" }));
+
+      expect(share).toHaveBeenCalledWith({
+        text: "Be my gym buddy on Gym Tracker",
+        url: INVITE_URL,
+      });
+      expect(showToast).not.toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "Copy link" })).toBeVisible();
+    });
+
+    it("does nothing when the share sheet is closed, and copies when sharing fails", async () => {
+      const share = stubWebShare(async () => {
+        throw new DOMException("Cancelled", "AbortError");
+      });
+      const user = await openSheet({ inviteCode: INVITE_CODE });
+
+      await user.click(screen.getByRole("button", { name: "Share" }));
+      expect(showToast).not.toHaveBeenCalled();
+
+      vi.mocked(share).mockRejectedValue(
+        new DOMException("Not allowed", "NotAllowedError"),
+      );
+      await user.click(screen.getByRole("button", { name: "Share" }));
+      expect(await navigator.clipboard.readText()).toBe(INVITE_URL);
+      expect(showToast).toHaveBeenCalledWith("Link copied");
+    });
+
+    it("regenerates the link only after confirming", async () => {
+      vi.mocked(regenerateInviteCode).mockResolvedValue({
+        ok: true,
+        data: "Xk-9aQ_0pLmN2bZr",
+      });
+      const user = await openSheet({ inviteCode: INVITE_CODE });
+
+      await user.click(screen.getByRole("button", { name: "Regenerate link" }));
+      const confirmation = screen.getByRole("alertdialog", {
+        name: "Regenerate link?",
+      });
+      expect(confirmation).toHaveAccessibleDescription(
+        "Your current link and QR code will stop working. Anyone you’ve shared them with will need the new one.",
+      );
+      await user.click(
+        within(confirmation).getByRole("button", { name: "Cancel" }),
+      );
+      expect(regenerateInviteCode).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole("button", { name: "Regenerate link" }));
+      await user.click(screen.getByRole("button", { name: "Regenerate" }));
+
+      expect(regenerateInviteCode).toHaveBeenCalledOnce();
+      await waitFor(() =>
+        expect(showToast).toHaveBeenCalledWith(
+          "New link ready. The old one no longer works.",
+        ),
+      );
+    });
+
+    it("says why regenerating failed", async () => {
+      vi.mocked(regenerateInviteCode).mockResolvedValue({
+        ok: false,
+        error: "UNKNOWN",
+      });
+      const user = await openSheet({ locale: "lt", inviteCode: INVITE_CODE });
+
+      await user.click(
+        screen.getByRole("button", { name: "Sukurti naują nuorodą" }),
+      );
+      await user.click(screen.getByRole("button", { name: "Sukurti naują" }));
+
+      await waitFor(() =>
+        expect(showToast).toHaveBeenCalledWith(
+          "Kažkas nepavyko. Bandykite dar kartą.",
+        ),
+      );
+    });
   });
 });

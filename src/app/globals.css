@@ -54,6 +54,15 @@
   --avatar-4: hsl(40.7 52.5% 68.6%);
   --avatar-5: hsl(30 34.9% 66.3%);
   --avatar-foreground: hsl(33.3 10.8% 16.3%);
+
+  /*
+   * Invite QR code (E05-T05): dark modules on a light tile in both themes
+   * (the light theme's foreground and background). Many scanners can't read
+   * an inverted code (light modules on dark), so the dark theme keeps it.
+   * Declared on :root only, like the avatar fills.
+   */
+  --qr-background: hsl(37.5 44.4% 96.5%);
+  --qr-foreground: hsl(33.3 10.8% 16.3%);
 }
 
 .dark {
@@ -145,6 +154,8 @@
   --color-avatar-4: var(--avatar-4);
   --color-avatar-5: var(--avatar-5);
   --color-avatar-foreground: var(--avatar-foreground);
+  --color-qr-background: var(--qr-background);
+  --color-qr-foreground: var(--qr-foreground);
 
   /* Elevation: borders over shadows; one soft level for popovers, menus, dialogs and sheets. */
   --shadow-*: initial;

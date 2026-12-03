@@ -1,11 +1,14 @@
-export type AvatarSize = "sm" | "md" | "lg";
+export type AvatarSize = "sm" | "md" | "lg" | "xl";
 
 export interface AvatarProps {
   /** Full name: the accessible name, the initials and the fill color come from it. */
   name: string;
   /** Profile picture; the initials show while it loads or when it fails. */
   imageUrl?: string | null;
-  /** `sm` 26 px (chips, stacks), `md` 40 px (lists), `lg` 44 px (header button). */
+  /**
+   * `sm` 26 px (chips, stacks), `md` 40 px (lists), `lg` 44 px (header
+   * button), `xl` 72 px (the inviter on a buddy invite page, E05-T05).
+   */
   size?: AvatarSize;
   /** Hide from screen readers when the name is already written next to it. */
   isDecorative?: boolean;

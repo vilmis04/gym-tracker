@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/sheet";
 
 import { OutgoingRequestList } from "./outgoing-request-list";
+import { ShareInviteSection } from "./share-invite-section";
 import { UserSearch } from "./user-search";
 
 import type {
@@ -28,14 +29,17 @@ import type {
  * keyboard; on desktop it is the right-hand panel. Its content mounts only
  * while open, so every opening starts with an empty search.
  *
- * Below the search, while it is idle, the user's sent requests (E05-T03,
- * docs/open-questions.md Q14); "Share my invite" (E05-T05) goes there too.
+ * Below the search, while it is idle: "Share my invite" (E05-T05: QR code,
+ * link, share / copy, regenerate) for friends who aren't on Gym Tracker
+ * yet, then the user's sent requests (E05-T03), as docs/open-questions.md
+ * Q14 puts them.
  *
  * `variant="labelled"` is the same sheet behind a "+ Add buddy" button, for
  * the Buddies page's empty state (E05-T04).
  */
 export function AddBuddyButton({
   outgoingRequests,
+  inviteCode,
   variant = "icon",
 }: AddBuddyButtonProps) {
   const translate = useTranslations("buddies");
@@ -49,7 +53,14 @@ export function AddBuddyButton({
           <SheetTitle>{addBuddy}</SheetTitle>
         </SheetHeader>
         <UserSearch
-          idleContent={<OutgoingRequestList requests={outgoingRequests} />}
+          idleContent={
+            <>
+              {inviteCode !== null && (
+                <ShareInviteSection inviteCode={inviteCode} />
+              )}
+              <OutgoingRequestList requests={outgoingRequests} />
+            </>
+          }
         />
       </SheetContent>
     </Sheet>

@@ -1,3 +1,4 @@
+import { setupClerkTestingToken } from "@clerk/testing/playwright";
 import {
   expect,
   test,
@@ -16,11 +17,12 @@ import {
   sendBuddyRequestFromSheet,
 } from "./helpers/buddies";
 import { hasClerkTestKeys, MISSING_CLERK_KEYS_REASON } from "./helpers/clerk";
-import { e2eUser, signInAs } from "./helpers/sign-in";
+import { createSignInTicket, e2eUser, signInAs } from "./helpers/sign-in";
 
 // E05-T02: finding a user and sending a buddy request; E05-T03: the
 // incoming request cards, the sent requests in the Add-buddy sheet and
-// Home's pending row; E05-T04: removing a buddy and the empty state. Needs two signed-in users (`e2eUser` = A,
+// Home's pending row; E05-T04: removing a buddy and the empty state;
+// E05-T05: the invite link. Needs two signed-in users (`e2eUser` = A,
 // `e2eBuddyUser` = B) and the service-role key to reset their connection,
 // so the file is skipped without them. Both projects would change the same
 // pair at once, so it runs on desktop Chromium only.
@@ -286,3 +288,80 @@ test("A removes B after confirming: gone from both lists, then the empty state's
 
   await closeContexts();
 });
+
+test("B opens A's invite link signed out, signs in, comes back and sends the request; a regenerated link is no longer valid", async ({
+  browser,
+}) => {
+  const { pageOfA, pageOfB, closeContexts } = await signInBothUsers(browser);
+  const sheetOfA = await openAddBuddySheet(pageOfA);
+  const shareSection = sheetOfA.getByRole("region", {
+    name: "Share my invite",
+  });
+  await expect(
+    shareSection.getByRole("img", { name: "QR code of your invite link" }),
+  ).toBeVisible();
+  const invitePath = await readInvitePath(shareSection);
+
+  // A's own link.
+  await pageOfA.goto(invitePath);
+  await expect(
+    pageOfA.getByRole("heading", { level: 2, name: "This is your link" }),
+  ).toBeVisible();
+
+  // B, signed out (a phone that scanned the QR code): sign-in, then back.
+  const signedOutContext = await browser.newContext();
+  const phoneOfB = await signedOutContext.newPage();
+  await setupClerkTestingToken({ page: phoneOfB });
+  await phoneOfB.goto(invitePath);
+  await expect(phoneOfB).toHaveURL(/\/en\/sign-in\?/);
+  const signInUrl = new URL(phoneOfB.url());
+  signInUrl.searchParams.set(
+    "__clerk_ticket",
+    await createSignInTicket(e2eBuddyUser),
+  );
+  await phoneOfB.goto(signInUrl.toString());
+  await expect(phoneOfB).toHaveURL(invitePath);
+  await expect(
+    phoneOfB.getByText("Invites you to be gym buddies", { exact: true }),
+  ).toBeVisible();
+  await phoneOfB.getByRole("button", { name: /^Send request to / }).click();
+  await expect(
+    phoneOfB.getByText("Request sent. You’ll be buddies once they accept."),
+  ).toBeVisible();
+  await expect(phoneOfB.getByText(/^Request sent to /)).toBeVisible();
+  await pageOfA.goto("/en/buddies");
+  await expect(getRequestCards(pageOfA)).toHaveCount(1);
+
+  // Regenerating invalidates the old link.
+  const sheetAfterRequest = await openAddBuddySheet(pageOfA);
+  await sheetAfterRequest
+    .getByRole("button", { name: "Regenerate link" })
+    .click();
+  await pageOfA
+    .getByRole("alertdialog", { name: "Regenerate link?" })
+    .getByRole("button", { name: "Regenerate" })
+    .click();
+  await expect(
+    pageOfA.getByText("New link ready. The old one no longer works."),
+  ).toBeVisible();
+  const newInvitePath = await readInvitePath(
+    sheetAfterRequest.getByRole("region", { name: "Share my invite" }),
+  );
+  expect(newInvitePath).not.toBe(invitePath);
+  await pageOfB.goto(invitePath);
+  await expect(
+    pageOfB.getByRole("heading", { level: 2, name: "Link no longer valid" }),
+  ).toBeVisible();
+
+  await signedOutContext.close();
+  await closeContexts();
+});
+
+/** The invite link shown in the Add-buddy sheet, as a path on this server. */
+const readInvitePath = async (shareSection: Locator) => {
+  const linkText = await shareSection.getByText(INVITE_URL_REGEX).textContent();
+  return new URL(linkText?.match(INVITE_URL_REGEX)?.[0] ?? "").pathname;
+};
+
+// An invite link, e.g. "http://localhost:3000/en/buddies/add/BH_3QjV5ihkxm2r5".
+const INVITE_URL_REGEX = /https?:\/\/\S+\/buddies\/add\/[\w-]+/;

@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { z } from "zod";
 
 import { withAction } from "@/lib/actions/with-action";
 import { getSignedInUserId } from "@/lib/auth/get-signed-in-user-id";
@@ -154,6 +155,29 @@ export const removeBuddy = withAction(
       .eq("status", "accepted");
     refresh();
     if (error) throw error;
+  },
+);
+
+/**
+ * Gives the signed-in user a new invite code (E05-T05) with the
+ * `regenerate_invite_code` RPC and returns it: links and QR codes shared
+ * before find nobody from now on ("Link no longer valid"). The Add-buddy
+ * sheet shows the new link after the `refresh()`.
+ *
+ * - Signed out → `UNAUTHORIZED`
+ * - No profile yet → `NOT_FOUND`
+ */
+export const regenerateInviteCode = withAction(
+  z.void(),
+  async (): Promise<string> => {
+    await requireSignedInUserId();
+    const { data, error } = await createServerClient().rpc(
+      "regenerate_invite_code",
+    );
+    refresh();
+    if (error?.message === "profile_not_found") throw new AppError("NOT_FOUND");
+    if (error) throw error;
+    return data;
   },
 );
 

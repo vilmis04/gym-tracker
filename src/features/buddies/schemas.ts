@@ -2,6 +2,10 @@ import { z } from "zod";
 
 import { Constants } from "@/types/database";
 
+// An invite code (E04-T03): 16 base64url characters, e.g. "BH_3QjV5ihkxm2r5"
+// or "Xk-9aQ_0pLmN2bZr"; not "BH_3QjV5ihk" (too short) or "BH+3QjV5ihkxm2r5".
+const INVITE_CODE_REGEX = /^[A-Za-z0-9_-]{16}$/;
+
 // Clerk user ids are about 32 characters ("user_2abc…"); anything far longer
 // isn't one. Declared first: the schemas below read it while the module loads.
 const MAX_USER_ID_LENGTH = 255;
@@ -79,6 +83,13 @@ export const buddyActionInputSchema = z.strictObject({
 export const removeBuddyInputSchema = z.strictObject({
   connectionId: z.uuid(),
 });
+
+/**
+ * The code of a buddy invite link (E05-T05), `/{locale}/buddies/add/{code}`.
+ * Checked before the database is asked, so anything else typed into the URL
+ * is simply an invalid link.
+ */
+export const inviteCodeSchema = z.string().regex(INVITE_CODE_REGEX);
 
 /** `buddy_request_cooldown`'s DETAIL: when a new request is allowed again. */
 export const cooldownEndSchema = z.iso.datetime();

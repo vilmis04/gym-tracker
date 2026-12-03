@@ -85,4 +85,5 @@ const SIZE_CLASS_NAMES: Record<AvatarSize, string> = {
   sm: "size-6.5 text-xs",
   md: "size-10 text-base",
   lg: "size-11 text-base",
+  xl: "size-18 text-2xl",
 };
