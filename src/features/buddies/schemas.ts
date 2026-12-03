@@ -75,5 +75,10 @@ export const buddyActionInputSchema = z.strictObject({
   userId: z.string().trim().min(1).max(MAX_USER_ID_LENGTH),
 });
 
+/** Input of `removeBuddy()`: the accepted connection's id (E05-T04). */
+export const removeBuddyInputSchema = z.strictObject({
+  connectionId: z.uuid(),
+});
+
 /** `buddy_request_cooldown`'s DETAIL: when a new request is allowed again. */
 export const cooldownEndSchema = z.iso.datetime();

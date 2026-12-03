@@ -13,7 +13,7 @@ export function generateMetadata() {
 /**
  * Buddies: the header's round + opens the Add-buddy sheet (E05-T02) with the
  * sent requests (E05-T03); the body has the incoming request cards and the
- * buddy list (E05-T03; E05-T04 completes the list). All of it comes from
+ * buddy list (E05-T03, E05-T04). All of it comes from
  * one read; every buddy action re-renders the page (`refresh()`).
  */
 export default async function BuddiesPage() {
@@ -30,6 +30,7 @@ export default async function BuddiesPage() {
       />
       <BuddiesPageContent
         incomingRequests={overview.incomingRequests}
+        outgoingRequests={overview.outgoingRequests}
         buddies={overview.buddies}
       />
     </>

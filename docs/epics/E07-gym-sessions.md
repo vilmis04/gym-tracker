@@ -29,6 +29,8 @@
 - [ ] Only the invitee can accept/decline their invitation; only the owner can remove a participant.
 - [ ] `started_at` and `completed_at` are filled in when status changes.
 
+**Note from E05-T04 (buddy removal):** removing a buddy deletes their `buddy_connections` row (`removeBuddy()`, either side). Session membership must not depend on that row once someone is invited or has joined: check `are_buddies` only in the participant INSERT (invite) policy, never in the SELECT / UPDATE policies of sessions, participants or logged data, and don't reference `buddy_connections` with a foreign key or trigger. Add an RLS test: A and B share a completed session, A removes B, both still see the session and its sets unchanged (E05-T04's deferred criterion "After removal, past shared sessions and their data stay unchanged for both users").
+
 **Depends on:** E05-T01
 
 ### E07-T02 · Create session — `M`
@@ -50,6 +52,8 @@
 - [ ] **Plan for later** with a past time shows a validation error; **Start now** always works.
 - [ ] After saving, the user lands on the session page.
 - [ ] The default title is in the active language and matches the weekday.
+
+**Note from E05-T04 ("Start session with…" seam):** the buddy list's rows aren't links yet, because this form doesn't exist. Here: put the form at `/{locale}/sessions/new` and read `?buddy={userId}` (validate with zod; ignore it unless that user is one of the signed-in user's buddies) to pre-select that chip; then wrap each `BuddyList` row's avatar and text (`src/features/buddies/components/buddy-list.tsx`) in a `Link` to `/sessions/new?buddy={buddy.user.id}` with the mock-up's muted chevron, keeping the ⋯ button outside the link (no nested interactive elements). Also fill `Buddy.lastTrainedTogetherAt` (always `null` now) in `getBuddiesOverview()` (`src/features/buddies/queries.ts`) with the start of the latest completed session both users were accepted participants in (one query or RPC for all buddies, not one per row); `sortBuddies()` and the "Last trained together {relative}" line already use it. Then tick E05-T04's deferred criteria.
 
 **Depends on:** E07-T01, E02-T04
 

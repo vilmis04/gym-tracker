@@ -7,7 +7,11 @@ import { getSignedInUserId } from "@/lib/auth/get-signed-in-user-id";
 import { AppError } from "@/lib/errors";
 import { createServerClient } from "@/lib/supabase/server";
 
-import { buddyActionInputSchema, cooldownEndSchema } from "./schemas";
+import {
+  buddyActionInputSchema,
+  cooldownEndSchema,
+  removeBuddyInputSchema,
+} from "./schemas";
 
 import type { SendBuddyRequestOutcome } from "./buddies.types";
 import type { PostgrestError } from "@supabase/supabase-js";
@@ -119,6 +123,35 @@ export const cancelBuddyRequest = withAction(
       .eq("status", "pending")
       .select("id")
       .single();
+    refresh();
+    if (error) throw error;
+  },
+);
+
+/**
+ * Removes a buddy (E05-T04): deletes the accepted connection, so you
+ * disappear from each other's lists. RLS lets either side delete it; only
+ * an `accepted` row is touched (a pending one is cancelled or declined
+ * instead). Nothing else references the connection, so past shared sessions
+ * stay as they are (E07 must keep it that way: membership never depends on
+ * a buddy connection once someone has joined).
+ *
+ * Idempotent: if the connection is already gone (the other user removed you
+ * first, or it was never yours), there is nothing left to remove, which is
+ * what the user asked for, so it succeeds.
+ *
+ * - Signed out → `UNAUTHORIZED`
+ * - Not a connection id → `VALIDATION`
+ */
+export const removeBuddy = withAction(
+  removeBuddyInputSchema,
+  async ({ connectionId }) => {
+    await requireSignedInUserId();
+    const { error } = await createServerClient()
+      .from("buddy_connections")
+      .delete()
+      .eq("id", connectionId)
+      .eq("status", "accepted");
     refresh();
     if (error) throw error;
   },

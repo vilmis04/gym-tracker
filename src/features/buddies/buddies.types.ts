@@ -1,6 +1,6 @@
 import type { Enums } from "@/types/database";
 
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 
 /**
  * How the signed-in user relates to another user (`search_users`, E05-T01):
@@ -57,11 +57,17 @@ export interface Buddy {
   user: BuddyUser;
   /** When the request was accepted (ISO 8601). */
   buddiesSince: string;
+  /**
+   * When you last trained together (ISO 8601); `null` when you haven't.
+   * Always `null` until gym sessions exist (E07 fills it in).
+   */
+  lastTrainedTogetherAt: string | null;
 }
 
 /**
  * Everything the Buddies page shows (E05-T03), read in one query: incoming
- * and outgoing requests newest first, buddies most recent first.
+ * and outgoing requests newest first; buddies in no particular order
+ * (`BuddyList` sorts them in the user's language, E05-T04).
  */
 export interface BuddiesOverview {
   incomingRequests: readonly BuddyRequest[];
@@ -114,16 +120,24 @@ export interface SearchResultsProps {
 /** How the user answers an incoming request. */
 export type RequestAnswer = "accept" | "decline";
 
-/** An answer shown before the server confirms it (`useOptimistic`). */
-export interface OptimisticRequestAnswer {
-  request: BuddyRequest;
-  answer: RequestAnswer;
-  /** When it was answered: "Buddies since" of an optimistic buddy. */
-  answeredAt: string;
-}
+/** The lists the Buddies page body changes optimistically. */
+export type BuddyLists = Pick<BuddiesOverview, "incomingRequests" | "buddies">;
+
+/** A change shown before the server confirms it (`useOptimistic`). */
+export type OptimisticBuddiesChange =
+  | {
+      type: "answer";
+      request: BuddyRequest;
+      answer: RequestAnswer;
+      /** When it was answered: "Buddies since" of an optimistic buddy. */
+      answeredAt: string;
+    }
+  | { type: "remove"; connectionId: string };
 
 export interface BuddiesPageContentProps {
   incomingRequests: readonly BuddyRequest[];
+  /** For the empty state's "Add buddy" sheet (E05-T04). */
+  outgoingRequests: readonly BuddyRequest[];
   buddies: readonly Buddy[];
 }
 
@@ -134,6 +148,23 @@ export interface IncomingRequestCardProps {
 
 export interface BuddyListProps {
   buddies: readonly Buddy[];
+  onRemove: (buddy: Buddy) => void;
+}
+
+export interface BuddyRowProps {
+  buddy: Buddy;
+  onRemove: (buddy: Buddy) => void;
+}
+
+export interface RemoveBuddyDialogProps {
+  /** The buddy's display name. */
+  name: string;
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
+  /** Called once the dialog has closed after **Remove**. */
+  onConfirmed: () => void;
+  /** Where focus goes when the dialog closes without removing. */
+  returnFocusRef: RefObject<HTMLElement | null>;
 }
 
 export interface OutgoingRequestListProps {
@@ -148,7 +179,14 @@ export interface OutgoingRequestRowProps {
 export interface AddBuddyButtonProps {
   /** The user's pending sent requests, listed in the sheet (E05-T03). */
   outgoingRequests: readonly BuddyRequest[];
+  /**
+   * `icon`: the header's round + (default); `labelled`: a "+ Add buddy"
+   * button, for the empty state (E05-T04).
+   */
+  variant?: AddBuddyButtonVariant;
 }
+
+export type AddBuddyButtonVariant = "icon" | "labelled";
 
 export interface UserSearchProps {
   /** Shown below the idle state, while nothing searchable is typed. */

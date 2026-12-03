@@ -12,7 +12,8 @@ import type { BuddiesOverview, BuddyRequest, Buddy } from "./buddies.types";
 /**
  * The signed-in user's pending requests (both directions) and buddies for
  * the Buddies page (E05-T03), in one read through RLS with both users'
- * profiles embedded. Declined rows are left out: a decline simply removes
+ * profiles embedded. Requests come newest first; buddies unordered, since
+ * `BuddyList` sorts them by the user's language (E05-T04). Declined rows are left out: a decline simply removes
  * the request from the requester's outgoing list (the reason isn't shown).
  * Signed out or without Clerk keys: empty lists.
  *
@@ -50,6 +51,9 @@ export async function getBuddiesOverview(): Promise<BuddiesOverview> {
         connectionId: row.id,
         user: otherUser,
         buddiesSince: row.responded_at,
+        // Gym sessions don't exist yet: E07 fills this in (see the E07-T01 /
+        // E07-T02 notes in docs/epics/E07-gym-sessions.md).
+        lastTrainedTogetherAt: null,
       });
       continue;
     }
@@ -61,7 +65,6 @@ export async function getBuddiesOverview(): Promise<BuddiesOverview> {
     if (isRequester) outgoingRequests.push(request);
     else incomingRequests.push(request);
   }
-  buddies.sort(compareNewestBuddyFirst);
 
   return { incomingRequests, outgoingRequests, buddies };
 }
@@ -92,7 +95,3 @@ const EMPTY_OVERVIEW: BuddiesOverview = {
   outgoingRequests: [],
   buddies: [],
 };
-
-// E05-T04 replaces this order (last trained together, then name).
-const compareNewestBuddyFirst = (first: Buddy, second: Buddy) =>
-  Date.parse(second.buddiesSince) - Date.parse(first.buddiesSince);

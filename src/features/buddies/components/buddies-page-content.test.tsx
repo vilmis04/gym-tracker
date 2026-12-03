@@ -8,13 +8,22 @@ import type { Result } from "@/lib/result";
 import { renderWithIntl } from "@tests/helpers/render-with-intl";
 
 import { BuddiesPageContent } from "./buddies-page-content";
-import { acceptBuddyRequest, declineBuddyRequest } from "../actions";
+import {
+  acceptBuddyRequest,
+  declineBuddyRequest,
+  removeBuddy,
+} from "../actions";
 
 import type { Buddy, BuddyRequest } from "../buddies.types";
 
 vi.mock("../actions", () => ({
   acceptBuddyRequest: vi.fn(),
   declineBuddyRequest: vi.fn(),
+  removeBuddy: vi.fn(),
+}));
+// The empty state's Add-buddy sheet searches with it.
+vi.mock("@/components/common/auth/use-supabase-browser-client", () => ({
+  useSupabaseBrowserClient: () => ({}),
 }));
 vi.mock(import("@/components/ui/toast"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -31,14 +40,23 @@ const ONA_BUDDY: Buddy = {
   connectionId: "2d0e3a8b-4c5f-4a6b-9c7d-8e9f0a1b2c3d",
   user: { id: "user_ona", displayName: "Ona Petraitė", avatarUrl: null },
   buddiesSince: "2026-11-20T12:00:00Z",
+  lastTrainedTogetherAt: null,
+};
+
+const RUTA_REQUEST: BuddyRequest = {
+  connectionId: "8a6f9a3e-1d2b-4c5d-9e8f-0a1b2c3d4e5f",
+  user: { id: "user_ruta", displayName: "Rūta Jonaitė", avatarUrl: null },
+  sentAt: "2026-12-01T10:00:00Z",
 };
 
 const renderContent = ({
   incomingRequests = [TOMAS_REQUEST],
+  outgoingRequests = [],
   buddies = [ONA_BUDDY],
   locale = "en",
 }: {
   incomingRequests?: readonly BuddyRequest[];
+  outgoingRequests?: readonly BuddyRequest[];
   buddies?: readonly Buddy[];
   locale?: Locale;
 } = {}) => {
@@ -46,6 +64,7 @@ const renderContent = ({
   const view = renderWithIntl(
     <BuddiesPageContent
       incomingRequests={incomingRequests}
+      outgoingRequests={outgoingRequests}
       buddies={buddies}
     />,
     { locale },
@@ -54,7 +73,9 @@ const renderContent = ({
 };
 
 /** A Server Action call that answers when the test says so. */
-const deferAction = (action: typeof acceptBuddyRequest) => {
+const deferAction = (
+  action: typeof acceptBuddyRequest | typeof removeBuddy,
+) => {
   let resolveAction = (_result: Result<void>) => {};
   vi.mocked(action).mockReturnValue(
     new Promise((resolve) => {
@@ -116,7 +137,7 @@ describe("BuddiesPageContent", () => {
     ).toBeVisible();
   });
 
-  it("moves an accepted request to the top of the buddy list at once", async () => {
+  it("moves an accepted request to the buddy list at once", async () => {
     const answer = deferAction(acceptBuddyRequest);
     const { user, container } = renderContent();
 
@@ -124,7 +145,8 @@ describe("BuddiesPageContent", () => {
 
     expect(acceptBuddyRequest).toHaveBeenCalledWith({ userId: "user_tomas" });
     expect(queryRequestCards()).toHaveLength(0);
-    expect(getBuddyNames()).toEqual(["Tomas Žukauskas", "Ona Petraitė"]);
+    // Not trained together yet: in name order.
+    expect(getBuddyNames()).toEqual(["Ona Petraitė", "Tomas Žukauskas"]);
     // Focus doesn't fall back to the page when the card goes away.
     expect(container.firstElementChild).toHaveFocus();
     answer({ ok: true, data: undefined });
@@ -164,6 +186,7 @@ describe("BuddiesPageContent", () => {
     rerender(
       <BuddiesPageContent
         incomingRequests={[]}
+        outgoingRequests={[]}
         buddies={[
           { ...ONA_BUDDY, connectionId: TOMAS_REQUEST.connectionId },
           ONA_BUDDY,
@@ -213,13 +236,21 @@ describe("BuddiesPageContent", () => {
     );
   });
 
-  it("shows one empty state without requests or buddies", () => {
-    renderContent({ incomingRequests: [], buddies: [] });
+  it("shows one empty state with Add buddy without requests or buddies", async () => {
+    const { user } = renderContent({
+      incomingRequests: [],
+      outgoingRequests: [RUTA_REQUEST],
+      buddies: [],
+    });
 
     expect(
       screen.getByText("Your gym buddies and buddy requests will appear here."),
     ).toBeVisible();
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add buddy" }));
+    const sheet = await screen.findByRole("dialog", { name: "Add buddy" });
+    expect(within(sheet).getByRole("searchbox")).toBeVisible();
+    expect(sheet).toHaveTextContent("Rūta Jonaitė");
   });
 
   it("shows only the buddy list without requests", () => {
@@ -229,5 +260,97 @@ describe("BuddiesPageContent", () => {
       screen.queryByRole("list", { name: "Buddy requests" }),
     ).not.toBeInTheDocument();
     expect(getBuddyNames()).toEqual(["Ona Petraitė"]);
+  });
+
+  describe("removing a buddy", () => {
+    const openRemoveDialog = async (
+      user: ReturnType<typeof userEvent.setup>,
+    ) => {
+      await user.click(
+        screen.getByRole("button", { name: "More actions for Ona Petraitė" }),
+      );
+      await user.click(
+        await screen.findByRole("menuitem", { name: "Remove buddy" }),
+      );
+      return screen.findByRole("alertdialog", { name: "Remove buddy?" });
+    };
+
+    it("asks for confirmation, then removes the row at once", async () => {
+      const remove = deferAction(removeBuddy);
+      const { user, container } = renderContent({ incomingRequests: [] });
+
+      const dialog = await openRemoveDialog(user);
+      expect(dialog).toHaveTextContent(
+        "You and Ona Petraitė will no longer be gym buddies. Your past sessions together and their data stay as they are for both of you.",
+      );
+      expect(removeBuddy).not.toHaveBeenCalled();
+      await user.click(within(dialog).getByRole("button", { name: "Remove" }));
+
+      await waitFor(() =>
+        expect(removeBuddy).toHaveBeenCalledWith({
+          connectionId: ONA_BUDDY.connectionId,
+        }),
+      );
+      expect(
+        screen.queryByRole("list", { name: "Your buddies" }),
+      ).not.toBeInTheDocument();
+      expect(container.firstElementChild).toHaveFocus();
+      remove({ ok: true, data: undefined });
+      await waitFor(() =>
+        expect(showToast).toHaveBeenCalledWith(
+          "Ona Petraitė removed from your buddies",
+        ),
+      );
+    });
+
+    it("keeps the buddy and returns focus to ⋯ when cancelled", async () => {
+      const { user } = renderContent({ incomingRequests: [] });
+
+      const dialog = await openRemoveDialog(user);
+      await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole("button", { name: "More actions for Ona Petraitė" }),
+        ).toHaveFocus(),
+      );
+      expect(removeBuddy).not.toHaveBeenCalled();
+      expect(getBuddyNames()).toEqual(["Ona Petraitė"]);
+    });
+
+    it("rolls back with a toast when removing fails", async () => {
+      vi.mocked(removeBuddy).mockResolvedValue({
+        ok: false,
+        error: "UNKNOWN",
+      });
+      const { user } = renderContent({ incomingRequests: [] });
+
+      const dialog = await openRemoveDialog(user);
+      await user.click(within(dialog).getByRole("button", { name: "Remove" }));
+
+      await waitFor(() =>
+        expect(showToast).toHaveBeenCalledWith(
+          "Something went wrong. Please try again.",
+        ),
+      );
+      expect(getBuddyNames()).toEqual(["Ona Petraitė"]);
+    });
+
+    it("is translated to Lithuanian", async () => {
+      const { user } = renderContent({ incomingRequests: [], locale: "lt" });
+
+      await user.click(
+        screen.getByRole("button", { name: "Daugiau veiksmų: Ona Petraitė" }),
+      );
+      await user.click(
+        await screen.findByRole("menuitem", { name: "Pašalinti draugą" }),
+      );
+      const dialog = await screen.findByRole("alertdialog", {
+        name: "Pašalinti draugą?",
+      });
+      expect(
+        within(dialog).getByRole("button", { name: "Pašalinti" }),
+      ).toBeVisible();
+    });
   });
 });
