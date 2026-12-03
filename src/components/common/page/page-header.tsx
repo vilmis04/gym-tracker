@@ -12,10 +12,10 @@ import type { PageHeaderProps } from "./page-header.types";
 
 /**
  * The header of every app page (E02-T06): the title as `<h1>`, a back button
- * on detail pages, and the avatar menu (user, language, theme, settings,
- * sign out) on the right.
+ * on detail pages, an optional page action (E05-T02) and the avatar menu
+ * (user, language, theme, settings, sign out) on the right.
  */
-export function PageHeader({ title, backHref }: PageHeaderProps) {
+export function PageHeader({ title, backHref, action }: PageHeaderProps) {
   const translate = useTranslations("common");
   const isDetailPage = backHref !== undefined;
 
@@ -36,6 +36,7 @@ export function PageHeader({ title, backHref }: PageHeaderProps) {
       >
         {title}
       </h1>
+      {action}
       <AccountMenu />
     </header>
   );

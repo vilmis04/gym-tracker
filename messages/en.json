@@ -62,7 +62,31 @@
     "emptyState": "Your progress in each exercise will appear here."
   },
   "buddies": {
-    "emptyState": "Your gym buddies and buddy requests will appear here."
+    "emptyState": "Your gym buddies and buddy requests will appear here.",
+    "addBuddy": "Add buddy",
+    "searchLabel": "Email or name",
+    "searchHint": "Search by full email or name",
+    "searchIdle": "Find friends who already use Gym Tracker.",
+    "searchResults": "People found",
+    "searchResultCount": "{count, plural, one {# person found} other {# people found}}",
+    "searchNoResults": "No one found. Check the email or try another name.",
+    "searchFailed": "Couldn’t search right now. Check your connection and try again.",
+    "wantsToBeBuddy": "Wants to be your gym buddy",
+    "sendRequest": "Send request",
+    "sendRequestTo": "Send request to {name}",
+    "requested": "Requested",
+    "cancelRequestTo": "Cancel request to {name}",
+    "accept": "Accept",
+    "acceptRequestFrom": "Accept request from {name}",
+    "buddies": "Buddies",
+    "requestSent": "Request sent to {name}",
+    "becameBuddies": "You and {name} are now gym buddies",
+    "alreadyRequested": "You’ve already sent {name} a request",
+    "alreadyBuddies": "You and {name} are already gym buddies",
+    "requestCancelled": "Request to {name} cancelled",
+    "requestCooldown": "You can’t send {name} a request yet",
+    "requestCooldownUntil": "You can send a new one from {date}.",
+    "requestOutdated": "This request has changed. The list is up to date now."
   },
   "settings": {
     "accountTitle": "Account",

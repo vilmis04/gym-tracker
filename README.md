@@ -170,7 +170,7 @@ export const renameSession = withAction(
 | `FORBIDDEN` / `NOT_FOUND` / `CONFLICT` | the handler threw a Supabase `PostgrestError` `42501` / `PGRST116` / `23505` (expected, not reported) |
 | `UNKNOWN`                              | anything else: reported to Sentry, message never sent to the client                                   |
 
-`redirect()`, `notFound()` and other Next.js control-flow errors pass through untouched. Example and tests: [`src/lib/actions/example-action.ts`](src/lib/actions/example-action.ts).
+`redirect()`, `notFound()` and other Next.js control-flow errors pass through untouched. Examples: [`src/lib/profiles/save-preferences.ts`](src/lib/profiles/save-preferences.ts) (E04-T04) and [`src/features/buddies/actions.ts`](src/features/buddies/actions.ts) (E05-T02); the wrapper's own tests are in `src/lib/actions/with-action.test.ts`.
 
 ## Error tracking (Sentry)
 

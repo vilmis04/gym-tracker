@@ -1,0 +1,84 @@
+import { expect, type Locator, type Page } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
+
+import type { Database } from "../../../src/types/database";
+import type { TestUser } from "../../factories";
+
+/**
+ * The second Clerk user of the buddy specs (E05-T02), next to `e2eUser`.
+ * Like `e2eUser`, it must exist in the Clerk **dev** instance (create it
+ * once in the dashboard; see tests/README.md → Signing in).
+ */
+export const e2eBuddyUser: Pick<TestUser, "email"> = {
+  // `||`, not `??`: CI passes an unset repository variable as "".
+  email:
+    process.env.E2E_CLERK_BUDDY_USER_EMAIL ||
+    "e2e-buddy+clerk_test@example.com",
+};
+
+/**
+ * Whether the buddy specs can reset the two e2e users' connection: they
+ * need the service-role key of the Supabase project the app uses (in
+ * `.env.local` for a local run).
+ */
+export function hasSupabaseServiceRoleKey(): boolean {
+  return Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL &&
+    process.env.SUPABASE_SERVICE_ROLE_KEY,
+  );
+}
+
+export const MISSING_SERVICE_ROLE_KEY_REASON =
+  "Needs NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY of the app's Supabase project, to reset the e2e users' buddy connection.";
+
+/**
+ * Deletes every buddy connection between the users with these emails, with
+ * the service role (RLS bypassed): a declined row would otherwise block a
+ * new request for 30 days, and an accepted one has no remove button yet
+ * (E05-T04). Both users need a profile, i.e. one signed-in page each.
+ */
+export async function deleteBuddyConnectionBetween(
+  firstUser: Pick<TestUser, "email">,
+  secondUser: Pick<TestUser, "email">,
+): Promise<void> {
+  const supabase = createClient<Database>(
+    process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
+    process.env.SUPABASE_SERVICE_ROLE_KEY ?? "",
+    { auth: { persistSession: false } },
+  );
+  const emails = [firstUser.email, secondUser.email].map((email) =>
+    email.toLowerCase(),
+  );
+  const { data: profiles, error: profilesError } = await supabase
+    .from("profiles")
+    .select("id")
+    .in("email", emails);
+  if (profilesError) throw profilesError;
+  const userIds = profiles.map(({ id }) => id);
+  if (userIds.length < 2) return;
+
+  const { error } = await supabase
+    .from("buddy_connections")
+    .delete()
+    .in("requester_id", userIds)
+    .in("addressee_id", userIds);
+  if (error) throw error;
+}
+
+/**
+ * Opens the Add-buddy sheet on the Buddies page (already open in `page`),
+ * searches `query` and returns the results list.
+ */
+export async function searchInAddBuddySheet(
+  page: Page,
+  query: string,
+): Promise<Locator> {
+  const sheet = page.getByRole("dialog", { name: "Add buddy" });
+  // Retried until React has hydrated the + button.
+  await expect(async () => {
+    await page.getByRole("button", { name: "Add buddy" }).click();
+    await expect(sheet).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await sheet.getByRole("searchbox", { name: "Email or name" }).fill(query);
+  return sheet;
+}
