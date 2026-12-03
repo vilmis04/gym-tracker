@@ -7,9 +7,7 @@ import { Constants } from "@/types/database";
 const MAX_USER_ID_LENGTH = 255;
 
 /** The `buddy_relation` enum (`none | pending_out | pending_in | buddy`). */
-const buddyRelationSchema = z.enum(
-  Constants.public.Enums.buddy_relation,
-);
+const buddyRelationSchema = z.enum(Constants.public.Enums.buddy_relation);
 
 /**
  * A `search_users` row as Supabase returns it. The generated types say
@@ -29,6 +27,45 @@ export const userSearchRowSchema = z
     avatarUrl: avatar_url,
     relation,
   }));
+
+const buddyUserRowSchema = z
+  .object({
+    id: z.string().min(1),
+    display_name: z.string(),
+    avatar_url: z.string().nullable(),
+  })
+  .transform(({ id, display_name, avatar_url }) => ({
+    id,
+    displayName: display_name,
+    avatarUrl: avatar_url,
+  }));
+
+const buddyConnectionBaseSchema = z.object({
+  id: z.uuid(),
+  requester_id: z.string().min(1),
+  addressee_id: z.string().min(1),
+  created_at: z.iso.datetime({ offset: true }),
+  requester: buddyUserRowSchema,
+  addressee: buddyUserRowSchema,
+});
+
+/**
+ * A `buddy_connections` row with both users' profiles embedded, as the
+ * Buddies page reads it (E05-T03). Only `pending` and `accepted` rows are
+ * read; the other side's profile is visible to the caller for exactly those
+ * (E05-T01), so a missing profile is an error, not an empty value. An
+ * accepted row always has `responded_at` (table check).
+ */
+export const buddyConnectionRowSchema = z.discriminatedUnion("status", [
+  buddyConnectionBaseSchema.extend({
+    status: z.literal("pending"),
+    responded_at: z.null(),
+  }),
+  buddyConnectionBaseSchema.extend({
+    status: z.literal("accepted"),
+    responded_at: z.iso.datetime({ offset: true }),
+  }),
+]);
 
 /**
  * Input of the buddy request actions: the other user's id (a Clerk user id

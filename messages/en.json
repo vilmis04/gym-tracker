@@ -47,7 +47,8 @@
     "googleSignInFailed": "Couldn’t open Google sign-in. Please try again."
   },
   "home": {
-    "emptyState": "Your active session, upcoming sessions and invitations will appear here."
+    "emptyState": "Your active session, upcoming sessions and invitations will appear here.",
+    "buddyRequests": "{count, plural, one {# buddy request} other {# buddy requests}}"
   },
   "sessions": {
     "emptyState": "Your planned and past sessions will appear here."
@@ -86,7 +87,18 @@
     "requestCancelled": "Request to {name} cancelled",
     "requestCooldown": "You can’t send {name} a request yet",
     "requestCooldownUntil": "You can send a new one from {date}.",
-    "requestOutdated": "This request has changed. The list is up to date now."
+    "requestOutdated": "This request has changed. The list is up to date now.",
+    "incomingRequests": "Buddy requests",
+    "wantsToBeYourBuddy": "<person>{name}</person> wants to be your gym buddy",
+    "decline": "Decline",
+    "declineRequestFrom": "Decline request from {name}",
+    "requestDeclined": "Request from {name} declined",
+    "buddyList": "Your buddies",
+    "buddiesSince": "Buddies since {date}",
+    "sentRequests": "Sent requests",
+    "sentRequestsEmpty": "Requests you send will appear here.",
+    "sentOn": "Sent {date}",
+    "cancel": "Cancel"
   },
   "settings": {
     "accountTitle": "Account",

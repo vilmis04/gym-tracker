@@ -47,7 +47,8 @@
     "googleSignInFailed": "Nepavyko atidaryti prisijungimo su Google. Bandykite dar kartą."
   },
   "home": {
-    "emptyState": "Čia matysite vykstančią treniruotę, artėjančias treniruotes ir kvietimus."
+    "emptyState": "Čia matysite vykstančią treniruotę, artėjančias treniruotes ir kvietimus.",
+    "buddyRequests": "{count, plural, one {# draugystės kvietimas} few {# draugystės kvietimai} many {# draugystės kvietimo} other {# draugystės kvietimų}}"
   },
   "sessions": {
     "emptyState": "Čia matysite suplanuotas ir praėjusias treniruotes."
@@ -86,7 +87,18 @@
     "requestCancelled": "Kvietimas atšauktas: {name}",
     "requestCooldown": "Kvietimo dar negalima siųsti: {name}",
     "requestCooldownUntil": "Naują galėsite siųsti nuo {date}.",
-    "requestOutdated": "Šis kvietimas pasikeitė. Sąrašas atnaujintas."
+    "requestOutdated": "Šis kvietimas pasikeitė. Sąrašas atnaujintas.",
+    "incomingRequests": "Draugystės kvietimai",
+    "wantsToBeYourBuddy": "<person>{name}</person> kviečia tapti treniruočių draugais",
+    "decline": "Atmesti",
+    "declineRequestFrom": "Atmesti kvietimą: {name}",
+    "requestDeclined": "Kvietimas atmestas: {name}",
+    "buddyList": "Jūsų draugai",
+    "buddiesSince": "Draugai nuo {date}",
+    "sentRequests": "Išsiųsti kvietimai",
+    "sentRequestsEmpty": "Čia matysite išsiųstus kvietimus.",
+    "sentOn": "Išsiųsta {date}",
+    "cancel": "Atšaukti"
   },
   "settings": {
     "accountTitle": "Paskyra",

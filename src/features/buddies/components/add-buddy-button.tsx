@@ -12,7 +12,10 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 
+import { OutgoingRequestList } from "./outgoing-request-list";
 import { UserSearch } from "./user-search";
+
+import type { AddBuddyButtonProps } from "../buddies.types";
 
 /**
  * The Buddies page's round **+** button (mock-up: top right of the header)
@@ -21,10 +24,10 @@ import { UserSearch } from "./user-search";
  * keyboard; on desktop it is the right-hand panel. Its content mounts only
  * while open, so every opening starts with an empty search.
  *
- * Later sections of the sheet (docs/open-questions.md Q14): the outgoing
- * requests (E05-T03) and "Share my invite" (E05-T05) go below `UserSearch`.
+ * Below the search, while it is idle, the user's sent requests (E05-T03,
+ * docs/open-questions.md Q14); "Share my invite" (E05-T05) goes there too.
  */
-export function AddBuddyButton() {
+export function AddBuddyButton({ outgoingRequests }: AddBuddyButtonProps) {
   const translate = useTranslations("buddies");
   const addBuddy = translate("addBuddy");
 
@@ -39,7 +42,9 @@ export function AddBuddyButton() {
         <SheetHeader className="min-h-11 justify-center">
           <SheetTitle>{addBuddy}</SheetTitle>
         </SheetHeader>
-        <UserSearch />
+        <UserSearch
+          idleContent={<OutgoingRequestList requests={outgoingRequests} />}
+        />
       </SheetContent>
     </Sheet>
   );

@@ -2,14 +2,15 @@
  * The Add-buddy sheet's data layer (E05-T02) against local Supabase, with
  * Clerk mocked: `searchUsers()` (the browser's `search_users` call, rows
  * parsed with zod) and the Server Actions `sendBuddyRequest()`,
- * `acceptBuddyRequest()` and `cancelBuddyRequest()` acting through RLS as
- * the signed-in user.
+ * `acceptBuddyRequest()`, `declineBuddyRequest()` (E05-T03) and
+ * `cancelBuddyRequest()` acting through RLS as the signed-in user.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   acceptBuddyRequest,
   cancelBuddyRequest,
+  declineBuddyRequest,
   sendBuddyRequest,
 } from "@/features/buddies/actions";
 import { searchUsers } from "@/features/buddies/search-users";
@@ -41,6 +42,8 @@ vi.mock("@clerk/nextjs/server", () => ({
   })),
 }));
 vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn() }));
+// Only works inside a real Server Action request.
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
 const signInAs = async (user: TestUser) => {
   clerkServer.userId = user.id;
@@ -241,6 +244,55 @@ describe("acceptBuddyRequest", () => {
       expect.arrayContaining([
         { requester_id: alice.id, addressee_id: bob.id, status: "pending" },
         { requester_id: carol.id, addressee_id: alice.id, status: "declined" },
+      ]),
+    );
+  });
+});
+
+describe("declineBuddyRequest", () => {
+  it("declines a pending request sent to you, keeping the row for the cooldown", async () => {
+    const [alice, bob] = await Promise.all([
+      createUserWithProfile(),
+      createUserWithProfile(),
+    ]);
+    await createBuddyConnection({ requester: bob, addressee: alice });
+    await signInAs(alice);
+
+    await expect(declineBuddyRequest({ userId: bob.id })).resolves.toEqual({
+      ok: true,
+      data: undefined,
+    });
+    expect(await readConnections()).toEqual([
+      { requester_id: bob.id, addressee_id: alice.id, status: "declined" },
+    ]);
+  });
+
+  it("is NOT_FOUND for your own request, a cancelled one or one already answered", async () => {
+    const [alice, bob, carol] = await Promise.all([
+      createUserWithProfile(),
+      createUserWithProfile(),
+      createUserWithProfile(),
+    ]);
+    await Promise.all([
+      createBuddyConnection({ requester: alice, addressee: bob }),
+      createBuddyConnection({
+        requester: carol,
+        addressee: alice,
+        status: "accepted",
+      }),
+    ]);
+    await signInAs(alice);
+
+    for (const userId of [bob.id, carol.id, "user_doesnotexist"]) {
+      await expect(declineBuddyRequest({ userId })).resolves.toEqual({
+        ok: false,
+        error: "NOT_FOUND",
+      });
+    }
+    expect(await readConnections()).toEqual(
+      expect.arrayContaining([
+        { requester_id: alice.id, addressee_id: bob.id, status: "pending" },
+        { requester_id: carol.id, addressee_id: alice.id, status: "accepted" },
       ]),
     );
   });

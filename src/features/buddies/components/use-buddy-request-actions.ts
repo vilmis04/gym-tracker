@@ -6,13 +6,13 @@ import { useMemo } from "react";
 import { showToast } from "@/components/ui/toast";
 import { errorMessageKey, ErrorCode } from "@/lib/errors";
 import { useFormat } from "@/lib/i18n/format/use-format";
-import type { Result } from "@/lib/result";
 
 import {
   acceptBuddyRequest,
   cancelBuddyRequest,
   sendBuddyRequest,
 } from "../actions";
+import { runBuddyAction } from "./buddy-action-results";
 
 import type {
   BuddyRelation,
@@ -63,12 +63,14 @@ export function useBuddyRequestActions({
 
     return {
       sendRequest: async ({ id, displayName }: UserSearchResult) => {
-        const result = await runAction(() => sendBuddyRequest({ userId: id }));
+        const result = await runBuddyAction(() =>
+          sendBuddyRequest({ userId: id }),
+        );
         if (!result.ok) return showFailure(result.error);
         showSendOutcome({ name: displayName, userId: id }, result.data);
       },
       acceptRequest: async ({ id, displayName }: UserSearchResult) => {
-        const result = await runAction(() =>
+        const result = await runBuddyAction(() =>
           acceptBuddyRequest({ userId: id }),
         );
         if (!result.ok)
@@ -80,7 +82,7 @@ export function useBuddyRequestActions({
         showToast(translate("buddies.becameBuddies", { name: displayName }));
       },
       cancelRequest: async ({ id, displayName }: UserSearchResult) => {
-        const result = await runAction(() =>
+        const result = await runBuddyAction(() =>
           cancelBuddyRequest({ userId: id }),
         );
         if (!result.ok)
@@ -112,7 +114,3 @@ const SEND_OUTCOME_MESSAGE_KEYS = {
   already_requested: "buddies.alreadyRequested",
   already_buddies: "buddies.alreadyBuddies",
 } as const;
-
-// Offline, or an action ID from an older deployment: the action never ran.
-const runAction = <T>(action: () => Promise<Result<T>>): Promise<Result<T>> =>
-  action().catch((): Result<T> => ({ ok: false, error: ErrorCode.UNKNOWN }));

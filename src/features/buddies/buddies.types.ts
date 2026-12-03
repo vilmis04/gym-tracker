@@ -35,6 +35,40 @@ export type SendBuddyRequestOutcome =
    */
   | { status: "cooldown"; allowedAt: string };
 
+/** Another user as the request cards and lists show them. */
+export interface BuddyUser {
+  id: string;
+  displayName: string;
+  /** The profile photo; `null` shows the initials. */
+  avatarUrl: string | null;
+}
+
+/** A pending request, incoming (from `user`) or outgoing (to `user`). */
+export interface BuddyRequest {
+  connectionId: string;
+  user: BuddyUser;
+  /** When it was sent (ISO 8601). */
+  sentAt: string;
+}
+
+/** An accepted connection. */
+export interface Buddy {
+  connectionId: string;
+  user: BuddyUser;
+  /** When the request was accepted (ISO 8601). */
+  buddiesSince: string;
+}
+
+/**
+ * Everything the Buddies page shows (E05-T03), read in one query: incoming
+ * and outgoing requests newest first, buddies most recent first.
+ */
+export interface BuddiesOverview {
+  incomingRequests: readonly BuddyRequest[];
+  outgoingRequests: readonly BuddyRequest[];
+  buddies: readonly Buddy[];
+}
+
 export type UserSearchStatus = "idle" | "loading" | "success" | "error";
 
 export interface UserSearchState {
@@ -75,4 +109,53 @@ export interface RelationStatusProps {
 
 export interface SearchResultsProps {
   search: UserSearchState;
+}
+
+/** How the user answers an incoming request. */
+export type RequestAnswer = "accept" | "decline";
+
+/** An answer shown before the server confirms it (`useOptimistic`). */
+export interface OptimisticRequestAnswer {
+  request: BuddyRequest;
+  answer: RequestAnswer;
+  /** When it was answered: "Buddies since" of an optimistic buddy. */
+  answeredAt: string;
+}
+
+export interface BuddiesPageContentProps {
+  incomingRequests: readonly BuddyRequest[];
+  buddies: readonly Buddy[];
+}
+
+export interface IncomingRequestCardProps {
+  request: BuddyRequest;
+  onAnswer: (request: BuddyRequest, answer: RequestAnswer) => void;
+}
+
+export interface BuddyListProps {
+  buddies: readonly Buddy[];
+}
+
+export interface OutgoingRequestListProps {
+  requests: readonly BuddyRequest[];
+}
+
+export interface OutgoingRequestRowProps {
+  request: BuddyRequest;
+  onCancel: (request: BuddyRequest) => void;
+}
+
+export interface AddBuddyButtonProps {
+  /** The user's pending sent requests, listed in the sheet (E05-T03). */
+  outgoingRequests: readonly BuddyRequest[];
+}
+
+export interface UserSearchProps {
+  /** Shown below the idle state, while nothing searchable is typed. */
+  idleContent?: ReactNode;
+}
+
+export interface PendingBuddyRequestsLinkProps {
+  /** Incoming pending requests; the row is hidden at 0. */
+  count: number;
 }

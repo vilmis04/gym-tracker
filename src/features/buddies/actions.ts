@@ -1,9 +1,9 @@
 "use server";
 
-import { auth } from "@clerk/nextjs/server";
+import { refresh } from "next/cache";
 
 import { withAction } from "@/lib/actions/with-action";
-import { isClerkConfigured } from "@/lib/auth/clerk-env";
+import { getSignedInUserId } from "@/lib/auth/get-signed-in-user-id";
 import { AppError } from "@/lib/errors";
 import { createServerClient } from "@/lib/supabase/server";
 
@@ -11,6 +11,11 @@ import { buddyActionInputSchema, cooldownEndSchema } from "./schemas";
 
 import type { SendBuddyRequestOutcome } from "./buddies.types";
 import type { PostgrestError } from "@supabase/supabase-js";
+
+// Every action ends with `refresh()` (also when it fails, e.g. a request
+// answered meanwhile): the current page re-renders with the database's
+// state in the same response, so the Buddies page's lists (E05-T03), whose
+// optimistic changes last until then, end up showing the truth.
 
 /**
  * Sends a buddy request to `userId` (E05-T02) with the
@@ -31,6 +36,7 @@ export const sendBuddyRequest = withAction(
       "send_buddy_request",
       { target_user_id: userId },
     );
+    refresh();
     if (error) return toSendBuddyRequestOutcome(error);
     if (data === "buddy") return { status: "became_buddies" };
     return { status: "requested" };
@@ -38,8 +44,8 @@ export const sendBuddyRequest = withAction(
 );
 
 /**
- * Accepts the pending request `userId` sent you (E05-T02; the incoming
- * request cards of E05-T03 can use it too). RLS lets only the addressee
+ * Accepts the pending request `userId` sent you (E05-T02: the search row;
+ * E05-T03: the incoming request card). RLS lets only the addressee
  * answer; `responded_at` is set by the database.
  *
  * - Signed out → `UNAUTHORIZED`
@@ -59,13 +65,41 @@ export const acceptBuddyRequest = withAction(
       // `.single()` turns "no row updated" into PGRST116 → NOT_FOUND.
       .select("id")
       .single();
+    refresh();
     if (error) throw error;
   },
 );
 
 /**
- * Cancels the pending request you sent to `userId` (E05-T02; the outgoing
- * list of E05-T03 can use it too). Deletes the row, so it disappears for
+ * Declines the pending request `userId` sent you (E05-T03). The row stays as
+ * `declined`: the requester can't ask again for 30 days (E05-T01), and to
+ * them it simply disappears from their outgoing list (no reason shown).
+ * RLS lets only the addressee answer.
+ *
+ * - Signed out → `UNAUTHORIZED`
+ * - No pending request from them (cancelled or answered meanwhile) →
+ *   `NOT_FOUND`
+ */
+export const declineBuddyRequest = withAction(
+  buddyActionInputSchema,
+  async ({ userId }) => {
+    const signedInUserId = await requireSignedInUserId();
+    const { error } = await createServerClient()
+      .from("buddy_connections")
+      .update({ status: "declined" })
+      .eq("requester_id", userId)
+      .eq("addressee_id", signedInUserId)
+      .eq("status", "pending")
+      .select("id")
+      .single();
+    refresh();
+    if (error) throw error;
+  },
+);
+
+/**
+ * Cancels the pending request you sent to `userId` (E05-T02: the search row;
+ * E05-T03: the outgoing list in the Add-buddy sheet). Deletes the row, so it disappears for
  * both users. Only a `pending` row: an accepted one is removed with "Remove
  * buddy" (E05-T04), and a declined one keeps its cooldown.
  *
@@ -85,14 +119,14 @@ export const cancelBuddyRequest = withAction(
       .eq("status", "pending")
       .select("id")
       .single();
+    refresh();
     if (error) throw error;
   },
 );
 
 // The signed-in user comes from the Clerk session, never from the input.
 const requireSignedInUserId = async (): Promise<string> => {
-  if (!isClerkConfigured()) throw new AppError("UNAUTHORIZED");
-  const { userId } = await auth();
+  const userId = await getSignedInUserId();
   if (!userId) throw new AppError("UNAUTHORIZED");
   return userId;
 };
