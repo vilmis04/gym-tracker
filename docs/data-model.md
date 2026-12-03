@@ -42,23 +42,41 @@ Writes: only the service role creates, changes the Clerk columns and deletes row
 - `sync_profile_from_clerk(incoming_id, incoming_display_name, incoming_email, incoming_clerk_updated_at, incoming_avatar_url default null) returns text` — upsert of the Clerk columns (normalizes email and name; never touches `locale`, `theme`, `invite_code`) unless the stored `clerk_updated_at` is the same or newer or the id is in `deleted_users`. Returns `synced`, `ignored_outdated` (also for a replayed event) or `ignored_deleted`. Used by the Clerk webhook and by the first-request fallback (`getCurrentProfile()`).
 - `delete_profile_from_clerk(incoming_id) returns void` — records the id in `deleted_users` and deletes the profile (missing profile = no-op).
 
-Users (`authenticated`): `select` and `update` of their own row (`id = (select uid())`), with column privileges `grant update (locale, theme)` only (any other column → `42501`); no insert / delete; `anon` has no privileges. The app writes them with the `savePreferences` Server Action (E04-T04).
+Users (`authenticated`): `select` of their own row (`id = (select uid())`) and, since E05-T01, of the profiles of their buddies and of users with a `pending` buddy request either way (not after a decline; policy "profiles: users can read own, buddy and requester profiles", a subquery on `buddy_connections` under the caller's own RLS); `update` of their own row, with column privileges `grant update (locale, theme)` only (any other column → `42501`); no insert / delete; `anon` has no privileges. The app writes them with the `savePreferences` Server Action (E04-T04).
 
 ### `deleted_users`
 E04-T03. Ids of Clerk users whose profile was deleted (`user.deleted`), so that a `user.created` / `user.updated` retried after the deletion doesn't recreate it (Clerk never reuses ids). `id text PK`, `deleted_at timestamptz not null default now()`. No personal data besides the id. RLS on with no policies and all privileges revoked from `anon` / `authenticated`: service role only. Full GDPR deletion of related data is E10-T05.
 
 ### `buddy_connections`
+E05-T01, `20261203101500_add_buddy_connections.sql`. Buddy requests and friendships, **one row per pair** of users whatever the direction. Removing a buddy or cancelling a request deletes the row.
+
 | Column | Type | Notes |
 |---|---|---|
-| id | uuid PK | |
-| requester_id | text FK → profiles | |
-| addressee_id | text FK → profiles | |
-| status | enum `pending` \| `accepted` \| `declined` | |
-| created_at, responded_at | timestamptz | |
+| id | uuid PK | `gen_random_uuid()` |
+| requester_id | text not null FK → profiles, `on delete cascade` | who (last) sent the request; default `uid()` |
+| addressee_id | text not null FK → profiles, `on delete cascade` | who answers it |
+| status | enum `buddy_connection_status`: `pending` \| `accepted` \| `declined` | default `pending` |
+| created_at | timestamptz not null default `now()` | when the request was (last) sent; reset when it is sent again after a decline |
+| responded_at | timestamptz | when the addressee accepted or declined ("Buddies since" for `accepted`); `null` while `pending`. Set by the `buddy_connections_set_responded_at` trigger (`set_buddy_connection_responded_at()`): `now()` when the status changes to `accepted` / `declined`, `null` when it goes back to `pending` |
 
-Constraints: `requester_id <> addressee_id`; unique index on `(least(requester_id, addressee_id), greatest(...))` so only one connection per pair. Removing a buddy deletes the row.
+Constraints: `requester_id <> addressee_id` (`buddy_connections_not_self`, `23514`); unique index `buddy_connections_pair_key` on `(least(requester_id, addressee_id), greatest(requester_id, addressee_id))` (second request for a pair in either direction → `23505`); `(status = 'pending') = (responded_at is null)`. Indexes on `requester_id` and `addressee_id`. Deleting a profile deletes its connections. In the `supabase_realtime` publication (for E05-T06).
 
-Helper SQL function: `are_buddies(a text, b text) returns boolean` (security definer, stable).
+RLS (`authenticated` only; `anon` has no privileges):
+
+- **select:** requester or addressee.
+- **insert:** `requester_id = (select uid())` and `status = 'pending'`; column grant `insert (requester_id, addressee_id, status)` (`created_at` / `responded_at` → `42501`). A plain insert can't replace an existing row for the pair (`23505`), so the app sends requests with `send_buddy_request()` (below).
+- **update:** only `pending` rows, only to `accepted` / `declined`, only by the addressee; column grant `update (status)`. Both parties pass `using` while pending, so the requester trying to answer gets `42501` from `with check` (not a silent no-op); other users and answered rows match nothing.
+- **delete:** either side (cancel a request, refuse it, remove a buddy), except a `declined` row, which only the addressee can delete (the requester could otherwise skip the decline cooldown).
+
+**Decline cooldown:** after a decline the declined row stays; the requester can send again 30 days after `responded_at` (`send_buddy_request()` re-sends the same row: requester / addressee set to the new direction, `pending`, new `created_at`). The user who declined can send their own request at any time.
+
+Functions (execute revoked from `public` and `anon`, granted to `authenticated`; `security definer`, empty `search_path`):
+
+- `are_buddies(first_user_id text, second_user_id text) returns boolean` — `stable`; true when the pair has an `accepted` connection, in either direction. For RLS policies (E07: invite only buddies) and server code. A signed-in caller only gets answers about pairs they are part of (else `false`), so it can't map other users' friendships; the service role can ask about any pair.
+- `search_users(query text) returns table (id, display_name, avatar_url, relation buddy_relation)` — see [Key queries / RPCs](#key-queries--rpcs).
+- `send_buddy_request(target_user_id text) returns buddy_relation` — see [Key queries / RPCs](#key-queries--rpcs).
+
+Enum `buddy_relation`: `none` \| `pending_out` (the caller sent a pending request) \| `pending_in` (they sent one to the caller) \| `buddy`. A `declined` row reads as `none` from both sides.
 
 ### `machines`
 | Column | Type | Notes |
@@ -168,8 +186,8 @@ Helper: `is_session_member(session uuid, user text)` → accepted participant.
 
 | Table | SELECT | INSERT / UPDATE / DELETE |
 |---|---|---|
-| profiles | self (E04-T03); buddies, users with a pending request to/from self, co-participants later (E05-T01 / E07-T01); search via RPC only | self: update of `locale`, `theme` only (column grant); insert / Clerk columns / delete via `sync_profile_from_clerk()` / `delete_profile_from_clerk()` (service role: webhook, first-request fallback) |
-| buddy_connections | where self is requester or addressee | insert as requester; update status only as addressee; delete by either |
+| profiles | self (E04-T03); buddies and users with a pending request to/from self (E05-T01, not after a decline); co-participants later (E07-T01); search via `search_users()` only | self: update of `locale`, `theme` only (column grant); insert / Clerk columns / delete via `sync_profile_from_clerk()` / `delete_profile_from_clerk()` (service role: webhook, first-request fallback) |
+| buddy_connections | where self is requester or addressee | insert as requester (`pending`); update status only as addressee (`pending` → `accepted` \| `declined`); delete by either (a `declined` row by the addressee only) |
 | machines, exercises, tags, exercise_tags | any authenticated user | insert by any authenticated user; update/delete own entries only (tags: seed only) |
 | gym_sessions | session members + invited users | insert as owner; update/cancel by owner |
 | session_participants | session members + invited users | owner invites (only buddies); invitee updates own `invite_status`; participant can leave |
@@ -182,7 +200,9 @@ RLS is covered by SQL tests (pgTAP or Vitest against local Supabase) in CI.
 | RPC | Purpose |
 |---|---|
 | `sync_profile_from_clerk(…)`, `delete_profile_from_clerk(id)` | Service role only (E04-T03): Clerk → `profiles` sync, see [`profiles`](#profiles) |
-| `search_users(query text)` | Exact email or display-name prefix match, excludes self, returns public fields and buddy status |
+| `search_users(query text)` | E05-T01. Buddy search for the signed-in user: exact email (trimmed, case-insensitive) **or** a display-name prefix of at least 3 characters — of the name or of any word in it, ignoring case and accents (`f_unaccent`; LIKE wildcards in the query are escaped; GIN trigram index `profiles_display_name_search_idx`). Excludes the caller, never returns emails, at most 20 rows (email match first, then by name). Returns `id, display_name, avatar_url, relation` (`buddy_relation`). Signed-out → `42501`; empty query → no rows |
+| `send_buddy_request(target_user_id text)` | E05-T01. Sends a request from the caller in one transaction (the pair is locked with `pg_advisory_xact_lock`). Returns `pending_out` (new request; re-sent after the cooldown; or the caller had declined the target and now asks themselves) or `buddy` (the target had already requested the caller → accepted). Errors (`message` is a stable key to translate): `42501 not_signed_in`, `23514 buddy_request_to_self`, `P0002 buddy_request_target_not_found`, `23505 buddy_request_already_sent`, `23505 buddy_request_already_buddies`, `P0001 buddy_request_cooldown` (`details` = ISO time from which it can be sent again) |
+| `are_buddies(first_user_id text, second_user_id text)` | E05-T01. True for an `accepted` connection in either direction; see [`buddy_connections`](#buddy_connections) |
 | `search_exercises(query text, limit int)` | Trigram + prefix ranking on name, includes machine name and tags |
 | `last_attempt(exercise uuid, user text, exclude_session uuid)` | Sets of the user's most recent other session for that exercise (D6) |
 | `exercise_progress(exercise uuid, user text, from, to)` | Per session: max weight, best est. 1RM, total volume, total reps |

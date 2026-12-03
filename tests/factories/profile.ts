@@ -30,3 +30,18 @@ export async function createProfile(
   if (error) throw error;
   return data;
 }
+
+/**
+ * A new `createUser(overrides)` with its profile already inserted, for tests
+ * that only need users who exist in the app.
+ *
+ * @example
+ * const [alice, bob] = await Promise.all([createUserWithProfile(), createUserWithProfile()]);
+ */
+export async function createUserWithProfile(
+  overrides: Partial<TestUser> = {},
+): Promise<TestUser> {
+  const user = createUser(overrides);
+  await createProfile(user);
+  return user;
+}
