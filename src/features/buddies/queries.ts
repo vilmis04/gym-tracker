@@ -117,6 +117,27 @@ export async function countIncomingBuddyRequests(): Promise<number> {
 }
 
 /**
+ * How many buddies the signed-in user has (accepted connections, the
+ * Buddies page's list), for Home's onboarding step "Add a gym buddy"
+ * (E07-T07); 0 when signed out. Counted in the database.
+ *
+ * @throws {Error} When Supabase fails.
+ */
+export async function countBuddies(): Promise<number> {
+  const userId = await getSignedInUserId();
+  if (!userId) return 0;
+
+  const { count, error } = await createServerClient()
+    .from("buddy_connections")
+    .select("id", { count: "exact", head: true })
+    // RLS already limits the rows to the user's; the filter uses the indexes.
+    .or(`requester_id.eq.${userId},addressee_id.eq.${userId}`)
+    .eq("status", "accepted");
+  if (error) throw new Error("Could not count buddies", { cause: error });
+  return count ?? 0;
+}
+
+/**
  * Who the invite link with `code` belongs to (E05-T05), for the invite page
  * `/{locale}/buddies/add/{code}`: the `find_user_by_invite_code` RPC
  * (strangers' profiles are hidden by RLS) returns their name, photo and

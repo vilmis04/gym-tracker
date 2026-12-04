@@ -124,6 +124,8 @@
 - [ ] Empty state for new users with a link to start a session.
 - [ ] Calendar colors pass contrast against the background in both themes.
 
+**Note from E07-T07 (Home):** desktop Home (`src/app/[locale]/(app)/dashboard/page.tsx`) is the phone's single column (≤ 672 px: the active session card with Continue on the right, Up next as one row, Get started for new users, the pending rows) and has none of `DesktopHome.dc.html`'s month tiles, 12-month heatmap or week agenda yet: add them here (e.g. a second column at `lg`, the agenda replacing the single Up next row on desktop), reading in the page's existing `Promise.all`. Sessions › Upcoming has no calendar view yet either (E07-T03).
+
 **Depends on:** E09-T02, E09-T03
 
 ### E09-T06 · Filters by tag / muscle group — `S`

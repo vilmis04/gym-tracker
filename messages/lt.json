@@ -47,9 +47,17 @@
     "googleSignInFailed": "Nepavyko atidaryti prisijungimo su Google. Bandykite dar kartą."
   },
   "home": {
-    "emptyState": "Čia matysite vykstančią treniruotę, artėjančias treniruotes ir kvietimus.",
     "buddyRequests": "{count, plural, one {# draugystės kvietimas} few {# draugystės kvietimai} many {# draugystės kvietimo} other {# draugystės kvietimų}}",
-    "sessionInvitations": "{count, plural, one {# kvietimas į treniruotę} few {# kvietimai į treniruotes} many {# kvietimo į treniruotes} other {# kvietimų į treniruotes}}"
+    "sessionInvitations": "{count, plural, one {# kvietimas į treniruotę} few {# kvietimai į treniruotes} many {# kvietimo į treniruotes} other {# kvietimų į treniruotes}}",
+    "upNext": "Artimiausia",
+    "onboardingTitle": "Pradėkite",
+    "onboardingStepDone": "Atlikta",
+    "onboardingAddBuddy": "Pridėkite treniruočių draugą",
+    "onboardingAddBuddyDescription": "Raskite pagal vardą ar el. paštą arba pasidalykite kvietimo nuoroda.",
+    "onboardingStartSession": "Pradėkite pirmą treniruotę",
+    "onboardingStartSessionDescription": "Pradėkite dabar arba suplanuokite vėlesniam laikui.",
+    "onboardingLogSet": "Užregistruokite pirmą seriją",
+    "onboardingLogSetDescription": "Pridėkite pratimą prie treniruotės ir užregistruokite, ką keliate."
   },
   "sessions": {
     "newSession": "Nauja treniruotė",

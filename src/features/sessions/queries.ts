@@ -282,6 +282,31 @@ export async function countPendingSessionInvitations(): Promise<number> {
 }
 
 /**
+ * How many sessions the signed-in user has completed (they had joined; the
+ * completed rows of the History tab), for Home's onboarding (E07-T07): shown
+ * until the first one. 0 when signed out. Counted in the database.
+ *
+ * @throws {Error} When Supabase fails.
+ */
+export async function countCompletedSessions(): Promise<number> {
+  const userId = await getSignedInUserId();
+  if (!userId) return 0;
+
+  const { count, error } = await createServerClient()
+    .from("session_participants")
+    .select("session:gym_sessions!inner(status)", {
+      count: "exact",
+      head: true,
+    })
+    .eq("user_id", userId)
+    .eq("invite_status", "accepted")
+    .eq("session.status", "completed");
+  if (error)
+    throw new Error("Could not count completed sessions", { cause: error });
+  return count ?? 0;
+}
+
+/**
  * A page of the Sessions page's History tab (E07-T03): the signed-in user's
  * completed and cancelled sessions (they had joined), newest first, with who
  * else was there; `SESSION_HISTORY_PAGE_SIZE` per page. Pass the previous
