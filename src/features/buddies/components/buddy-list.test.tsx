@@ -185,4 +185,43 @@ describe("BuddyList", () => {
       screen.getByRole("menuitem", { name: "Remove buddy" }),
     ).toBeInTheDocument();
   });
+
+  it("links each row to a new session with that buddy, the ⋯ button outside the link", () => {
+    renderList([createBuddy("Ona Petraitė", daysAgo(3))]);
+    const [row] = getRows();
+    if (!row) throw new Error("No row");
+
+    const link = within(row).getByRole("link", {
+      name: "Start session with Ona Petraitė",
+    });
+    expect(link).toHaveAttribute(
+      "href",
+      "/en/sessions/new?buddy=user_Ona+Petrait%C4%97",
+    );
+    expect(link).toHaveAccessibleDescription(
+      "Last trained together 3 days ago Buddies since November 20, 2026",
+    );
+    const menuButton = within(row).getByRole("button", {
+      name: "More actions for Ona Petraitė",
+    });
+    expect(link).not.toContainElement(menuButton);
+  });
+
+  it("doesn't follow the link with the tap that ends a long press", () => {
+    vi.useFakeTimers();
+    renderList([createBuddy("Ona")]);
+    const [row] = getRows();
+    if (!row) throw new Error("No row");
+    const link = within(row).getByRole("link");
+
+    fireEvent.pointerDown(link, { pointerType: "touch" });
+    act(() => vi.advanceTimersByTime(500));
+    const isLongPressClickFollowed = fireEvent.click(link);
+    fireEvent.pointerDown(link, { pointerType: "touch" });
+    fireEvent.pointerUp(link, { pointerType: "touch" });
+    const isTapFollowed = fireEvent.click(link);
+
+    expect(isLongPressClickFollowed).toBe(false);
+    expect(isTapFollowed).toBe(true);
+  });
 });

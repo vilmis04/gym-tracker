@@ -6,12 +6,10 @@ import { useId, useOptimistic, useRef, useTransition } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { showToast } from "@/components/ui/toast";
+import { runAction } from "@/lib/actions/run-action";
 import { useFormat } from "@/lib/i18n/format/use-format";
 
-import {
-  getRequestFailureMessageKey,
-  runBuddyAction,
-} from "./buddy-action-results";
+import { getRequestFailureMessageKey } from "./buddy-action-results";
 import { cancelBuddyRequest } from "../actions";
 
 import type {
@@ -44,7 +42,7 @@ export function OutgoingRequestList({ requests }: OutgoingRequestListProps) {
     const name = request.user.displayName;
     startTransition(async () => {
       removeRequest(request.connectionId);
-      const result = await runBuddyAction(() =>
+      const result = await runAction(() =>
         cancelBuddyRequest({ userId: request.user.id }),
       );
       if (!result.ok) {

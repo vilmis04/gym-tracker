@@ -12,6 +12,10 @@ export function getFormatSamples(format: FormatPresets): FormatSample[] {
     { call: "weight(1250.25)", text: format.weight(1250.25) },
     { call: "date(2026-11-17T05:30Z)", text: format.date(SAMPLE_DATE) },
     { call: "dateTime(2026-11-17T05:30Z)", text: format.dateTime(SAMPLE_DATE) },
+    {
+      call: "weekdayTime(2026-11-17T05:30Z)",
+      text: format.weekdayTime(SAMPLE_DATE),
+    },
     { call: "relative(2026-11-17T05:30Z)", text: format.relative(SAMPLE_DATE) },
     { call: "duration(75)", text: format.duration(75) },
     { call: "duration(42)", text: format.duration(42) },

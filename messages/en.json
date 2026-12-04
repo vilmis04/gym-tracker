@@ -51,7 +51,38 @@
     "buddyRequests": "{count, plural, one {# buddy request} other {# buddy requests}}"
   },
   "sessions": {
-    "emptyState": "Your planned and past sessions will appear here."
+    "emptyState": "Your planned and past sessions will appear here.",
+    "newSession": "New session",
+    "startSession": "Start session",
+    "when": "When",
+    "whenNow": "Now",
+    "whenNowAt": "Now · {time}",
+    "backToNow": "Back to now",
+    "plannedTimeInPast": "Pick a time in the future.",
+    "whosComing": "Who’s coming",
+    "noBuddiesToInvite": "Add gym buddies to invite them. You can also train on your own.",
+    "addTitleOrLocation": "Add title or location",
+    "title": "Title",
+    "location": "Location",
+    "locationPlaceholder": "Gym or place",
+    "recentLocations": "Recent locations",
+    "startNow": "Start now",
+    "planForLater": "Plan for later",
+    "creatingSession": "Creating the session",
+    "activeSessionWarning": "You have an active session. Continue it instead?",
+    "continue": "Continue",
+    "continueSession": "Continue {title}",
+    "inviteNotAllowed": "Someone you chose can’t be invited anymore. Check who’s coming and try again.",
+    "defaultTitle": "{weekday, select, monday {Monday session} tuesday {Tuesday session} wednesday {Wednesday session} thursday {Thursday session} friday {Friday session} saturday {Saturday session} sunday {Sunday session} other {Session}}",
+    "statusPlanned": "Planned",
+    "statusActive": "Active",
+    "statusCompleted": "Completed",
+    "statusCancelled": "Cancelled",
+    "statusLine": "{status} · {when}",
+    "participantOwner": "Organizer",
+    "participantInvited": "Invited",
+    "participantAccepted": "Going",
+    "sessionContentPlaceholder": "Exercises and sets will appear here."
   },
   "exercises": {
     "emptyState": "Your exercises and machines will appear here."
@@ -136,7 +167,8 @@
     "inviteInvalidTitle": "Link no longer valid",
     "inviteInvalidDescription": "This invite link was replaced or doesn’t exist. Ask your friend for a new one, or find them by email or name.",
     "inviteOwnTitle": "This is your link",
-    "inviteOwnDescription": "Share it with friends: when they open it, they can send you a buddy request."
+    "inviteOwnDescription": "Share it with friends: when they open it, they can send you a buddy request.",
+    "startSessionWith": "Start session with {name}"
   },
   "settings": {
     "accountTitle": "Account",

@@ -6,13 +6,11 @@ import { useMemo, useOptimistic, useRef, useTransition } from "react";
 
 import { EmptyState } from "@/components/ui/empty-state";
 import { showToast } from "@/components/ui/toast";
+import { runAction } from "@/lib/actions/run-action";
 import { errorMessageKey } from "@/lib/errors";
 
 import { AddBuddyButton } from "./add-buddy-button";
-import {
-  getRequestFailureMessageKey,
-  runBuddyAction,
-} from "./buddy-action-results";
+import { getRequestFailureMessageKey } from "./buddy-action-results";
 import { BuddyList } from "./buddy-list";
 import { IncomingRequestCard } from "./incoming-request-card";
 import {
@@ -72,7 +70,7 @@ export function BuddiesPageContent({
         answer,
         answeredAt: new Date().toISOString(),
       });
-      const result = await runBuddyAction(() =>
+      const result = await runAction(() =>
         ANSWER_ACTIONS[answer]({ userId: request.user.id }),
       );
       if (!result.ok) {
@@ -90,7 +88,7 @@ export function BuddiesPageContent({
     const { connectionId } = buddy;
     startTransition(async () => {
       applyChange({ type: "remove", connectionId });
-      const result = await runBuddyAction(() => removeBuddy({ connectionId }));
+      const result = await runAction(() => removeBuddy({ connectionId }));
       if (!result.ok) {
         showToast(translate(errorMessageKey[result.error]));
         return;

@@ -51,7 +51,38 @@
     "buddyRequests": "{count, plural, one {# draugystės kvietimas} few {# draugystės kvietimai} many {# draugystės kvietimo} other {# draugystės kvietimų}}"
   },
   "sessions": {
-    "emptyState": "Čia matysite suplanuotas ir praėjusias treniruotes."
+    "emptyState": "Čia matysite suplanuotas ir praėjusias treniruotes.",
+    "newSession": "Nauja treniruotė",
+    "startSession": "Pradėti treniruotę",
+    "when": "Kada",
+    "whenNow": "Dabar",
+    "whenNowAt": "Dabar · {time}",
+    "backToNow": "Grįžti į dabar",
+    "plannedTimeInPast": "Pasirinkite būsimą laiką.",
+    "whosComing": "Kas ateis",
+    "noBuddiesToInvite": "Pridėkite treniruočių draugų, kad galėtumėte juos pakviesti. Treniruotis galite ir vieni.",
+    "addTitleOrLocation": "Pridėti pavadinimą ar vietą",
+    "title": "Pavadinimas",
+    "location": "Vieta",
+    "locationPlaceholder": "Sporto klubas ar vieta",
+    "recentLocations": "Naujausios vietos",
+    "startNow": "Pradėti dabar",
+    "planForLater": "Suplanuoti vėliau",
+    "creatingSession": "Kuriama treniruotė",
+    "activeSessionWarning": "Jūsų treniruotė jau vyksta. Gal tęsti ją?",
+    "continue": "Tęsti",
+    "continueSession": "Tęsti: {title}",
+    "inviteNotAllowed": "Kai kurių pasirinktų žmonių nebegalima pakviesti. Patikrinkite, kas ateis, ir bandykite dar kartą.",
+    "defaultTitle": "{weekday, select, monday {Pirmadienio treniruotė} tuesday {Antradienio treniruotė} wednesday {Trečiadienio treniruotė} thursday {Ketvirtadienio treniruotė} friday {Penktadienio treniruotė} saturday {Šeštadienio treniruotė} sunday {Sekmadienio treniruotė} other {Treniruotė}}",
+    "statusPlanned": "Suplanuota",
+    "statusActive": "Vyksta",
+    "statusCompleted": "Baigta",
+    "statusCancelled": "Atšaukta",
+    "statusLine": "{status} · {when}",
+    "participantOwner": "Organizuoja",
+    "participantInvited": "Pakviesta",
+    "participantAccepted": "Dalyvauja",
+    "sessionContentPlaceholder": "Čia bus pratimai ir serijos."
   },
   "exercises": {
     "emptyState": "Čia matysite savo pratimus ir treniruoklius."
@@ -136,7 +167,8 @@
     "inviteInvalidTitle": "Nuoroda nebegalioja",
     "inviteInvalidDescription": "Ši kvietimo nuoroda pakeista arba neegzistuoja. Paprašykite draugo naujos arba raskite jį pagal el. paštą ar vardą.",
     "inviteOwnTitle": "Tai jūsų nuoroda",
-    "inviteOwnDescription": "Pasidalinkite ja su draugais: atidarę ją, jie galės pakviesti jus tapti treniruočių draugais."
+    "inviteOwnDescription": "Pasidalinkite ja su draugais: atidarę ją, jie galės pakviesti jus tapti treniruočių draugais.",
+    "startSessionWith": "Pradėti treniruotę su: {name}"
   },
   "settings": {
     "accountTitle": "Paskyra",

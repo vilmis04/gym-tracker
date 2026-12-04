@@ -11,6 +11,9 @@ import type { Formats } from "next-intl";
  * - `date`: "2026 m. lapkričio 17 d." / "November 17, 2026".
  * - `dateTime`: the date and a 24-hour time, as on the mock-ups ("07:30"):
  *   "2026 m. lapkričio 17 d. 07:30" / "November 17, 2026 at 07:30".
+ * - `weekdayTime`: the weekday and a 24-hour time, as the New session form's
+ *   "Now · Tuesday 18:05" (E07-T02), in each language's order: "07:30,
+ *   antradienis" / "Tuesday 07:30".
  */
 export const FORMATS = {
   number: {
@@ -22,6 +25,12 @@ export const FORMATS = {
       year: "numeric",
       month: "long",
       day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    },
+    weekdayTime: {
+      weekday: "long",
       hour: "2-digit",
       minute: "2-digit",
       hourCycle: "h23",

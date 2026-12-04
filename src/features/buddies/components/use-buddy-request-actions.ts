@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 
 import { showToast } from "@/components/ui/toast";
+import { runAction } from "@/lib/actions/run-action";
 import { errorMessageKey, ErrorCode } from "@/lib/errors";
 import { useFormat } from "@/lib/i18n/format/use-format";
 
@@ -12,7 +13,6 @@ import {
   cancelBuddyRequest,
   sendBuddyRequest,
 } from "../actions";
-import { runBuddyAction } from "./buddy-action-results";
 
 import type {
   BuddyRelation,
@@ -63,14 +63,12 @@ export function useBuddyRequestActions({
 
     return {
       sendRequest: async ({ id, displayName }: UserSearchResult) => {
-        const result = await runBuddyAction(() =>
-          sendBuddyRequest({ userId: id }),
-        );
+        const result = await runAction(() => sendBuddyRequest({ userId: id }));
         if (!result.ok) return showFailure(result.error);
         showSendOutcome({ name: displayName, userId: id }, result.data);
       },
       acceptRequest: async ({ id, displayName }: UserSearchResult) => {
-        const result = await runBuddyAction(() =>
+        const result = await runAction(() =>
           acceptBuddyRequest({ userId: id }),
         );
         if (!result.ok)
@@ -82,7 +80,7 @@ export function useBuddyRequestActions({
         showToast(translate("buddies.becameBuddies", { name: displayName }));
       },
       cancelRequest: async ({ id, displayName }: UserSearchResult) => {
-        const result = await runBuddyAction(() =>
+        const result = await runAction(() =>
           cancelBuddyRequest({ userId: id }),
         );
         if (!result.ok)
