@@ -9,6 +9,49 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      buddy_connections: {
+        Row: {
+          addressee_id: string;
+          created_at: string;
+          id: string;
+          requester_id: string;
+          responded_at: string | null;
+          status: Database["public"]["Enums"]["buddy_connection_status"];
+        };
+        ComputedFields: never;
+        Insert: {
+          addressee_id: string;
+          created_at?: string;
+          id?: string;
+          requester_id?: string;
+          responded_at?: string | null;
+          status?: Database["public"]["Enums"]["buddy_connection_status"];
+        };
+        Update: {
+          addressee_id?: string;
+          created_at?: string;
+          id?: string;
+          requester_id?: string;
+          responded_at?: string | null;
+          status?: Database["public"]["Enums"]["buddy_connection_status"];
+        };
+        Relationships: [
+          {
+            foreignKeyName: "buddy_connections_addressee_id_fkey";
+            columns: ["addressee_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "buddy_connections_requester_id_fkey";
+            columns: ["requester_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       deleted_users: {
         Row: {
           deleted_at: string;
@@ -73,11 +116,28 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      are_buddies: {
+        Args: { first_user_id: string; second_user_id: string };
+        Returns: boolean;
+      };
       delete_profile_from_clerk: {
         Args: { incoming_id: string };
         Returns: undefined;
       };
       f_unaccent: { Args: { value: string }; Returns: string };
+      search_users: {
+        Args: { query: string };
+        Returns: {
+          avatar_url: string;
+          display_name: string;
+          id: string;
+          relation: Database["public"]["Enums"]["buddy_relation"];
+        }[];
+      };
+      send_buddy_request: {
+        Args: { target_user_id: string };
+        Returns: Database["public"]["Enums"]["buddy_relation"];
+      };
       sync_profile_from_clerk: {
         Args: {
           incoming_avatar_url?: string;
@@ -91,7 +151,8 @@ export type Database = {
       uid: { Args: Record<PropertyKey, never>; Returns: string };
     };
     Enums: {
-      [_ in never]: never;
+      buddy_connection_status: "pending" | "accepted" | "declined";
+      buddy_relation: "none" | "pending_out" | "pending_in" | "buddy";
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -218,6 +279,9 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      buddy_connection_status: ["pending", "accepted", "declined"],
+      buddy_relation: ["none", "pending_out", "pending_in", "buddy"],
+    },
   },
 } as const;

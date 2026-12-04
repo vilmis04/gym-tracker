@@ -1,16 +1,23 @@
 /**
  * RLS and column privileges of `profiles` (E04-T03): users read and update
  * only their own row, and only `locale` / `theme`; the identity columns come
- * from Clerk through the service role. Visibility to buddies (E05-T01) and
- * session co-participants (E07-T01) comes later. E04-T04:
+ * from Clerk through the service role. E05-T01: buddies and users with a
+ * pending request either way also read each other's profile (not after a
+ * decline). Session co-participants (E07-T01) come later. E04-T04:
  * `preferences_updated_at` records when the user last saved a preference.
  */
 import { describe, expect, it } from "vitest";
 
 import { THEME_PREFERENCES } from "@/components/common/theme/theme-preferences";
 import { LOCALES } from "@/lib/i18n/locales";
+import type { TypedSupabaseClient } from "@/lib/supabase/types";
 
-import { createProfile, createUser } from "../../factories";
+import {
+  createBuddyConnection,
+  createProfile,
+  createUser,
+  createUserWithProfile,
+} from "../../factories";
 import {
   createAnonClient,
   createClientAs,
@@ -58,6 +65,67 @@ describe("profiles RLS", () => {
 
     expect(error).toBeNull();
     expect(data).toEqual([]);
+  });
+
+  it.each([
+    ["buddies", "accepted"],
+    ["users with a pending request", "pending"],
+  ] as const)(
+    "shows profiles to %s, both ways, and nothing to others",
+    async (_relation, status) => {
+      const [alice, bob, carol] = await Promise.all([
+        createUserWithProfile(),
+        createUserWithProfile(),
+        createUserWithProfile(),
+      ]);
+      await createBuddyConnection({ requester: alice, addressee: bob, status });
+      const [asAlice, asBob, asCarol] = await Promise.all([
+        createClientAs(alice),
+        createClientAs(bob),
+        createClientAs(carol),
+      ]);
+
+      const readIds = async (client: TypedSupabaseClient) => {
+        const { data, error } = await client
+          .from("profiles")
+          .select("id")
+          .order("id");
+        if (error) throw error;
+        return data.map(({ id }) => id);
+      };
+      const bothIds = [alice.id, bob.id].sort();
+
+      expect(await readIds(asAlice)).toEqual(bothIds);
+      expect(await readIds(asBob)).toEqual(bothIds);
+      expect(await readIds(asCarol)).toEqual([carol.id]);
+    },
+  );
+
+  it("hides profiles again after a decline or when a buddy is removed", async () => {
+    const [alice, bob, carol] = await Promise.all([
+      createUserWithProfile(),
+      createUserWithProfile(),
+      createUserWithProfile(),
+    ]);
+    const [, removed] = await Promise.all([
+      createBuddyConnection({
+        requester: alice,
+        addressee: bob,
+        status: "declined",
+      }),
+      createBuddyConnection({
+        requester: alice,
+        addressee: carol,
+        status: "accepted",
+      }),
+    ]);
+    const asAlice = await createClientAs(alice);
+    await asAlice.from("buddy_connections").delete().eq("id", removed.id);
+
+    const { data, error } = await asAlice.from("profiles").select("id");
+
+    expect(error).toBeNull();
+    expect(data).toEqual([{ id: alice.id }]);
   });
 
   it("stops user A from updating user B's profile", async () => {
