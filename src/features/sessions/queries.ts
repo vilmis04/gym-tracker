@@ -17,6 +17,7 @@ import {
   sessionLocationRowSchema,
   upcomingSessionRowSchema,
 } from "./schemas";
+import { isWithinSessionEditWindow } from "./session-edit-window";
 
 import type {
   ActiveSession,
@@ -103,7 +104,9 @@ export async function listRecentLocations(): Promise<string[]> {
 /**
  * A session with its participants for the session page (E07-T02; E07-T05
  * builds on it), and how the signed-in user takes part (`viewer`: invited
- * users see a preview with Accept / Decline, E07-T04). `null` when the id is
+ * users see a preview with Accept / Decline, E07-T04). Everyone reads it
+ * fresh on each render, so status changes by others show after a refresh
+ * (live updates: E08-T07). `null` when the id is
  * malformed, the session doesn't exist, the user can't see it (RLS: only
  * accepted and invited participants) or is signed out.
  *
@@ -125,7 +128,7 @@ export async function getSession(
   const { data, error } = await createServerClient()
     .from("gym_sessions")
     .select(
-      `id, title, status, scheduled_at, started_at, location, owner_id,
+      `id, title, status, scheduled_at, started_at, completed_at, location, owner_id,
       participants:session_participants(role, invite_status, created_at,
         profile:profiles!session_participants_user_id_fkey(id, display_name, avatar_url),
         inviter:profiles!session_participants_invited_by_fkey(display_name))`,
@@ -151,7 +154,12 @@ export async function getSession(
   const isOwner = session.ownerId === userId;
   return {
     ...session,
+    isWithinEditWindow: isWithinSessionEditWindow(
+      session.completedAt,
+      new Date(),
+    ),
     viewer: {
+      userId,
       inviteStatus: viewer.inviteStatus,
       isOwner,
       inviterName: viewer.inviterName,

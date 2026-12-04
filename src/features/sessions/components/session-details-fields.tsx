@@ -18,7 +18,8 @@ import type { SessionDetailsFieldsProps } from "../sessions.types";
  * tap away from **Start now**. Opened, it shows **Title** (the generated
  * default as the placeholder; left empty, the session keeps that default)
  * and **Location** with the user's recent locations as one-tap suggestions.
- * Opening moves focus to the title.
+ * Opening moves focus to the title. `isInitiallyExpanded`: the fields
+ * without the row (E07-T05's **Edit details**).
  */
 export function SessionDetailsFields({
   title,
@@ -27,14 +28,19 @@ export function SessionDetailsFields({
   location,
   onLocationChange,
   recentLocations,
+  isInitiallyExpanded = false,
 }: SessionDetailsFieldsProps) {
   const translate = useTranslations("sessions");
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(isInitiallyExpanded);
   const titleInputRef = useRef<HTMLInputElement>(null);
+  // Only opening the row moves focus (not a form that starts open).
+  const shouldFocusTitleRef = useRef(false);
   const recentLocationsLabelId = useId();
 
   useEffect(() => {
-    if (isExpanded) titleInputRef.current?.focus();
+    if (isExpanded && shouldFocusTitleRef.current) {
+      titleInputRef.current?.focus();
+    }
   }, [isExpanded]);
 
   if (!isExpanded) {
@@ -42,7 +48,10 @@ export function SessionDetailsFields({
       <Button
         variant="ghost"
         size="sm"
-        onClick={() => setIsExpanded(true)}
+        onClick={() => {
+          shouldFocusTitleRef.current = true;
+          setIsExpanded(true);
+        }}
         className="-ml-4 self-start text-muted-foreground"
       >
         <Plus aria-hidden="true" size={16} strokeWidth={1.5} />

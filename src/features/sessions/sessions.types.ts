@@ -1,3 +1,4 @@
+import type { ButtonSize, ButtonVariant } from "@/components/ui/button.types";
 import type { Buddy, BuddyUser } from "@/features/buddies/buddies.types";
 import type { Enums } from "@/types/database";
 
@@ -18,8 +19,10 @@ export type Weekday = (typeof WEEKDAYS)[number];
 export interface SessionTitleSource {
   /** `null`: the generated default is shown. */
   title: string | null;
-  /** ISO 8601: the weekday of the default title. */
+  /** ISO 8601: the default title's weekday until the session starts. */
   scheduledAt: string;
+  /** ISO 8601: the default title's weekday once started. */
+  startedAt: string | null;
 }
 
 export interface SessionTitleOptions {
@@ -56,6 +59,8 @@ export interface SessionParticipant {
 
 /** How the signed-in user takes part in a session they can see (E07-T04). */
 export interface SessionViewer {
+  /** The signed-in user's id (E07-T05: left out of "with Jonas and Ona"). */
+  userId: string;
   /** `invited`: a read-only preview with Accept / Decline; else a member. */
   inviteStatus: Extract<SessionInviteStatus, "invited" | "accepted">;
   isOwner: boolean;
@@ -70,6 +75,14 @@ export interface SessionDetails {
   status: SessionStatus;
   scheduledAt: string;
   startedAt: string | null;
+  /** ISO 8601; set while completed. */
+  completedAt: string | null;
+  /**
+   * A completed session can still be reopened (and its details edited):
+   * completed less than 7 days ago (`isWithinSessionEditWindow()`); `false`
+   * for other statuses. E07-T06's lock replaces it.
+   */
+  isWithinEditWindow: boolean;
   location: string | null;
   ownerId: string;
   viewer: SessionViewer;
@@ -120,6 +133,8 @@ export interface SessionDetailsFieldsProps {
   location: string;
   onLocationChange: (location: string) => void;
   recentLocations: readonly string[];
+  /** Shown opened, without the "Add title or location" row (E07-T05). */
+  isInitiallyExpanded?: boolean;
 }
 
 export interface ActiveSessionNoticeProps {
@@ -140,6 +155,22 @@ export type NewSessionButtonVariant = "icon" | "labelled" | "compact";
 
 export interface SessionParticipantListProps {
   participants: readonly SessionParticipant[];
+  /**
+   * Adds **Remove from session** to invited and going participants (not the
+   * owner); gets the row's ⋯ button to return focus to (E07-T05).
+   */
+  onRemove?: (
+    participant: SessionParticipant,
+    menuButton: HTMLElement | null,
+  ) => void;
+  /** Whose removal is running (their ⋯ spins); `null` for none. */
+  removingUserId?: string | null;
+}
+
+export interface SessionParticipantRowProps {
+  participant: SessionParticipant;
+  onRemove: SessionParticipantListProps["onRemove"];
+  isRemoving: boolean;
 }
 
 /** The Sessions page's tabs (E07-T03): `upcoming | invitations | history`. */
@@ -239,13 +270,6 @@ export interface SessionInvitationBannerProps {
   inviterName: string | null;
 }
 
-/** **Leave session** with its confirmation (E07-T04). */
-export interface LeaveSessionButtonProps {
-  sessionId: string;
-  /** The shown title (the dialog and the toast). */
-  title: string;
-}
-
 export interface SessionHistoryListProps {
   firstPage: SessionHistoryPage;
 }
@@ -273,4 +297,128 @@ export interface InviteStatusChange {
   /** The status the row must still have (else `NOT_FOUND`). */
   from: Extract<SessionInviteStatus, "invited" | "accepted">;
   to: Extract<SessionInviteStatus, "accepted" | "declined" | "left">;
+}
+
+/** A session status change: the statuses it may still have, the new one. */
+export interface SessionStatusChange {
+  sessionId: string;
+  /** The status the session must still have (else `NOT_FOUND`). */
+  from: SessionStatus[];
+  to: SessionStatus;
+}
+
+/** The session page's main action (E07-T05): the header's button. */
+export type SessionPrimaryAction = "start" | "complete";
+
+/** An item of the session page's ⋯ menu (E07-T05). */
+export type SessionMenuItem =
+  | "details"
+  | "editDetails"
+  | "inviteBuddies"
+  | "complete"
+  | "reopen"
+  | "leave"
+  | "cancel";
+
+/** A status change the ⋯ menu or a confirmation runs (E07-T05). */
+export type SessionStatusAction = "complete" | "reopen" | "cancel" | "leave";
+
+/** A sheet or confirmation of the session page's actions (E07-T05). */
+export type SessionView =
+  "details" | "editDetails" | "inviteBuddies" | "complete" | "cancel" | "leave";
+
+/** What the session page's header needs (E07-T05). */
+export interface SessionHeaderProps {
+  session: SessionDetails;
+  /** The owner's buddies (Invite buddies); empty for others. */
+  buddies: readonly Buddy[];
+  /** The owner's recent locations (Edit details); empty for others. */
+  recentLocations: readonly string[];
+  /** The Sessions page. */
+  backHref: string;
+}
+
+export interface SessionActionsProps extends Omit<
+  SessionHeaderProps,
+  "backHref"
+> {
+  /** The shown title (dialogs and toasts). */
+  title: string;
+}
+
+export interface SessionStatusLineProps {
+  session: Pick<
+    SessionDetails,
+    "status" | "scheduledAt" | "startedAt" | "completedAt"
+  >;
+}
+
+export interface SessionSummaryProps {
+  session: Pick<SessionDetails, "startedAt" | "completedAt" | "participants">;
+}
+
+/** **Start session** on a planned session's page (E07-T05). */
+export interface StartSessionButtonProps {
+  sessionId: string;
+  /** The shown title (the toast). */
+  title: string;
+  size?: ButtonSize;
+  className?: string;
+}
+
+/** What every sheet and confirmation of the session page gets. */
+export interface SessionViewProps {
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
+  /** Returns focus to what opened it (the ⋯ or the Complete button). */
+  onCloseAutoFocus: (event: Event) => void;
+}
+
+export interface SessionConfirmDialogProps extends SessionViewProps {
+  title: string;
+  description: string;
+  /** The button that closes it; "Cancel" by default. */
+  dismissLabel?: string;
+  confirmLabel: string;
+  confirmVariant?: ButtonVariant;
+  /** The action runs: its button spins. */
+  isPending: boolean;
+  pendingLabel: string;
+  onConfirm: () => void;
+  /** Shown between the description and the buttons (a summary). */
+  children?: ReactNode;
+}
+
+export interface SessionDetailsSheetProps extends SessionViewProps {
+  session: SessionDetails;
+  title: string;
+  /** The owner of a planned or running session removes people. */
+  canRemove: boolean;
+}
+
+export interface EditSessionDetailsSheetProps extends SessionViewProps {
+  session: SessionDetails;
+  recentLocations: readonly string[];
+}
+
+export interface EditSessionDetailsFormProps extends Pick<
+  EditSessionDetailsSheetProps,
+  "session" | "recentLocations"
+> {
+  /** Saved (or overtaken by someone else's change): close the sheet. */
+  onSaved: () => void;
+}
+
+export interface InviteBuddiesSheetProps extends SessionViewProps {
+  sessionId: string;
+  /** Who is on the session already (going or invited aren't offered). */
+  participants: readonly SessionParticipant[];
+  buddies: readonly Buddy[];
+}
+
+export interface InviteBuddiesFormProps extends Pick<
+  InviteBuddiesSheetProps,
+  "sessionId" | "participants" | "buddies"
+> {
+  onInvited: () => void;
 }

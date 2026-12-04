@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { getSessionStart } from "./session-start";
+
 import type {
   SessionTitleOptions,
   SessionTitleSource,
@@ -33,14 +35,21 @@ export function getWeekday(date: Date, timeZone: string): Weekday {
 
 /**
  * What a session is called: its own title, or the generated default for the
- * weekday it is scheduled on ("Tuesday session" / "Antradienio treniruotė",
- * E07-T02). The default isn't stored, so everyone sees it in their language.
+ * weekday it started on, or is planned for until then ("Tuesday session" /
+ * "Antradienio treniruotė", E07-T02; the start since E07-T05, so a Tuesday
+ * plan started on Wednesday is a Wednesday session). The default isn't
+ * stored, so everyone sees it in their language.
  */
 export function getSessionTitle(
-  { title, scheduledAt }: SessionTitleSource,
+  { title, scheduledAt, startedAt }: SessionTitleSource,
   { timeZone, getDefaultTitle }: SessionTitleOptions,
 ): string {
-  return title ?? getDefaultTitle(getWeekday(new Date(scheduledAt), timeZone));
+  return (
+    title ??
+    getDefaultTitle(
+      getWeekday(getSessionStart({ scheduledAt, startedAt }), timeZone),
+    )
+  );
 }
 
 const weekdaySchema = z.enum(WEEKDAYS);

@@ -51,6 +51,21 @@ describe("PageHeader", () => {
     ).toBeVisible();
   });
 
+  it("shows a muted line under the title", () => {
+    renderWithIntl(
+      <PageHeader
+        title="Tuesday session"
+        subtitle="Active · 42 min"
+        backHref="/en/sessions"
+      />,
+      { locale: "en" },
+    );
+
+    expect(screen.getByText("Active · 42 min")).toHaveClass(
+      "text-muted-foreground",
+    );
+  });
+
   it("puts the page action before the avatar menu", () => {
     renderWithIntl(
       <PageHeader title="Buddies" action={<button>Add buddy</button>} />,

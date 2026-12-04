@@ -4,6 +4,11 @@ export interface PageHeaderProps {
   /** The page's `<h1>`. */
   title: string;
   /**
+   * A muted line under the title, e.g. a session's "Active · 42 min"
+   * (E07-T05).
+   */
+  subtitle?: ReactNode;
+  /**
    * Detail pages only: where the back button leads (the parent page, e.g.
    * `/lt/sessions` from a session). A link, not `history.back()`, so it also
    * works when the page was opened directly.

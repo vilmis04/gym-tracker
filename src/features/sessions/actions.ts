@@ -10,14 +10,18 @@ import { createServerClient } from "@/lib/supabase/server";
 import { listSessionHistory } from "./queries";
 import {
   createSessionInputSchema,
+  inviteToSessionInputSchema,
   loadSessionHistoryPageInputSchema,
+  removeSessionParticipantInputSchema,
   sessionActionInputSchema,
+  updateSessionDetailsInputSchema,
 } from "./schemas";
 
 import type {
   CreateSessionOutcome,
   InviteStatusChange,
   SessionHistoryPage,
+  SessionStatusChange,
 } from "./sessions.types";
 import type { PostgrestError } from "@supabase/supabase-js";
 
@@ -123,6 +127,204 @@ export const leaveSession = withAction(
   ({ sessionId }) =>
     changeOwnInviteStatus({ sessionId, from: "accepted", to: "left" }),
 );
+
+/**
+ * Starts a planned session (E07-T05, any member): it becomes active and its
+ * start time is now.
+ *
+ * - Signed out → `UNAUTHORIZED`
+ * - Not planned any more (started or cancelled meanwhile) or not a member →
+ *   `NOT_FOUND`
+ */
+export const startSession = withAction(
+  sessionActionInputSchema,
+  ({ sessionId }) =>
+    changeSessionStatus({ sessionId, from: ["planned"], to: "active" }),
+);
+
+/**
+ * Completes an active session (E07-T05, any member, after the page's
+ * confirmation). It can be reopened within the edit window (7 days).
+ *
+ * - Signed out → `UNAUTHORIZED`
+ * - Not active any more (completed or cancelled meanwhile) or not a member
+ *   → `NOT_FOUND`
+ */
+export const completeSession = withAction(
+  sessionActionInputSchema,
+  ({ sessionId }) =>
+    changeSessionStatus({ sessionId, from: ["active"], to: "completed" }),
+);
+
+/**
+ * Reopens a completed session (E07-T05, any member): active again, so
+ * people can fix or add what they logged. Only within the edit window
+ * (`is_within_session_edit_window()`, 7 days after completion).
+ *
+ * - Signed out → `UNAUTHORIZED`
+ * - Not completed any more (reopened meanwhile) or not a member →
+ *   `NOT_FOUND`
+ * - Completed more than 7 days ago → `LOCKED` (`session_locked`)
+ */
+export const reopenSession = withAction(
+  sessionActionInputSchema,
+  ({ sessionId }) =>
+    changeSessionStatus({ sessionId, from: ["completed"], to: "active" }),
+);
+
+/**
+ * Cancels a planned or active session (E07-T05, the owner only, after the
+ * page's confirmation). It stays in everyone's History, read-only.
+ *
+ * - Signed out → `UNAUTHORIZED`
+ * - Already completed or cancelled meanwhile, or not a member → `NOT_FOUND`
+ * - Not the owner → `FORBIDDEN` (`session_cancel_owner_only`)
+ */
+export const cancelSession = withAction(
+  sessionActionInputSchema,
+  ({ sessionId }) =>
+    changeSessionStatus({
+      sessionId,
+      from: ["planned", "active"],
+      to: "cancelled",
+    }),
+);
+
+/**
+ * Saves the owner's **Edit details** (E07-T05): title and location (empty
+ * clears them: the default title is shown again), and for a planned session
+ * the time (`scheduledAt`, in the future).
+ *
+ * - Signed out → `UNAUTHORIZED`
+ * - Too long a text, a past time → `VALIDATION` with the field
+ * - Cancelled meanwhile, a time for a session that isn't planned (any more),
+ *   or a session the user can't see → `NOT_FOUND`
+ * - Not the owner → `FORBIDDEN` (`session_details_owner_only`)
+ */
+export const updateSessionDetails = withAction(
+  updateSessionDetailsInputSchema,
+  async ({ sessionId, title, location, scheduledAt }): Promise<void> => {
+    const userId = await getSignedInUserId();
+    if (!userId) throw new AppError(ErrorCode.UNAUTHORIZED);
+
+    const query = createServerClient()
+      .from("gym_sessions")
+      .update(
+        scheduledAt === undefined
+          ? { title, location }
+          : { title, location, scheduled_at: scheduledAt },
+      )
+      .eq("id", sessionId);
+    const { error } = await (
+      scheduledAt === undefined
+        ? query.neq("status", "cancelled")
+        : query.eq("status", "planned")
+    )
+      .select("id")
+      .single();
+    refresh();
+    if (error) throw toSessionError(error);
+  },
+);
+
+/**
+ * Invites buddies to a session the signed-in user owns (E07-T05: **Invite
+ * buddies**), re-inviting anyone who declined, left or was removed; people
+ * already going or invited are left as they are. All or nothing (the
+ * `invite_to_gym_session` RPC).
+ *
+ * - Signed out → `UNAUTHORIZED`
+ * - Not the owner, the session isn't planned or active any more, or someone
+ *   who isn't (or is no longer) a buddy → `FORBIDDEN`, nobody invited
+ */
+export const inviteToSession = withAction(
+  inviteToSessionInputSchema,
+  async ({ sessionId, inviteeIds }): Promise<void> => {
+    const userId = await getSignedInUserId();
+    if (!userId) throw new AppError(ErrorCode.UNAUTHORIZED);
+
+    const { error } = await createServerClient().rpc("invite_to_gym_session", {
+      target_session_id: sessionId,
+      invitee_ids: inviteeIds,
+    });
+    refresh();
+    if (error) throw toSessionError(error);
+  },
+);
+
+/**
+ * Removes someone from a session the signed-in user owns (E07-T05): an
+ * invitation or a member. They lose access at once (RLS); sets they logged
+ * stay theirs (E08). Their page sends them to the Sessions page.
+ *
+ * - Signed out → `UNAUTHORIZED`
+ * - Not invited or going any more (answered, left or removed meanwhile), or
+ *   not the owner (RLS shows them no such row) → `NOT_FOUND`
+ * - The owner themselves → `FORBIDDEN` (`session_owner_cannot_leave`)
+ */
+export const removeSessionParticipant = withAction(
+  removeSessionParticipantInputSchema,
+  async ({ sessionId, userId: participantId }): Promise<void> => {
+    const userId = await getSignedInUserId();
+    if (!userId) throw new AppError(ErrorCode.UNAUTHORIZED);
+
+    const { error } = await createServerClient()
+      .from("session_participants")
+      .update({ invite_status: "removed" })
+      .eq("session_id", sessionId)
+      .eq("user_id", participantId)
+      .in("invite_status", ["invited", "accepted"])
+      .select("session_id")
+      .single();
+    refresh();
+    if (error) throw toSessionError(error);
+  },
+);
+
+// A status change of a session the signed-in user is a member of. The
+// expected current status (`from`) makes a change someone else made first
+// "no row updated" (PGRST116 → NOT_FOUND) instead of a second transition
+// (complete after a cancel); `refresh()` (also on failure) shows the
+// database's state.
+const changeSessionStatus = async ({
+  sessionId,
+  from,
+  to,
+}: SessionStatusChange): Promise<void> => {
+  const userId = await getSignedInUserId();
+  if (!userId) throw new AppError(ErrorCode.UNAUTHORIZED);
+
+  const { error } = await createServerClient()
+    .from("gym_sessions")
+    .update({ status: to })
+    .eq("id", sessionId)
+    .in("status", from)
+    .select("id")
+    .single();
+  refresh();
+  if (error) throw toSessionError(error);
+};
+
+// The session triggers raise with a stable key as the message (E07-T01,
+// E07-T05); unknown errors pass through (`withAction()`: 42501 → FORBIDDEN,
+// PGRST116 → NOT_FOUND, anything else UNKNOWN and reported).
+const toSessionError = (error: PostgrestError): unknown => {
+  switch (error.message) {
+    case "session_cancel_owner_only":
+    case "session_details_owner_only":
+    case "session_participant_removal_owner_only":
+    case "session_owner_cannot_leave":
+      return new AppError(ErrorCode.FORBIDDEN, { cause: error });
+    case "session_status_transition_invalid":
+    case "session_invite_status_transition_invalid":
+    case "session_cancelled_read_only":
+      return new AppError(ErrorCode.CONFLICT, { cause: error });
+    case "session_locked":
+      return new AppError(ErrorCode.LOCKED, { cause: error });
+    default:
+      return error;
+  }
+};
 
 // Every answer ends with `refresh()` (also when it fails: the invitation
 // may have changed meanwhile), so the page re-renders with the database's
