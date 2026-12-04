@@ -18,6 +18,9 @@ type GymSessionOptions = {
   >;
 };
 
+/** A `gym_sessions` row as `select()` returns it (computed fields aren't in `*`). */
+type GymSessionRow = Omit<Tables<"gym_sessions">, "is_session_editable">;
+
 type SessionParticipantOptions = {
   session: Pick<Tables<"gym_sessions">, "id" | "owner_id">;
   user: Pick<TestUser, "id">;
@@ -48,7 +51,7 @@ export async function createGymSession({
   status = "planned",
   completedAt,
   overrides = {},
-}: GymSessionOptions): Promise<Tables<"gym_sessions">> {
+}: GymSessionOptions): Promise<GymSessionRow> {
   const client = createServiceClient();
   const initialStatus = INITIAL_STATUS_BY_STATUS[status];
   const { data: created, error } = await client

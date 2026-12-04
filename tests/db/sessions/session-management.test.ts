@@ -287,7 +287,7 @@ describe("status changes", () => {
     const completed = await getSession(session.id);
     expect(completed).toMatchObject({
       status: "completed",
-      isWithinEditWindow: true,
+      isEditable: true,
     });
     expect(completed?.completedAt).not.toBeNull();
     expect(await completeSession({ sessionId: session.id })).toEqual({
@@ -321,7 +321,7 @@ describe("status changes", () => {
     );
 
     await signInAs(old.member);
-    expect((await getSession(old.session.id))?.isWithinEditWindow).toBe(false);
+    expect((await getSession(old.session.id))?.isEditable).toBe(false);
     expect(await reopenSession({ sessionId: old.session.id })).toEqual({
       ok: false,
       error: "LOCKED",
@@ -329,9 +329,7 @@ describe("status changes", () => {
     expect((await readSession(old.session.id)).status).toBe("completed");
 
     await signInAs(recent.member);
-    expect((await getSession(recent.session.id))?.isWithinEditWindow).toBe(
-      true,
-    );
+    expect((await getSession(recent.session.id))?.isEditable).toBe(true);
     expect(await reopenSession({ sessionId: recent.session.id })).toEqual({
       ok: true,
       data: undefined,

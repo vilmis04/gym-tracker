@@ -15,9 +15,11 @@ import type { SessionStatus, SessionStatusLineProps } from "../sessions.types";
  * A session's status under its title (E07-T05), as on the mock-ups: "Active
  * · 42 min" (running time, ticking each minute; in the primary color),
  * "Planned · {date time}", "Completed · {date time}", "Cancelled · {date
- * time}" (when it started, or was planned). Times are in the user's time
- * zone, like the Sessions list (client-side, so both agree). Until the
- * clock is known on the client, an active session shows just "Active".
+ * time}" (when it started, or was planned). A completed session past its
+ * edit window says "Locked · completed {date time}" (E07-T06). Times are in
+ * the user's time zone, like the Sessions list (client-side, so both
+ * agree). Until the clock is known on the client, an active session shows
+ * just "Active".
  */
 export function SessionStatusLine({ session }: SessionStatusLineProps) {
   const translate = useTranslations("sessions");
@@ -43,12 +45,19 @@ export function SessionStatusLine({ session }: SessionStatusLineProps) {
     }
   };
   const when = describeWhen();
+  const isLocked = session.status === "completed" && !session.isEditable;
+
+  const describeStatus = (): string => {
+    if (when === null) return status;
+    if (isLocked) return translate("statusLocked", { when });
+    return translate("statusLine", { status, when });
+  };
 
   return (
     <span
       className={cn(session.status === "active" && "font-medium text-primary")}
     >
-      {when === null ? status : translate("statusLine", { status, when })}
+      {describeStatus()}
     </span>
   );
 }

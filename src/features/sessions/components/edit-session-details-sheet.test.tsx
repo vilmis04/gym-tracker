@@ -28,7 +28,7 @@ const createSession = (
   scheduledAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
   startedAt: null,
   completedAt: null,
-  isWithinEditWindow: false,
+  isEditable: true,
   location: null,
   ownerId: "user_alice",
   viewer: {
@@ -123,5 +123,29 @@ describe("EditSessionDetailsSheet", () => {
     expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue(
       "Upper body",
     );
+  });
+
+  it("says the session is locked when the edit window closed meanwhile, then closes", async () => {
+    const user = userEvent.setup();
+    vi.mocked(updateSessionDetails).mockResolvedValueOnce({
+      ok: false,
+      error: "LOCKED",
+    });
+    const onOpenChange = renderSheet(
+      createSession({
+        status: "completed",
+        startedAt: "2026-11-27T16:00:00Z",
+        completedAt: "2026-11-27T17:00:00Z",
+      }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(
+        "This session is locked for editing.",
+      ),
+    );
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

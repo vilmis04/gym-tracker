@@ -28,6 +28,8 @@
 - [ ] Writes to cancelled or locked sessions fail.
 - [ ] Weight < 0, reps < 1 or reps > 999 are rejected by check constraints.
 
+**Note from E07-T06 (edit lock):** `public.is_session_editable(target_session public.gym_sessions)` exists (migration `20261204140000_add_session_edit_lock.sql`): not cancelled, and if completed, within 7 days of `completed_at` (`session_edit_window_closes_at()`, the only place the window is defined). It takes the session **row**, so the write policies (insert / update / delete) of all three tables use it through the session: `public.is_session_member(session_id, (select public.uid())) and exists (select 1 from public.gym_sessions as gym_session where gym_session.id = session_id and public.is_session_editable(gym_session))` (for `session_exercises` the column is `session_id` too). Refusals through RLS are `42501` (or "no row" for update / delete): map them to `LOCKED` when the session isn't editable, or raise `P0001 session_locked` from a trigger (as `enforce_gym_session_update()` does) so the Server Action can map it (`session_locked` → `ErrorCode.LOCKED`, translated by `errors.locked`, "This session is locked for editing."). The criterion "Writes to cancelled or locked sessions fail" includes E07-T06's deferred one: **a set can be added / edited 6 days after completion and is rejected 8 days after** — backdate with `createGymSession({ status: "completed", completedAt })` instead of mocking the clock. The UI hides logging controls when `SessionDetails.isEditable` is false (the session page's header already says "Locked · completed {date}").
+
 **Depends on:** E07-T01, E06-T01
 
 ### E08-T02 · Add exercise to session — `S`

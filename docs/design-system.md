@@ -402,9 +402,20 @@ Not on the canvas (the Sessions mock-up only has the **Respond** label; no invit
 - **Confirmations** (`SessionConfirmDialog`, centered `alertdialog` like Remove buddy, stacked on phones with the action on top; the action spins and the dialog stays until done): "Complete session?" with a medium summary line "43 min · 3 people" / "43 min · 3 dalyviai" and "Everyone on {title} will see it as completed. You can reopen it within 7 days." — **Keep going** / **Complete** (primary); "Cancel session?" — "{title} will be cancelled for everyone. It stays in History and can’t be changed." — **Keep session** / **Cancel session** (destructive); Leave as in E07-T04. Focus returns to the ⋯ or the Complete button.
 - **Cancelled:** a `bg-surface` block (radius 18, padding 18) with a muted `Ban` icon: "This session was cancelled. It can’t be changed." / "Ši treniruotė atšaukta. Jos keisti negalima."
 - **Completed summary** (until E09-T02's summary screen): a `bg-surface` block, two columns: "Duration" / "1 h 5 min", "People" / "3 people" (14 px muted labels, 20 px semibold tabular values). Exercises and sets come with E08.
-- **Toasts:** "{title} started / completed / reopened / cancelled"; failures "This session has changed. The page is up to date now." or "This session is locked for editing.".
+- **Toasts:** "{title} started / completed / reopened / cancelled"; failures "This session has changed. The page is up to date now." or "This session is locked for editing." (`errors.locked` since E07-T06).
 - Checked at 390 px and 360 px, light and dark, EN and LT (active, planned, completed, cancelled, the owner's and a member's menu, an invitee's view, the details, edit and invite sheets, the complete and cancel confirmations) and at 1280 px (light / dark; active with the Complete button and "with Jonas and Ona", planned in LT, the details panel): no horizontal scroll, no console errors; "Ona Žydrūnė Šimkutė-Bernotienė" truncates in the details rows. The whole flow (edit, re-invite, start, a member completes, reopen, remove, cancel) was run in the browser.
 - **Deviations from the mock-up:** the avatar menu stays in the header; participants and location are in the details sheet on desktop too (plus the "with …" line); the mock-up's bottom **Add exercise** bar and the exercise list are E08 (the placeholder stays).
+
+### Edit lock (E07-T06)
+
+Not on the canvas; follows the session page's status line and summary card.
+
+- **Status line:** a completed session past its 7-day edit window (`isEditable` false) says "Locked · completed {date time}" / "Užrakinta · baigta {date time}" instead of "Completed · {date time}" (same muted 14 px text; wraps to two lines at 360–390 px).
+- **Summary card:** under Duration / People, a muted 14 px line spanning both columns with a 20 px `Lock` icon (decorative): "Sessions can be changed for 7 days after they’re completed." / "Treniruotę galima keisti 7 dienas po jos pabaigos." — why there is nothing to edit. No banner: being locked is the normal end state of a session, unlike cancelling.
+- **Controls:** the ⋯ menu has only **Session details** (no Edit details, Reopen; the details sheet has no remove buttons), for the owner and members alike; E08's logging controls follow the same `isEditable`.
+- **Failures:** a write that comes after the window closed (page left open) toasts `errors.locked`, "This session is locked for editing." / "Šios treniruotės redaguoti nebegalima."; the edit sheet closes, the refreshed page shows the locked state.
+- **Sessions › History** rows get no "Locked" label: nearly every row older than a week would carry it.
+- Checked at 390 px and 360 px, light and dark, EN and LT (the owner's and a member's locked session; a 6-day-old one still offering Edit details and Reopen at 390 px): no horizontal scroll, no console errors.
 
 ## Iconography
 

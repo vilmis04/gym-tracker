@@ -127,6 +127,8 @@ export const sessionDetailsRowSchema = z
   .object({
     ...sessionRowShape,
     completed_at: z.iso.datetime({ offset: true }).nullable(),
+    // The computed field `is_session_editable(gym_sessions)` (E07-T06).
+    is_session_editable: z.boolean(),
     owner_id: z.string().min(1),
     participants: z.array(
       z.object({
@@ -145,6 +147,7 @@ export const sessionDetailsRowSchema = z
     scheduledAt: row.scheduled_at,
     startedAt: row.started_at,
     completedAt: row.completed_at,
+    isEditable: row.is_session_editable,
     location: row.location,
     ownerId: row.owner_id,
     participants: row.participants.map((participant) => ({
