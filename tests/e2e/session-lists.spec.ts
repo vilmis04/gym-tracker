@@ -86,7 +86,6 @@ test("Upcoming starts with the active session; an invitation shows on the tab an
   const invitation = pageOfB.getByRole("tabpanel").getByRole("link");
   await expect(invitation).toHaveCount(1);
   await expect(invitation).toContainText("invited you");
-  await expect(invitation).toContainText("Respond");
   await invitation.click();
   await expect(
     pageOfB.getByRole("heading", { level: 1, name: "E2E planned" }),

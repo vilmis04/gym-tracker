@@ -317,7 +317,7 @@ describe("listRecentLocations", () => {
 });
 
 describe("getSession", () => {
-  it("returns the session and its invited and accepted participants, owner first", async () => {
+  it("returns the session and its accepted, then invited participants, owner first (declined hidden from non-owners)", async () => {
     const [alice, bob, carol, dana] = await Promise.all([
       createUserWithProfile(),
       createUserWithProfile(),
@@ -358,8 +358,8 @@ describe("getSession", () => {
       ]),
     ).toEqual([
       ["owner", "accepted", alice.id],
-      ["participant", "invited", bob.id],
       ["participant", "accepted", carol.id],
+      ["participant", "invited", bob.id],
     ]);
   });
 

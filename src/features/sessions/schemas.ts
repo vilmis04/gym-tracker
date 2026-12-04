@@ -132,6 +132,8 @@ export const sessionDetailsRowSchema = z
         role: sessionParticipantRoleSchema,
         invite_status: sessionInviteStatusSchema,
         profile: participantProfileSchema,
+        // Who invited them; null on the owner's row and once that user is gone.
+        inviter: z.object({ display_name: z.string() }).nullable(),
       }),
     ),
   })
@@ -146,6 +148,7 @@ export const sessionDetailsRowSchema = z
     participants: row.participants.map((participant) => ({
       role: participant.role,
       inviteStatus: participant.invite_status,
+      inviterName: participant.inviter?.display_name ?? null,
       user: {
         id: participant.profile.id,
         displayName: participant.profile.display_name,
@@ -153,6 +156,16 @@ export const sessionDetailsRowSchema = z
       },
     })),
   }));
+
+/** The signed-in user's own participant row (any answer). */
+export const ownInviteStatusRowSchema = z
+  .object({ invite_status: sessionInviteStatusSchema })
+  .transform((row) => ({ inviteStatus: row.invite_status }));
+
+/** Input of the invitation answers and **Leave session** (E07-T04). */
+export const sessionActionInputSchema = z.strictObject({
+  sessionId: sessionIdSchema,
+});
 
 /** Sessions per History page (the scope's "20 per page"). */
 export const SESSION_HISTORY_PAGE_SIZE = 20;

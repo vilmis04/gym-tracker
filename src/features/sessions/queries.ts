@@ -7,6 +7,7 @@ import { createServerClient } from "@/lib/supabase/server";
 
 import {
   activeSessionRowSchema,
+  ownInviteStatusRowSchema,
   SESSION_HISTORY_PAGE_SIZE,
   sessionCompanionRowSchema,
   sessionDetailsRowSchema,
@@ -24,6 +25,7 @@ import type {
   SessionHistoryCursor,
   SessionHistoryPage,
   SessionInvitation,
+  SessionInviteStatus,
   SessionListItem,
   SessionWithCompanions,
 } from "./sessions.types";
@@ -100,10 +102,15 @@ export async function listRecentLocations(): Promise<string[]> {
 
 /**
  * A session with its participants for the session page (E07-T02; E07-T05
- * builds on it). `null` when the id is malformed, the session doesn't exist,
- * the user can't see it (RLS: only accepted and invited participants) or is
- * signed out. Declined, left and removed participants are left out of the
- * list; the owner comes first.
+ * builds on it), and how the signed-in user takes part (`viewer`: invited
+ * users see a preview with Accept / Decline, E07-T04). `null` when the id is
+ * malformed, the session doesn't exist, the user can't see it (RLS: only
+ * accepted and invited participants) or is signed out.
+ *
+ * The owner sees everyone they invited with their answer (going, invited,
+ * declined, left, removed); everyone else sees who is going or invited.
+ * Order: the owner, then going, invited and the rest, each in the order
+ * they were invited.
  *
  * @throws {Error} When Supabase fails or the row has an unexpected shape.
  */
@@ -120,17 +127,78 @@ export async function getSession(
     .select(
       `id, title, status, scheduled_at, started_at, location, owner_id,
       participants:session_participants(role, invite_status, created_at,
-        profile:profiles!session_participants_user_id_fkey(id, display_name, avatar_url))`,
+        profile:profiles!session_participants_user_id_fkey(id, display_name, avatar_url),
+        inviter:profiles!session_participants_invited_by_fkey(display_name))`,
     )
     .eq("id", parsedSessionId.data)
-    .in("participants.invite_status", ["accepted", "invited"])
     .order("role", { referencedTable: "participants" })
     .order("created_at", { referencedTable: "participants" })
     .maybeSingle();
   if (error) throw new Error("Could not read the session", { cause: error });
   if (!data) return null;
 
-  return sessionDetailsRowSchema.parse(data);
+  const { participants, ...session } = sessionDetailsRowSchema.parse(data);
+  const viewer = participants.find(
+    (participant) => participant.user.id === userId,
+  );
+  // RLS shows the session only to its accepted and invited participants.
+  if (
+    viewer === undefined ||
+    (viewer.inviteStatus !== "accepted" && viewer.inviteStatus !== "invited")
+  )
+    return null;
+
+  const isOwner = session.ownerId === userId;
+  return {
+    ...session,
+    viewer: {
+      inviteStatus: viewer.inviteStatus,
+      isOwner,
+      inviterName: viewer.inviterName,
+    },
+    participants: participants
+      .filter(
+        ({ inviteStatus }) =>
+          isOwner || VISIBLE_TO_PARTICIPANTS.has(inviteStatus),
+      )
+      .toSorted(
+        (first, second) =>
+          PARTICIPANT_ORDER[first.inviteStatus] -
+          PARTICIPANT_ORDER[second.inviteStatus],
+      )
+      .map(({ role, inviteStatus, user }) => ({ role, inviteStatus, user })),
+  };
+}
+
+/**
+ * The signed-in user's answer to an invitation to a session they can no
+ * longer see (declined, left or removed: RLS still shows them their own
+ * participant row), so the session page can send them back to the Sessions
+ * page instead of a 404 (E07-T04). `null` when they were never on it, the id
+ * is malformed or signed out.
+ *
+ * @throws {Error} When Supabase fails or the row has an unexpected shape.
+ */
+export async function getOwnInviteStatus(
+  sessionId: string,
+): Promise<SessionInviteStatus | null> {
+  const parsedSessionId = sessionIdSchema.safeParse(sessionId);
+  if (!parsedSessionId.success) return null;
+  const userId = await getSignedInUserId();
+  if (!userId) return null;
+
+  const { data, error } = await createServerClient()
+    .from("session_participants")
+    .select("invite_status")
+    .eq("session_id", parsedSessionId.data)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error)
+    throw new Error("Could not read the session participation", {
+      cause: error,
+    });
+  if (!data) return null;
+  return ownInviteStatusRowSchema.parse(data).inviteStatus;
 }
 
 /**
@@ -251,6 +319,22 @@ export async function listSessionHistory(
         : null,
   };
 }
+
+// Statuses everyone on the session sees; the owner sees all of them.
+const VISIBLE_TO_PARTICIPANTS: ReadonlySet<SessionInviteStatus> = new Set([
+  "accepted",
+  "invited",
+]);
+
+// The owner (accepted) first by the query's order, then going, invited and
+// those who aren't coming.
+const PARTICIPANT_ORDER = {
+  accepted: 0,
+  invited: 1,
+  declined: 2,
+  left: 3,
+  removed: 4,
+} as const satisfies Record<SessionInviteStatus, number>;
 
 const RECENT_LOCATION_COUNT = 5;
 
