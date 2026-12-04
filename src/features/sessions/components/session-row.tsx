@@ -16,10 +16,17 @@ import type { SessionRowLabel, SessionRowProps } from "../sessions.types";
  * Sessions mock-up, not a card: the whole row links to the session page.
  * A 48 px date column (short weekday over the day; the full date for screen
  * readers), the title (or the default for its weekday), one muted line
- * (`details`) and at most one trailing label: **Continue** / **Respond** in
- * the primary color, "Cancelled" muted. A cancelled session's row is muted.
+ * (`details`) and at most one trailing label: **Continue** in the primary
+ * color, "Cancelled" muted. A cancelled session's row is muted. `actions`
+ * (an invitation's Decline / Accept, E07-T04) go under the link, never
+ * inside it.
  */
-export function SessionRow({ session, details, label }: SessionRowProps) {
+export function SessionRow({
+  session,
+  details,
+  label,
+  actions,
+}: SessionRowProps) {
   const locale = useLocale();
   const translate = useTranslations("sessions");
   const format = useFormat();
@@ -78,12 +85,12 @@ export function SessionRow({ session, details, label }: SessionRowProps) {
           </span>
         )}
       </Link>
+      {actions}
     </li>
   );
 }
 
 const LABELS = {
   continue: { key: "continue", tone: "text-primary" },
-  respond: { key: "respond", tone: "text-primary" },
   cancelled: { key: "statusCancelled", tone: "text-muted-foreground" },
 } as const satisfies Record<SessionRowLabel, { key: string; tone: string }>;

@@ -1,16 +1,20 @@
 import { useTranslations } from "next-intl";
 
 import { Avatar } from "@/components/ui/avatar";
+import { cn } from "@/lib/utils/cn";
 
 import type {
+  SessionInviteStatus,
   SessionParticipant,
   SessionParticipantListProps,
 } from "../sessions.types";
 
 /**
- * Who's on a session (E07-T02's minimal session page; E07-T04 / E07-T05
- * add the statuses' actions): rows like the buddy list's (40 px avatar,
- * name), with "Organizer", "Going" or "Invited" in muted text.
+ * Who's on a session (E07-T02's minimal session page; E07-T05 adds the
+ * owner's actions): rows like the buddy list's (40 px avatar, name), with
+ * "Organizer", "Going" or "Invited" in muted text, and for the owner also
+ * "Declined", "Left" and "Removed" (E07-T04; `getSession()` decides who is
+ * listed). People who aren't coming have their name muted too.
  */
 export function SessionParticipantList({
   participants,
@@ -30,7 +34,12 @@ export function SessionParticipantList({
             isDecorative
           />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="truncate font-medium">
+            <span
+              className={cn(
+                "truncate font-medium",
+                !isComing(participant) && "text-muted-foreground",
+              )}
+            >
               {participant.user.displayName}
             </span>
             <span className="text-sm text-muted-foreground">
@@ -43,12 +52,16 @@ export function SessionParticipantList({
   );
 }
 
-// The list only has invited and accepted people (`getSession()`).
-const getParticipantStatusKey = ({
-  role,
-  inviteStatus,
-}: SessionParticipant) => {
-  if (role === "owner") return "participantOwner";
-  if (inviteStatus === "invited") return "participantInvited";
-  return "participantAccepted";
-};
+const getParticipantStatusKey = ({ role, inviteStatus }: SessionParticipant) =>
+  role === "owner" ? "participantOwner" : PARTICIPANT_STATUS_KEYS[inviteStatus];
+
+const PARTICIPANT_STATUS_KEYS = {
+  accepted: "participantAccepted",
+  invited: "participantInvited",
+  declined: "participantDeclined",
+  left: "participantLeft",
+  removed: "participantRemoved",
+} as const satisfies Record<SessionInviteStatus, string>;
+
+const isComing = ({ inviteStatus }: SessionParticipant) =>
+  inviteStatus === "accepted" || inviteStatus === "invited";

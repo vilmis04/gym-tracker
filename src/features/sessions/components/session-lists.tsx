@@ -10,13 +10,15 @@ import { DEFAULT_SESSION_LIST_TAB } from "../session-list-tabs";
 import { SessionHistoryList } from "./session-history-list";
 import { SessionInvitationList } from "./session-invitation-list";
 import { UpcomingSessionList } from "./upcoming-session-list";
+import { useInvitationAnswers } from "./use-invitation-answers";
 
 import type { SessionListsProps, SessionListTab } from "../sessions.types";
 
 /**
  * The Sessions page's tabs (E07-T03), as on the Sessions mock-up:
  * **Upcoming**, **Invitations · 2** (the pending count in the label, no
- * badge) and **History**. The open tab is in the URL (`?tab=invitations`,
+ * badge; answering an invitation lowers it at once, E07-T04) and
+ * **History**. The open tab is in the URL (`?tab=invitations`,
  * none for Upcoming), so it can be linked to (Home's pending row) and
  * survives a reload or a language switch; switching tabs replaces the URL
  * without a server round trip. Every panel stays mounted (hidden when
@@ -31,6 +33,8 @@ export function SessionLists({
 }: SessionListsProps) {
   const translate = useTranslations("sessions");
   const [tab, setTab] = useState(initialTab);
+  const { invitations: shownInvitations, answerInvitation } =
+    useInvitationAnswers(invitations);
 
   const openTab = (value: string) => {
     const parsedTab = sessionListTabSchema.safeParse(value);
@@ -44,7 +48,7 @@ export function SessionLists({
       <TabsList aria-label={translate("listTabs")}>
         <TabsTrigger value="upcoming">{translate("tabUpcoming")}</TabsTrigger>
         <TabsTrigger value="invitations">
-          {translate("tabInvitations", { count: invitations.length })}
+          {translate("tabInvitations", { count: shownInvitations.length })}
         </TabsTrigger>
         <TabsTrigger value="history">{translate("tabHistory")}</TabsTrigger>
       </TabsList>
@@ -56,7 +60,10 @@ export function SessionLists({
         forceMount
         hidden={tab !== "invitations"}
       >
-        <SessionInvitationList invitations={invitations} />
+        <SessionInvitationList
+          invitations={shownInvitations}
+          onAnswer={answerInvitation}
+        />
       </TabsContent>
       <TabsContent value="history" forceMount hidden={tab !== "history"}>
         <SessionHistoryList firstPage={history} />

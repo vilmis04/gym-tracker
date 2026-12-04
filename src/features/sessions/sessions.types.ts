@@ -3,6 +3,7 @@ import type { Enums } from "@/types/database";
 
 import type { SESSION_LIST_TABS } from "./session-list-tabs";
 import type { WEEKDAYS } from "./session-title";
+import type { ReactNode } from "react";
 
 /** `planned | active | completed | cancelled` (E07-T01). */
 export type SessionStatus = Enums<"gym_session_status">;
@@ -53,6 +54,15 @@ export interface SessionParticipant {
   user: BuddyUser;
 }
 
+/** How the signed-in user takes part in a session they can see (E07-T04). */
+export interface SessionViewer {
+  /** `invited`: a read-only preview with Accept / Decline; else a member. */
+  inviteStatus: Extract<SessionInviteStatus, "invited" | "accepted">;
+  isOwner: boolean;
+  /** Who invited them (the banner); `null` for the owner or a gone account. */
+  inviterName: string | null;
+}
+
 /** A session as its page shows it (E07-T02; E07-T05 adds the actions). */
 export interface SessionDetails {
   id: string;
@@ -62,7 +72,11 @@ export interface SessionDetails {
   startedAt: string | null;
   location: string | null;
   ownerId: string;
-  /** Everyone the signed-in user can see on the list, the owner first. */
+  viewer: SessionViewer;
+  /**
+   * The owner first, then going, invited and (only for the owner) declined,
+   * left and removed people.
+   */
   participants: readonly SessionParticipant[];
 }
 
@@ -199,6 +213,37 @@ export interface UpcomingSessionListProps {
 
 export interface SessionInvitationListProps {
   invitations: readonly SessionInvitation[];
+  onAnswer: (answer: InvitationAnswer, invitation: AnsweredInvitation) => void;
+}
+
+/** What the invitee says: join the session or not (E07-T04). */
+export type InvitationAnswer = "accept" | "decline";
+
+/** An invitation being answered, with its shown title for the toast. */
+export interface AnsweredInvitation {
+  sessionId: string;
+  title: string;
+}
+
+export interface SessionInvitationRowProps {
+  invitation: SessionInvitation;
+  onAnswer: SessionInvitationListProps["onAnswer"];
+}
+
+/** The session page's "Jonas invited you. Join?" (E07-T04). */
+export interface SessionInvitationBannerProps {
+  sessionId: string;
+  /** The shown title (toasts and the buttons' names). */
+  title: string;
+  /** `null`: "You’re invited. Join?" */
+  inviterName: string | null;
+}
+
+/** **Leave session** with its confirmation (E07-T04). */
+export interface LeaveSessionButtonProps {
+  sessionId: string;
+  /** The shown title (the dialog and the toast). */
+  title: string;
 }
 
 export interface SessionHistoryListProps {
@@ -206,16 +251,26 @@ export interface SessionHistoryListProps {
 }
 
 /** A trailing label of a session row (one at most, as on the mock-up). */
-export type SessionRowLabel = "continue" | "respond" | "cancelled";
+export type SessionRowLabel = "continue" | "cancelled";
 
 export interface SessionRowProps {
   session: SessionListItem;
   /** The muted line under the title (time · who's coming / who invited). */
   details: string;
   label?: SessionRowLabel;
+  /** Buttons under the row's link (an invitation's Decline / Accept). */
+  actions?: ReactNode;
 }
 
 export interface PendingSessionInvitationsLinkProps {
   /** Pending invitations (`countPendingSessionInvitations()`); hidden at 0. */
   count: number;
+}
+
+/** An answer to an invitation or leaving: the own row's expected change. */
+export interface InviteStatusChange {
+  sessionId: string;
+  /** The status the row must still have (else `NOT_FOUND`). */
+  from: Extract<SessionInviteStatus, "invited" | "accepted">;
+  to: Extract<SessionInviteStatus, "accepted" | "declined" | "left">;
 }
