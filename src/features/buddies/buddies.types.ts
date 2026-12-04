@@ -250,3 +250,37 @@ export interface InviteMessageProps {
   /** The way on, e.g. a link to the Buddies page. */
   action: ReactNode;
 }
+
+/**
+ * What a realtime change of the user's buddy connections tells them
+ * (E05-T06): someone asked them, or someone accepted their request.
+ */
+export interface BuddyNotification {
+  type: BuddyNotificationType;
+  /** The person who asked or accepted. */
+  otherUserId: string;
+  /**
+   * Same key for the same event (row, status and when it got that status),
+   * so it is shown once however often it arrives; a new request after a
+   * decline has a new key.
+   */
+  key: string;
+}
+
+export type BuddyNotificationType = "request_received" | "request_accepted";
+
+export interface BuddyConnectionsSubscriptionOptions {
+  /** The signed-in user (Clerk id): only their connections are listened to. */
+  userId: string;
+  /** Every change of one of their connections, as received (unparsed). */
+  onChange: (payload: unknown) => void;
+  /**
+   * The channel is (again) listening: first after joining, then after each
+   * reconnect, when changes made meanwhile were missed.
+   */
+  onSubscribed: () => void;
+}
+
+export interface BuddyNotificationsProps {
+  children: ReactNode;
+}

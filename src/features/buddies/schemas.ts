@@ -10,6 +10,11 @@ const INVITE_CODE_REGEX = /^[A-Za-z0-9_-]{16}$/;
 // isn't one. Declared first: the schemas below read it while the module loads.
 const MAX_USER_ID_LENGTH = 255;
 
+/** The `buddy_connection_status` enum (`pending | accepted | declined`). */
+const buddyConnectionStatusSchema = z.enum(
+  Constants.public.Enums.buddy_connection_status,
+);
+
 /** The `buddy_relation` enum (`none | pending_out | pending_in | buddy`). */
 const buddyRelationSchema = z.enum(Constants.public.Enums.buddy_relation);
 
@@ -93,3 +98,27 @@ export const inviteCodeSchema = z.string().regex(INVITE_CODE_REGEX);
 
 /** `buddy_request_cooldown`'s DETAIL: when a new request is allowed again. */
 export const cooldownEndSchema = z.iso.datetime();
+
+/**
+ * A Supabase Realtime change of `buddy_connections` (E05-T06), as the
+ * browser receives it. Untrusted until parsed: a change the user may not see
+ * arrives with `errors` and an empty `new`, which fails here. `DELETE`
+ * carries only the old row's `id` (RLS), so it is not read further.
+ */
+export const buddyConnectionChangeSchema = z.discriminatedUnion("eventType", [
+  z.object({
+    eventType: z.enum(["INSERT", "UPDATE"]),
+    new: z.object({
+      id: z.uuid(),
+      requester_id: z.string().min(1),
+      addressee_id: z.string().min(1),
+      status: buddyConnectionStatusSchema,
+      created_at: z.iso.datetime({ offset: true }),
+      responded_at: z.iso.datetime({ offset: true }).nullable(),
+    }),
+  }),
+  z.object({ eventType: z.literal("DELETE") }),
+]);
+
+/** A `profiles` row's name, as `readUserDisplayName()` reads it (E05-T06). */
+export const displayNameRowSchema = z.object({ display_name: z.string() });

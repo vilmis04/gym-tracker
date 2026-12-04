@@ -3,6 +3,7 @@ export interface MockUserState {
   isLoaded: boolean;
   isSignedIn: boolean;
   user: {
+    id: string;
     fullName: string | null;
     primaryEmailAddress: { emailAddress: string } | null;
     hasImage: boolean;

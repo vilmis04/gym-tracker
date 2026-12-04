@@ -60,7 +60,7 @@ E05-T01, `20261203101500_add_buddy_connections.sql`. Buddy requests and friendsh
 | created_at | timestamptz not null default `now()` | when the request was (last) sent; reset when it is sent again after a decline |
 | responded_at | timestamptz | when the addressee accepted or declined ("Buddies since" for `accepted`); `null` while `pending`. Set by the `buddy_connections_set_responded_at` trigger (`set_buddy_connection_responded_at()`): `now()` when the status changes to `accepted` / `declined`, `null` when it goes back to `pending` |
 
-Constraints: `requester_id <> addressee_id` (`buddy_connections_not_self`, `23514`); unique index `buddy_connections_pair_key` on `(least(requester_id, addressee_id), greatest(requester_id, addressee_id))` (second request for a pair in either direction → `23505`); `(status = 'pending') = (responded_at is null)`. Indexes on `requester_id` and `addressee_id`. Deleting a profile deletes its connections. In the `supabase_realtime` publication (for E05-T06).
+Constraints: `requester_id <> addressee_id` (`buddy_connections_not_self`, `23514`); unique index `buddy_connections_pair_key` on `(least(requester_id, addressee_id), greatest(requester_id, addressee_id))` (second request for a pair in either direction → `23505`); `(status = 'pending') = (responded_at is null)`. Indexes on `requester_id` and `addressee_id`. Deleting a profile deletes its connections. In the `supabase_realtime` publication with `replica identity full` (E05-T06: deleted rows reach the filtered listeners of both users, see [architecture.md → Realtime](architecture.md#realtime)).
 
 RLS (`authenticated` only; `anon` has no privileges):
 

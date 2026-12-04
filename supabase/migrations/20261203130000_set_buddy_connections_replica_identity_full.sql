@@ -1,0 +1,16 @@
+-- E05-T06: live buddy notifications (Supabase Realtime `postgres_changes`).
+--
+-- The app listens to a user's connections with two filtered listeners,
+-- `requester_id=eq.<user>` and `addressee_id=eq.<user>`. Realtime matches
+-- those filters against the old row for deletions, and with the default
+-- replica identity a deleted row carries only its primary key: a cancelled
+-- request or a removed buddy would reach no filtered listener (and an
+-- unfiltered one would get every user's deletions). With `full`, the old row
+-- is complete in the WAL, so a deletion reaches exactly its two users. RLS
+-- still limits what they receive to the row's `id`.
+--
+-- The table is small and only `status` changes in place, so the larger WAL
+-- records cost little.
+--
+-- Idempotent: setting the same replica identity again changes nothing.
+alter table public.buddy_connections replica identity full;

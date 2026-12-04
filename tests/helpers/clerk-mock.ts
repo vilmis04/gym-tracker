@@ -69,6 +69,7 @@ export function mockSignedInUser({
     isLoaded: true,
     isSignedIn: true,
     user: {
+      id: MOCK_USER_ID,
       fullName: displayName,
       primaryEmailAddress: { emailAddress: email },
       hasImage: imageUrl !== null,
@@ -76,6 +77,9 @@ export function mockSignedInUser({
     },
   });
 }
+
+/** The Clerk user id of `mockSignedInUser()`'s user. */
+export const MOCK_USER_ID = "user_ruta";
 
 const SIGNED_OUT_STATE: MockUserState = {
   isLoaded: true,

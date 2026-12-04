@@ -20,6 +20,7 @@ export function ClerkAccountProvider({ children }: { children: ReactNode }) {
     const email = user.primaryEmailAddress?.emailAddress ?? null;
     return {
       user: {
+        id: user.id,
         name: user.fullName ?? email ?? "",
         email,
         // Without a photo Clerk returns a generated placeholder image; the

@@ -341,6 +341,13 @@ Not on the canvas (no invite or QR screen), so it follows the Add-buddy sheet (d
   - **Link no longer valid** / **This is your link** (`InviteMessage`): the EmptyState look (48 px `bg-surface` circle with `Link2Off` / `QrCode`), an `h2` title, one muted sentence and **Go to Buddies** (secondary).
 - Checked at 390 px (EN, LT) and 360 px (LT) in light and dark: sheet with and without Web Share, copied toast, regenerate dialog, the four inviter states and both messages; the QR code in each screenshot was decoded back to the link; no horizontal scroll. "Kopijuoti nuorodą" next to "Dalintis" doesn't fit at 360 px, hence the stacked buttons on phones.
 
+### Buddy notifications (E05-T06)
+
+No design on the canvas; the standard Toast, with the `id` keeping one toast per event.
+
+- **New request** (to the user): "{name} wants to be your gym buddy" / "{name} kviečia tapti treniruočių draugais" with the action **View** / **Peržiūrėti** (opens `/{locale}/buddies`). **Request accepted** (the user's own): "You and {name} are now gym buddies" (the text the accepting side sees too), no action. If the name can't be read: "You have a new buddy request" / "Your buddy request was accepted".
+- Shown on every page of the signed-in area; the page underneath updates at the same time (cards, buddy list, Home's pending row). Nothing for the user's own actions (their buttons confirm them), declines, cancellations or removals (those only update the page), and no toast for changes that happened while the app was asleep: the refreshed page shows them.
+
 ## Iconography
 
 `lucide-react`, 1.5 px stroke, 20 px default size, colored with `currentColor`.
