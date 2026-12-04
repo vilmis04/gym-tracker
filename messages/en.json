@@ -98,7 +98,18 @@
     "sentRequests": "Sent requests",
     "sentRequestsEmpty": "Requests you send will appear here.",
     "sentOn": "Sent {date}",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "lastTrainedTogether": "Last trained together {when}",
+    "notTrainedTogether": "Not trained together yet",
+    "buddyActions": "More actions for {name}",
+    "removeBuddy": "Remove buddy",
+    "removeBuddyTitle": "Remove buddy?",
+    "removeBuddyDescription": "You and {name} will no longer be gym buddies. Your past sessions together and their data stay as they are for both of you.",
+    "remove": "Remove",
+    "buddyRemoved": "{name} removed from your buddies",
+    "filterLabel": "Filter buddies",
+    "filterPlaceholder": "Filter by name",
+    "filterNoResults": "No buddies match “{query}”."
   },
   "settings": {
     "accountTitle": "Account",

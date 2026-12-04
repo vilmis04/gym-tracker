@@ -98,7 +98,18 @@
     "sentRequests": "Išsiųsti kvietimai",
     "sentRequestsEmpty": "Čia matysite išsiųstus kvietimus.",
     "sentOn": "Išsiųsta {date}",
-    "cancel": "Atšaukti"
+    "cancel": "Atšaukti",
+    "lastTrainedTogether": "Paskutinė bendra treniruotė {when}",
+    "notTrainedTogether": "Dar nesitreniravote kartu",
+    "buddyActions": "Daugiau veiksmų: {name}",
+    "removeBuddy": "Pašalinti draugą",
+    "removeBuddyTitle": "Pašalinti draugą?",
+    "removeBuddyDescription": "Jūs ir {name} nebebūsite treniruočių draugai. Bendros treniruotės ir jų duomenys abiem liks tokie, kokie yra.",
+    "remove": "Pašalinti",
+    "buddyRemoved": "Pašalinta iš draugų: {name}",
+    "filterLabel": "Filtruoti draugus",
+    "filterPlaceholder": "Filtruoti pagal vardą",
+    "filterNoResults": "Nėra draugų, atitinkančių „{query}“."
   },
   "settings": {
     "accountTitle": "Paskyra",

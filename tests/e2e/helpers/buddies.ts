@@ -34,8 +34,9 @@ export const MISSING_SERVICE_ROLE_KEY_REASON =
 /**
  * Deletes every buddy connection between the users with these emails, with
  * the service role (RLS bypassed): a declined row would otherwise block a
- * new request for 30 days, and an accepted one has no remove button yet
- * (E05-T04). Both users need a profile, i.e. one signed-in page each.
+ * new request for 30 days, and removing an accepted one through the UI
+ * (E05-T04) takes several steps. Both users need a profile, i.e. one
+ * signed-in page each.
  */
 export async function deleteBuddyConnectionBetween(
   firstUser: Pick<TestUser, "email">,
@@ -73,7 +74,8 @@ export async function openAddBuddySheet(page: Page): Promise<Locator> {
   const sheet = page.getByRole("dialog", { name: "Add buddy" });
   // Retried until React has hydrated the + button.
   await expect(async () => {
-    await page.getByRole("button", { name: "Add buddy" }).click();
+    // The header's +; the empty state has a second "Add buddy" button.
+    await page.getByRole("button", { name: "Add buddy" }).first().click();
     await expect(sheet).toBeVisible({ timeout: 1000 });
   }).toPass();
   return sheet;

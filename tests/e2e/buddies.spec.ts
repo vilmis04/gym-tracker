@@ -20,7 +20,7 @@ import { e2eUser, signInAs } from "./helpers/sign-in";
 
 // E05-T02: finding a user and sending a buddy request; E05-T03: the
 // incoming request cards, the sent requests in the Add-buddy sheet and
-// Home's pending row. Needs two signed-in users (`e2eUser` = A,
+// Home's pending row; E05-T04: removing a buddy and the empty state. Needs two signed-in users (`e2eUser` = A,
 // `e2eBuddyUser` = B) and the service-role key to reset their connection,
 // so the file is skipped without them. Both projects would change the same
 // pair at once, so it runs on desktop Chromium only.
@@ -223,6 +223,66 @@ test("B declines A's request, then B's own request is cancelled: gone for both",
   await expect(
     pageOfA.getByRole("link", { name: /buddy request/ }),
   ).toHaveCount(0);
+
+  await closeContexts();
+});
+
+test("A removes B after confirming: gone from both lists, then the empty state's Add buddy", async ({
+  browser,
+}) => {
+  const { pageOfA, pageOfB, closeContexts } = await signInBothUsers(browser);
+  await sendBuddyRequestFromSheet(pageOfA, e2eBuddyUser.email);
+  await pageOfB.reload();
+  await getRequestCards(pageOfB)
+    .getByRole("button", { name: /^Accept request from / })
+    .click();
+  await expect(pageOfB.getByText(/are now gym buddies$/)).toBeVisible();
+  await pageOfA.reload();
+  const buddyRowsOfA = pageOfA
+    .getByRole("list", { name: "Your buddies" })
+    .getByRole("listitem");
+  await expect(buddyRowsOfA).toHaveCount(1);
+  await expect(buddyRowsOfA).toContainText("Not trained together yet");
+  await expect(buddyRowsOfA).toContainText(/Buddies since /);
+
+  const openRemoveDialog = async () => {
+    await buddyRowsOfA
+      .getByRole("button", { name: /^More actions for / })
+      .click();
+    await pageOfA.getByRole("menuitem", { name: "Remove buddy" }).click();
+    const dialog = pageOfA.getByRole("alertdialog", { name: "Remove buddy?" });
+    await expect(dialog).toBeVisible();
+    return dialog;
+  };
+
+  // Cancelling keeps B.
+  await (
+    await openRemoveDialog()
+  )
+    .getByRole("button", { name: "Cancel" })
+    .click();
+  await expect(buddyRowsOfA).toHaveCount(1);
+
+  await (
+    await openRemoveDialog()
+  )
+    .getByRole("button", { name: "Remove" })
+    .click();
+
+  await expect(buddyRowsOfA).toHaveCount(0);
+  await expect(pageOfA.getByText(/ removed from your buddies$/)).toBeVisible();
+  await expect(pageOfA.getByText(EMPTY_BUDDIES_MESSAGE)).toBeVisible();
+  // Still gone after a reload, and for B.
+  await pageOfA.reload();
+  await expect(pageOfA.getByText(EMPTY_BUDDIES_MESSAGE)).toBeVisible();
+  await pageOfB.reload();
+  await expect(pageOfB.getByText(EMPTY_BUDDIES_MESSAGE)).toBeVisible();
+
+  // The empty state's own Add buddy opens the sheet.
+  await pageOfA.getByRole("button", { name: "Add buddy" }).last().click();
+  await expect(
+    pageOfA.getByRole("dialog", { name: "Add buddy" }),
+  ).toBeVisible();
 
   await closeContexts();
 });

@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createServerClient } from "@/lib/supabase/server";
 
-import { cancelBuddyRequest, sendBuddyRequest } from "./actions";
+import { cancelBuddyRequest, removeBuddy, sendBuddyRequest } from "./actions";
 
 // The database paths run against local Supabase in
 // tests/db/buddies/buddy-request-actions.test.ts; these cover the mapping of
@@ -17,6 +17,8 @@ vi.mock("@clerk/nextjs/server", () => ({
 vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createServerClient: vi.fn() }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
+
+const CONNECTION_ID = "2d0e3a8b-4c5f-4a6b-9c7d-8e9f0a1b2c3d";
 
 const CLERK_TEST_PUBLISHABLE_KEY =
   "pk_test_Z3ltLXRyYWNrZXIuY2xlcmsuYWNjb3VudHMuZGV2JA";
@@ -138,5 +140,46 @@ describe("buddy request actions", () => {
       error: "UNKNOWN",
     });
     expect(Sentry.captureException).toHaveBeenCalledOnce();
+  });
+});
+
+describe("removeBuddy", () => {
+  beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY", CLERK_TEST_PUBLISHABLE_KEY);
+  });
+
+  it.each([
+    ["a user id", { connectionId: "user_bob" }],
+    ["another key", { connectionId: CONNECTION_ID, userId: "user_bob" }],
+  ])("rejects %s before asking Clerk", async (_case, input) => {
+    await expect(removeBuddy(input as never)).resolves.toMatchObject({
+      ok: false,
+      error: "VALIDATION",
+    });
+    expect(auth).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("deletes only the accepted connection, then refreshes", async () => {
+    const filters: unknown[] = [];
+    const query = {
+      delete: vi.fn(() => query),
+      eq: vi.fn((column: string, value: string) => {
+        filters.push([column, value]);
+        return filters.length === 2 ? Promise.resolve({ error: null }) : query;
+      }),
+    };
+    const from = vi.fn(() => query);
+    vi.mocked(createServerClient).mockReturnValue({ from } as never);
+
+    await expect(removeBuddy({ connectionId: CONNECTION_ID })).resolves.toEqual(
+      { ok: true, data: undefined },
+    );
+    expect(from).toHaveBeenCalledWith("buddy_connections");
+    expect(filters).toEqual([
+      ["id", CONNECTION_ID],
+      ["status", "accepted"],
+    ]);
+    expect(refresh).toHaveBeenCalledOnce();
   });
 });

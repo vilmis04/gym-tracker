@@ -2,7 +2,8 @@
  * The Buddies page and Home reads (E05-T03) against local Supabase, with
  * Clerk mocked: `getBuddiesOverview()` (incoming / outgoing requests and
  * buddies, with the other user's profile) and `countIncomingBuddyRequests()`,
- * and how answering or cancelling a request changes them for both users.
+ * and how answering or cancelling a request, or removing a buddy (E05-T04),
+ * changes them for both users.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,6 +11,8 @@ import {
   acceptBuddyRequest,
   cancelBuddyRequest,
   declineBuddyRequest,
+  removeBuddy,
+  sendBuddyRequest,
 } from "@/features/buddies/actions";
 import {
   countIncomingBuddyRequests,
@@ -52,7 +55,10 @@ const HOUR_MILLISECONDS = 60 * 60 * 1000;
 const hoursAgo = (hours: number) =>
   new Date(Date.now() - hours * HOUR_MILLISECONDS);
 
-/** Ids of the other users in each list, as `user` sees them. */
+/**
+ * Ids of the other users in each list, as `user` sees them. Buddies come in
+ * no particular order (`BuddyList` sorts them), so they are sorted here.
+ */
 const readListsAs = async (user: TestUser) => {
   await signInAs(user);
   const { incomingRequests, outgoingRequests, buddies } =
@@ -60,7 +66,7 @@ const readListsAs = async (user: TestUser) => {
   return {
     incoming: incomingRequests.map((request) => request.user.id),
     outgoing: outgoingRequests.map((request) => request.user.id),
-    buddies: buddies.map((buddy) => buddy.user.id),
+    buddies: buddies.map((buddy) => buddy.user.id).sort(),
   };
 };
 
@@ -72,7 +78,7 @@ beforeEach(() => {
 });
 
 describe("getBuddiesOverview", () => {
-  it("splits the user's connections into incoming, outgoing and buddies, newest first", async () => {
+  it("splits the user's connections into incoming, outgoing (newest first) and buddies", async () => {
     const [alice, bob, carol, dana, erik, frank] = await Promise.all([
       createUserWithProfile(),
       createUserWithProfile(),
@@ -110,7 +116,7 @@ describe("getBuddiesOverview", () => {
     expect(await readListsAs(alice)).toEqual({
       incoming: [carol.id, bob.id],
       outgoing: [dana.id],
-      buddies: [frank.id, erik.id],
+      buddies: [frank.id, erik.id].sort(),
     });
   });
 
@@ -206,7 +212,7 @@ describe("countIncomingBuddyRequests", () => {
   });
 });
 
-describe("answering and cancelling, as both users see it", () => {
+describe("answering, cancelling and removing, as both users see it", () => {
   it("accepting makes them buddies on both sides and lowers the count", async () => {
     const [alice, bob] = await Promise.all([
       createUserWithProfile(),
@@ -259,5 +265,104 @@ describe("answering and cancelling, as both users see it", () => {
     const noLists = { incoming: [], outgoing: [], buddies: [] };
     expect(await readListsAs(alice)).toEqual(noLists);
     expect(await readListsAs(bob)).toEqual(noLists);
+  });
+
+  it("removing a buddy takes them off both users' lists, from either side", async () => {
+    const [alice, bob, carol] = await Promise.all([
+      createUserWithProfile(),
+      createUserWithProfile(),
+      createUserWithProfile(),
+    ]);
+    const [aliceAndBob, carolAndAlice] = await Promise.all([
+      createBuddyConnection({
+        requester: alice,
+        addressee: bob,
+        status: "accepted",
+      }),
+      createBuddyConnection({
+        requester: carol,
+        addressee: alice,
+        status: "accepted",
+      }),
+    ]);
+
+    // Bob, the addressee, removes Alice.
+    await signInAs(bob);
+    await expect(
+      removeBuddy({ connectionId: aliceAndBob.id }),
+    ).resolves.toEqual({ ok: true, data: undefined });
+    // Alice, the addressee here, removes Carol.
+    await signInAs(alice);
+    await removeBuddy({ connectionId: carolAndAlice.id });
+
+    const noLists = { incoming: [], outgoing: [], buddies: [] };
+    expect(await readListsAs(alice)).toEqual(noLists);
+    expect(await readListsAs(bob)).toEqual(noLists);
+    expect(await readListsAs(carol)).toEqual(noLists);
+  });
+
+  it("removing again succeeds without changing anything", async () => {
+    const [alice, bob] = await Promise.all([
+      createUserWithProfile(),
+      createUserWithProfile(),
+    ]);
+    const connection = await createBuddyConnection({
+      requester: alice,
+      addressee: bob,
+      status: "accepted",
+    });
+    await signInAs(bob);
+    await removeBuddy({ connectionId: connection.id });
+
+    // e.g. Alice removed Bob at the same time.
+    await signInAs(alice);
+    await expect(removeBuddy({ connectionId: connection.id })).resolves.toEqual(
+      { ok: true, data: undefined },
+    );
+  });
+
+  it("removing touches only an accepted connection of the user's own", async () => {
+    const [alice, bob, carol, dana] = await Promise.all([
+      createUserWithProfile(),
+      createUserWithProfile(),
+      createUserWithProfile(),
+      createUserWithProfile(),
+    ]);
+    const [pending, othersBuddies] = await Promise.all([
+      createBuddyConnection({ requester: alice, addressee: bob }),
+      createBuddyConnection({
+        requester: carol,
+        addressee: dana,
+        status: "accepted",
+      }),
+    ]);
+    await signInAs(alice);
+
+    await removeBuddy({ connectionId: pending.id });
+    await removeBuddy({ connectionId: othersBuddies.id });
+
+    expect(await readListsAs(alice)).toMatchObject({ outgoing: [bob.id] });
+    expect(await readListsAs(carol)).toMatchObject({ buddies: [dana.id] });
+  });
+
+  it("a removed buddy can be asked again at once", async () => {
+    const [alice, bob] = await Promise.all([
+      createUserWithProfile(),
+      createUserWithProfile(),
+    ]);
+    const connection = await createBuddyConnection({
+      requester: alice,
+      addressee: bob,
+      status: "accepted",
+    });
+    await signInAs(bob);
+    await removeBuddy({ connectionId: connection.id });
+
+    await signInAs(alice);
+    await expect(sendBuddyRequest({ userId: bob.id })).resolves.toEqual({
+      ok: true,
+      data: { status: "requested" },
+    });
+    expect(await readListsAs(bob)).toMatchObject({ incoming: [alice.id] });
   });
 });
