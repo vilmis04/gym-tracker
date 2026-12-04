@@ -427,3 +427,15 @@ export interface InviteBuddiesFormProps extends Pick<
 > {
   onInvited: () => void;
 }
+
+/** Home's active session card (E07-T07). */
+export interface ActiveSessionCardProps {
+  /** The first `listUpcomingSessions()` item while it is active. */
+  session: SessionWithCompanions;
+}
+
+/** Home's "Up next" (E07-T07). */
+export interface UpNextSessionProps {
+  /** The soonest planned session of `listUpcomingSessions()`. */
+  session: SessionWithCompanions;
+}

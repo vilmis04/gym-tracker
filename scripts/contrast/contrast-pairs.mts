@@ -61,6 +61,11 @@ export const CONTRAST_PAIRS: ContrastPair[] = [
   textPair("primary", "background", "primary text, active nav label"),
   textPair("primary", "primary-soft", "primary text on the soft tint"),
   textPair("foreground", "primary-soft", "text on the soft tint"),
+  textPair(
+    "muted-foreground",
+    "primary-soft",
+    "secondary text on the soft tint (Home's active session card)",
+  ),
   textPair("primary-foreground", "primary", "primary button label"),
   textPair("secondary-foreground", "secondary", "secondary button label"),
   textPair("accent-foreground", "accent", "highlighted item text"),

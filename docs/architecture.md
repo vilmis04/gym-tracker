@@ -89,10 +89,12 @@ src/
                            saving language/theme to profiles, "Saved" toast, ApplySavedPreferences;
                            app-shell/, page/, language/, theme/)
   features/
-    buddies/  sessions/  exercises/  logging/  progress/
+    buddies/  sessions/  home/  exercises/  logging/  progress/
       components/  actions.ts  queries.ts  schemas.ts
     buddies/               E05-T02–T05: actions.ts (send / accept / decline / cancel a request, remove a buddy, regenerate the invite code), queries.ts (Buddies page, Home count, invite page), search-users.ts, invite-link.ts
                            (search_users from the browser), schemas.ts, components/ (Add-buddy sheet)
+    home/                  E07-T07: Home's new-user steps (onboarding-steps.ts, components/);
+                           Home's other sections come from sessions/ and buddies/
     settings/components/   settings page sections (E04-T04)
     landing/               landing page (E04-T05): components/ (benefits, Continue with
                            Google), open-graph/ (the Open Graph image)

@@ -97,6 +97,8 @@
 - [ ] The collapsed summary shows the current user's result correctly (unit test of summary formatter, both locales).
 - [ ] On desktop, every accepted participant has a logging column and sets can be added in any column without switching.
 
+**Note from E07-T07 (Home):** Home's "Get started" steps (`getOnboardingSteps()`, `src/features/home/onboarding-steps.ts`) mark **Log your first set** done never and end the onboarding at the first completed session (`countCompletedSessions()`), because sets didn't exist yet. Once sets can be logged, count the user's own sets (one `count: "exact", head: true` read on `session_sets` by `user_id`, in Home's `Promise.all`), mark the step done and end the onboarding on the first logged set instead; the step already links to the active session's page (else the New session form). Update `onboarding-steps.test.ts` and `tests/db/home/home-queries.test.ts`.
+
 **Depends on:** E08-T02, E02-T05
 
 ### E08-T05 · Auto-load last attempt — `M`
