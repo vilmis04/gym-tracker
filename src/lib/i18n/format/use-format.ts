@@ -1,9 +1,8 @@
-import { useLocale, useNow, useTimeZone, useTranslations } from "next-intl";
+import { useLocale, useNow, useTranslations } from "next-intl";
 import { useMemo } from "react";
 
-import { DEFAULT_TIME_ZONE } from "../time-zone";
 import { createFormatPresets } from "./create-format-presets";
-import { useBrowserTimeZone } from "./use-browser-time-zone";
+import { useDisplayTimeZone } from "./use-display-time-zone";
 
 import type { FormatPresets } from "./format.types";
 
@@ -29,11 +28,9 @@ import type { FormatPresets } from "./format.types";
  */
 export function useFormat(): FormatPresets {
   const locale = useLocale();
-  const providerTimeZone = useTimeZone() ?? DEFAULT_TIME_ZONE;
-  const browserTimeZone = useBrowserTimeZone();
+  const timeZone = useDisplayTimeZone();
   const now = useNow();
   const translate = useTranslations("format");
-  const timeZone = browserTimeZone ?? providerTimeZone;
 
   return useMemo(
     () => createFormatPresets({ locale, timeZone, now, translate }),

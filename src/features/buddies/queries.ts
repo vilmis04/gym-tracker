@@ -8,6 +8,7 @@ import { createServerClient } from "@/lib/supabase/server";
 import {
   buddyConnectionRowSchema,
   inviteCodeSchema,
+  lastTrainedTogetherRowSchema,
   userSearchRowSchema,
 } from "./schemas";
 
@@ -24,6 +25,8 @@ import type {
  * profiles embedded. Requests come newest first; buddies unordered, since
  * `BuddyList` sorts them by the user's language (E05-T04). Declined rows are left out: a decline simply removes
  * the request from the requester's outgoing list (the reason isn't shown).
+ * Each buddy's `lastTrainedTogetherAt` (E07-T02) comes from one more read
+ * for all of them (`list_last_trained_together`), made at the same time.
  * Signed out or without Clerk keys: empty lists.
  *
  * The page re-renders with fresh data after every buddy action (they call
@@ -35,20 +38,35 @@ export async function getBuddiesOverview(): Promise<BuddiesOverview> {
   const userId = await getSignedInUserId();
   if (!userId) return EMPTY_OVERVIEW;
 
-  const { data, error } = await createServerClient()
-    .from("buddy_connections")
-    .select(
-      `id, requester_id, addressee_id, status, created_at, responded_at,
+  const supabase = createServerClient();
+  const [connections, lastTrainedTogether] = await Promise.all([
+    supabase
+      .from("buddy_connections")
+      .select(
+        `id, requester_id, addressee_id, status, created_at, responded_at,
       requester:profiles!buddy_connections_requester_id_fkey(id, display_name, avatar_url),
       addressee:profiles!buddy_connections_addressee_id_fkey(id, display_name, avatar_url)`,
-    )
-    // RLS already limits the rows to the user's; the filter uses the indexes.
-    .or(`requester_id.eq.${userId},addressee_id.eq.${userId}`)
-    .in("status", ["pending", "accepted"])
-    .order("created_at", { ascending: false });
-  if (error) throw new Error("Could not read buddies", { cause: error });
+      )
+      // RLS already limits the rows to the user's; the filter uses the indexes.
+      .or(`requester_id.eq.${userId},addressee_id.eq.${userId}`)
+      .in("status", ["pending", "accepted"])
+      .order("created_at", { ascending: false }),
+    supabase.rpc("list_last_trained_together"),
+  ]);
+  if (connections.error)
+    throw new Error("Could not read buddies", { cause: connections.error });
+  if (lastTrainedTogether.error)
+    throw new Error("Could not read when you last trained together", {
+      cause: lastTrainedTogether.error,
+    });
 
-  const rows = z.array(buddyConnectionRowSchema).parse(data);
+  const rows = z.array(buddyConnectionRowSchema).parse(connections.data);
+  const lastTrainedTogetherByUserId = new Map(
+    z
+      .array(lastTrainedTogetherRowSchema)
+      .parse(lastTrainedTogether.data)
+      .map((row) => [row.user_id, row.last_trained_together_at]),
+  );
   const incomingRequests: BuddyRequest[] = [];
   const outgoingRequests: BuddyRequest[] = [];
   const buddies: Buddy[] = [];
@@ -60,9 +78,8 @@ export async function getBuddiesOverview(): Promise<BuddiesOverview> {
         connectionId: row.id,
         user: otherUser,
         buddiesSince: row.responded_at,
-        // Gym sessions don't exist yet: E07 fills this in (see the E07-T01 /
-        // E07-T02 notes in docs/epics/E07-gym-sessions.md).
-        lastTrainedTogetherAt: null,
+        lastTrainedTogetherAt:
+          lastTrainedTogetherByUserId.get(otherUser.id) ?? null,
       });
       continue;
     }

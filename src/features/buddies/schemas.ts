@@ -77,12 +77,14 @@ export const buddyConnectionRowSchema = z.discriminatedUnion("status", [
 ]);
 
 /**
- * Input of the buddy request actions: the other user's id (a Clerk user id
- * such as `user_2abc…`; the database decides whether it exists).
+ * Another user's id from the client or the URL: a Clerk user id such as
+ * `user_2abc…` (the database decides whether it exists). Also the buddies
+ * invited from the New session form (E07-T02).
  */
-export const buddyActionInputSchema = z.strictObject({
-  userId: z.string().trim().min(1).max(MAX_USER_ID_LENGTH),
-});
+export const userIdSchema = z.string().trim().min(1).max(MAX_USER_ID_LENGTH);
+
+/** Input of the buddy request actions: the other user's id. */
+export const buddyActionInputSchema = z.strictObject({ userId: userIdSchema });
 
 /** Input of `removeBuddy()`: the accepted connection's id (E05-T04). */
 export const removeBuddyInputSchema = z.strictObject({
@@ -119,6 +121,15 @@ export const buddyConnectionChangeSchema = z.discriminatedUnion("eventType", [
   }),
   z.object({ eventType: z.literal("DELETE") }),
 ]);
+
+/**
+ * A `list_last_trained_together` row (E07-T02): when the signed-in user last
+ * shared a completed session with `user_id`.
+ */
+export const lastTrainedTogetherRowSchema = z.object({
+  user_id: z.string().min(1),
+  last_trained_together_at: z.iso.datetime({ offset: true }),
+});
 
 /** A `profiles` row's name, as `readUserDisplayName()` reads it (E05-T06). */
 export const displayNameRowSchema = z.object({ display_name: z.string() });

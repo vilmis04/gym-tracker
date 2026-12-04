@@ -42,20 +42,8 @@ export async function deleteBuddyConnectionBetween(
   firstUser: Pick<TestUser, "email">,
   secondUser: Pick<TestUser, "email">,
 ): Promise<void> {
-  const supabase = createClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
-    process.env.SUPABASE_SERVICE_ROLE_KEY ?? "",
-    { auth: { persistSession: false } },
-  );
-  const emails = [firstUser.email, secondUser.email].map((email) =>
-    email.toLowerCase(),
-  );
-  const { data: profiles, error: profilesError } = await supabase
-    .from("profiles")
-    .select("id")
-    .in("email", emails);
-  if (profilesError) throw profilesError;
-  const userIds = profiles.map(({ id }) => id);
+  const supabase = createServiceRoleClient();
+  const userIds = await readUserIds([firstUser, secondUser]);
   if (userIds.length < 2) return;
 
   const { error } = await supabase
@@ -110,4 +98,34 @@ export async function sendBuddyRequestFromSheet(
   await expect(page.getByText(/^Request sent to /)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
+}
+
+/**
+ * A Supabase client with the service role (RLS bypassed) of the project the
+ * app uses, to arrange and clean up the e2e users' data.
+ */
+export function createServiceRoleClient() {
+  return createClient<Database>(
+    process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
+    process.env.SUPABASE_SERVICE_ROLE_KEY ?? "",
+    { auth: { persistSession: false } },
+  );
+}
+
+/**
+ * The profile ids of the users with these emails (only those who have
+ * signed in once, i.e. have a profile).
+ */
+export async function readUserIds(
+  users: readonly Pick<TestUser, "email">[],
+): Promise<string[]> {
+  const { data: profiles, error } = await createServiceRoleClient()
+    .from("profiles")
+    .select("id")
+    .in(
+      "email",
+      users.map(({ email }) => email.toLowerCase()),
+    );
+  if (error) throw error;
+  return profiles.map(({ id }) => id);
 }

@@ -6,9 +6,9 @@ import { useId, useMemo, useSyncExternalStore, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
 import { showToast } from "@/components/ui/toast";
+import { runAction } from "@/lib/actions/run-action";
 import { errorMessageKey } from "@/lib/errors";
 
-import { runBuddyAction } from "./buddy-action-results";
 import { InviteQrCode } from "./invite-qr-code";
 import { RegenerateInviteDialog } from "./regenerate-invite-dialog";
 import { regenerateInviteCode } from "../actions";
@@ -61,7 +61,7 @@ export function ShareInviteSection({ inviteCode }: ShareInviteSectionProps) {
 
   const regenerateLink = () => {
     startRegenerating(async () => {
-      const result = await runBuddyAction(() => regenerateInviteCode());
+      const result = await runAction(() => regenerateInviteCode());
       showToast(
         translate(
           result.ok

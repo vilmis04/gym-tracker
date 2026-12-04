@@ -24,6 +24,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 import {
   ChipDemo,
+  ToggleChipDemo,
   ComboboxDemo,
   DialogDemo,
   DropdownMenuDemo,
@@ -206,8 +207,9 @@ export default function UiPage() {
         </div>
       </DemoSection>
 
-      <DemoSection title="Chip, Badge">
+      <DemoSection title="Chip, ToggleChip, Badge">
         <ChipDemo />
+        <ToggleChipDemo />
         <div className="flex flex-wrap items-center gap-2">
           <Badge>Planned</Badge>
           <Badge variant="primary">Active</Badge>

@@ -16,7 +16,7 @@ const SECTIONS = [
   "SegmentedControl",
   "Toast",
   "Avatar, AvatarStack",
-  "Chip, Badge",
+  "Chip, ToggleChip, Badge",
   "Skeleton",
   "EmptyState",
 ];

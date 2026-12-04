@@ -225,6 +225,16 @@ export type Database = {
         Args: { target_session_id: string };
         Returns: boolean;
       };
+      create_gym_session: {
+        Args: {
+          invitee_ids?: string[];
+          session_location?: string;
+          session_scheduled_at?: string;
+          session_status: Database["public"]["Enums"]["gym_session_status"];
+          session_title?: string;
+        };
+        Returns: string;
+      };
       delete_profile_from_clerk: {
         Args: { incoming_id: string };
         Returns: undefined;
@@ -250,6 +260,13 @@ export type Database = {
       is_within_session_edit_window: {
         Args: { session_completed_at: string };
         Returns: boolean;
+      };
+      list_last_trained_together: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          last_trained_together_at: string;
+          user_id: string;
+        }[];
       };
       regenerate_invite_code: {
         Args: Record<PropertyKey, never>;

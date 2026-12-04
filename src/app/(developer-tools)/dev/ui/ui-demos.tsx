@@ -55,6 +55,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { showToast } from "@/components/ui/toast";
+import { ToggleChip } from "@/components/ui/toggle-chip";
 import { normalizeSearchText } from "@/lib/utils/normalize-search-text";
 
 import {
@@ -276,6 +277,42 @@ export function ChipDemo() {
           Reset tags
         </Button>
       )}
+    </div>
+  );
+}
+
+export function ToggleChipDemo() {
+  const [selectedNames, setSelectedNames] = useState<ReadonlySet<string>>(
+    () => new Set(["Jonas"]),
+  );
+
+  const toggleName = (name: string) =>
+    setSelectedNames((currentNames) => {
+      const nextNames = new Set(currentNames);
+      if (!nextNames.delete(name)) nextNames.add(name);
+      return nextNames;
+    });
+
+  return (
+    <div
+      role="group"
+      aria-label="Who’s coming"
+      className="flex flex-wrap items-center gap-2"
+    >
+      {["Jonas", "Ona", "Rūta"].map((name) => (
+        <ToggleChip
+          key={name}
+          label={name}
+          icon={<Avatar name={name} size="sm" isDecorative />}
+          isPressed={selectedNames.has(name)}
+          onPressedChange={() => toggleName(name)}
+        />
+      ))}
+      <ToggleChip
+        label="Without avatar"
+        isPressed={selectedNames.has("Without avatar")}
+        onPressedChange={() => toggleName("Without avatar")}
+      />
     </div>
   );
 }

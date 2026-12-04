@@ -13,6 +13,8 @@ export type FormatPresets = {
   date: (value: Date | number) => string;
   /** "2026 m. lapkričio 17 d. 07:30" / "November 17, 2026 at 07:30". */
   dateTime: (value: Date | number) => string;
+  /** "07:30, antradienis" / "Tuesday 07:30" (E07-T02). */
+  weekdayTime: (value: Date | number) => string;
   /** Relative to now, in the best-fitting unit: "prieš 2 dienas" / "2 days ago". */
   relative: (value: Date | number) => string;
   /** Rounded to whole minutes: "1 val. 15 min." / "1 h 15 min", "42 min". */
