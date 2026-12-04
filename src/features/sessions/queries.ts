@@ -7,12 +7,26 @@ import { createServerClient } from "@/lib/supabase/server";
 
 import {
   activeSessionRowSchema,
+  SESSION_HISTORY_PAGE_SIZE,
+  sessionCompanionRowSchema,
   sessionDetailsRowSchema,
+  sessionHistoryRowSchema,
   sessionIdSchema,
+  sessionInvitationRowSchema,
   sessionLocationRowSchema,
+  upcomingSessionRowSchema,
 } from "./schemas";
 
-import type { ActiveSession, SessionDetails } from "./sessions.types";
+import type {
+  ActiveSession,
+  SessionCompanions,
+  SessionDetails,
+  SessionHistoryCursor,
+  SessionHistoryPage,
+  SessionInvitation,
+  SessionListItem,
+  SessionWithCompanions,
+} from "./sessions.types";
 
 // Lists go through the user's own `session_participants` rows (indexed by
 // `user_id`) joined to the session, not through `gym_sessions`, whose select
@@ -119,7 +133,203 @@ export async function getSession(
   return sessionDetailsRowSchema.parse(data);
 }
 
+/**
+ * The Sessions page's Upcoming tab (E07-T03): the sessions the signed-in
+ * user has joined (accepted, organizer included) that are running or
+ * planned, with who else is on them. Active sessions come first (the latest
+ * started on top), then planned ones by time, soonest first. Empty when
+ * signed out.
+ *
+ * @throws {Error} When Supabase fails or a row has an unexpected shape.
+ */
+export async function listUpcomingSessions(): Promise<SessionWithCompanions[]> {
+  const userId = await getSignedInUserId();
+  if (!userId) return [];
+
+  const { data, error } = await createServerClient()
+    .from("session_participants")
+    .select(
+      "session:gym_sessions!inner(id, title, status, scheduled_at, started_at)",
+    )
+    .eq("user_id", userId)
+    .eq("invite_status", "accepted")
+    .in("session.status", ["active", "planned"]);
+  if (error)
+    throw new Error("Could not read upcoming sessions", { cause: error });
+
+  const sessions = z
+    .array(upcomingSessionRowSchema)
+    .parse(data)
+    .toSorted(compareUpcomingSessions);
+  return addCompanions(sessions, userId);
+}
+
+/**
+ * The Sessions page's Invitations tab (E07-T03): the signed-in user's
+ * pending invitations to sessions that are still planned or running, the
+ * newest invitation first, with who invited them. An invitation to a
+ * session that was completed or cancelled before they answered isn't
+ * listed (or counted). Empty when signed out.
+ *
+ * @throws {Error} When Supabase fails or a row has an unexpected shape.
+ */
+export async function listSessionInvitations(): Promise<SessionInvitation[]> {
+  const userId = await getSignedInUserId();
+  if (!userId) return [];
+
+  const { data, error } = await selectPendingInvitations(
+    userId,
+    `created_at,
+    inviter:profiles!session_participants_invited_by_fkey(display_name),
+    session:gym_sessions!inner(id, title, status, scheduled_at, started_at)`,
+  ).order("created_at", { ascending: false });
+  if (error)
+    throw new Error("Could not read session invitations", { cause: error });
+
+  return z.array(sessionInvitationRowSchema).parse(data);
+}
+
+/**
+ * How many invitations the Invitations tab lists (its label, "Invitations
+ * · 2", and Home's pending row, E07-T07): the same filter as
+ * `listSessionInvitations()`, counted by the database. 0 when signed out.
+ *
+ * @throws {Error} When Supabase fails.
+ */
+export async function countPendingSessionInvitations(): Promise<number> {
+  const userId = await getSignedInUserId();
+  if (!userId) return 0;
+
+  const { count, error } = await selectPendingInvitations(
+    userId,
+    "session:gym_sessions!inner(status)",
+    { count: "exact", head: true },
+  );
+  if (error)
+    throw new Error("Could not count session invitations", { cause: error });
+  return count ?? 0;
+}
+
+/**
+ * A page of the Sessions page's History tab (E07-T03): the signed-in user's
+ * completed and cancelled sessions (they had joined), newest first, with who
+ * else was there; `SESSION_HISTORY_PAGE_SIZE` per page. Pass the previous
+ * page's `nextCursor` for the next one (`null` when there is no more). The
+ * `list_session_history` RPC orders by start time (planned time for
+ * sessions cancelled before starting) and id, so pages never overlap.
+ * An empty page when signed out.
+ *
+ * @throws {Error} When Supabase fails or a row has an unexpected shape.
+ */
+export async function listSessionHistory(
+  cursor?: SessionHistoryCursor,
+): Promise<SessionHistoryPage> {
+  const userId = await getSignedInUserId();
+  if (!userId) return { sessions: [], nextCursor: null };
+
+  // One more than a page tells whether another page follows.
+  const { data, error } = await createServerClient().rpc(
+    "list_session_history",
+    {
+      before_happened_at: cursor?.happenedAt,
+      before_session_id: cursor?.sessionId,
+      page_size: SESSION_HISTORY_PAGE_SIZE + 1,
+    },
+  );
+  if (error)
+    throw new Error("Could not read the session history", { cause: error });
+
+  const rows = z.array(sessionHistoryRowSchema).parse(data);
+  const pageRows = rows.slice(0, SESSION_HISTORY_PAGE_SIZE);
+  const lastRow = pageRows.at(-1);
+  const sessions = await addCompanions(pageRows, userId);
+  return {
+    sessions,
+    nextCursor:
+      rows.length > SESSION_HISTORY_PAGE_SIZE && lastRow !== undefined
+        ? { happenedAt: lastRow.happenedAt, sessionId: lastRow.id }
+        : null,
+  };
+}
+
 const RECENT_LOCATION_COUNT = 5;
 
 // Enough rows to find a handful of different places among repeated ones.
 const RECENT_LOCATION_SCAN_LIMIT = 50;
+
+// Shared by the Invitations list and its count, so they always agree.
+const selectPendingInvitations = (
+  userId: string,
+  columns: string,
+  options?: { count: "exact"; head: true },
+) =>
+  createServerClient()
+    .from("session_participants")
+    .select(columns, options)
+    .eq("user_id", userId)
+    .eq("invite_status", "invited")
+    .in("session.status", ["planned", "active"]);
+
+// Active first (latest started on top), then planned by time; the id keeps
+// sessions at the same time in a stable order.
+const compareUpcomingSessions = (
+  first: SessionListItem,
+  second: SessionListItem,
+): number => {
+  if (first.status !== second.status) return first.status === "active" ? -1 : 1;
+  const byTime =
+    first.status === "active"
+      ? (second.startedAt ?? "").localeCompare(first.startedAt ?? "")
+      : first.scheduledAt.localeCompare(second.scheduledAt);
+  return byTime === 0 ? first.id.localeCompare(second.id) : byTime;
+};
+
+/**
+ * Adds who else is on each session (`SessionCompanions`): one read of the
+ * participant lists of all of them, never one per row. The organizer comes
+ * first, then people in the order they were invited. Invitees who haven't
+ * answered are counted; declined, left and removed people aren't listed.
+ */
+const addCompanions = async <Session extends SessionListItem>(
+  sessions: readonly Session[],
+  userId: string,
+): Promise<(Session & { companions: SessionCompanions })[]> => {
+  if (sessions.length === 0) return [];
+
+  const { data, error } = await createServerClient()
+    .from("session_participants")
+    .select(
+      `session_id, invite_status,
+      profile:profiles!session_participants_user_id_fkey(id, display_name, avatar_url)`,
+    )
+    .in(
+      "session_id",
+      sessions.map((session) => session.id),
+    )
+    .neq("user_id", userId)
+    .in("invite_status", ["accepted", "invited"])
+    .order("role")
+    .order("created_at")
+    .order("user_id");
+  if (error) throw new Error("Could not read who is coming", { cause: error });
+
+  const companionsBySessionId = new Map<
+    string,
+    { going: SessionCompanions["going"][number][]; invitedCount: number }
+  >();
+  for (const companion of z.array(sessionCompanionRowSchema).parse(data)) {
+    const companions = companionsBySessionId.get(companion.sessionId) ?? {
+      going: [],
+      invitedCount: 0,
+    };
+    if (companion.inviteStatus === "invited") companions.invitedCount += 1;
+    else companions.going.push(companion.user);
+    companionsBySessionId.set(companion.sessionId, companions);
+  }
+  return sessions.map((session) => ({
+    ...session,
+    companions: companionsBySessionId.get(session.id) ?? NO_COMPANIONS,
+  }));
+};
+
+const NO_COMPANIONS: SessionCompanions = { going: [], invitedCount: 0 };

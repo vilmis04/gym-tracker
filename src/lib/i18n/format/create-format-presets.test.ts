@@ -31,6 +31,7 @@ describe("createFormatPresets", () => {
       dateTime: "2026 m. lapkričio 17 d. 07:30",
       dateTimeInNewYork: "2026 m. lapkričio 17 d. 00:30",
       weekdayTime: "07:30, antradienis",
+      sessionRowParts: ["07:30", "an", "17", "2026 m. lapkritis"],
       relatives: [
         "prieš 2 dienas",
         "prieš 3 valandas",
@@ -47,6 +48,7 @@ describe("createFormatPresets", () => {
       dateTime: "November 17, 2026 at 07:30",
       dateTimeInNewYork: "November 17, 2026 at 00:30",
       weekdayTime: "Tuesday 07:30",
+      sessionRowParts: ["07:30", "Tue", "17", "November 2026"],
       relatives: [
         "2 days ago",
         "3 hours ago",
@@ -65,6 +67,7 @@ describe("createFormatPresets", () => {
       dateTime,
       dateTimeInNewYork,
       weekdayTime,
+      sessionRowParts,
       relatives,
       durations,
     }) => {
@@ -89,6 +92,15 @@ describe("createFormatPresets", () => {
 
       it("formats the weekday with a 24-hour time", () => {
         expect(format.weekdayTime(SESSION_START)).toBe(weekdayTime);
+      });
+
+      it("formats a session row's time, weekday, day and month heading", () => {
+        expect([
+          format.time(SESSION_START),
+          format.weekdayShort(SESSION_START),
+          format.dayOfMonth(SESSION_START),
+          format.monthYear(SESSION_START),
+        ]).toEqual(sessionRowParts);
       });
 
       it("formats relative times from now in the best-fitting unit", () => {

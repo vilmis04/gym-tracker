@@ -1,6 +1,7 @@
 import type { Buddy, BuddyUser } from "@/features/buddies/buddies.types";
 import type { Enums } from "@/types/database";
 
+import type { SESSION_LIST_TABS } from "./session-list-tabs";
 import type { WEEKDAYS } from "./session-title";
 
 /** `planned | active | completed | cancelled` (E07-T01). */
@@ -115,13 +116,106 @@ export interface NewSessionButtonProps {
   /**
    * `icon`: the Sessions page header's round + (E07-T03's design);
    * `labelled`: Home's primary "Start session" button (E07-T07 replaces it
-   * with the Continue card while a session is active).
+   * with the Continue card while a session is active); `compact`: "Start
+   * session" at its own width (the Sessions page's empty states, E07-T03).
    */
   variant?: NewSessionButtonVariant;
 }
 
-export type NewSessionButtonVariant = "icon" | "labelled";
+export type NewSessionButtonVariant = "icon" | "labelled" | "compact";
 
 export interface SessionParticipantListProps {
   participants: readonly SessionParticipant[];
+}
+
+/** The Sessions page's tabs (E07-T03): `upcoming | invitations | history`. */
+export type SessionListTab = (typeof SESSION_LIST_TABS)[number];
+
+/** A session as a row of the Sessions page's lists (E07-T03). */
+export interface SessionListItem {
+  id: string;
+  /** `null`: the generated default ("Tuesday session") is shown. */
+  title: string | null;
+  status: SessionStatus;
+  /** ISO 8601: the planned time (and the default title's weekday). */
+  scheduledAt: string;
+  /** ISO 8601; `null` until the session starts. */
+  startedAt: string | null;
+}
+
+/** Who else is on a listed session, for its "who's coming" line. */
+export interface SessionCompanions {
+  /** Accepted participants other than the signed-in user, organizer first. */
+  going: readonly BuddyUser[];
+  /** How many people haven't answered their invitation yet. */
+  invitedCount: number;
+}
+
+/** An Upcoming or History row: the session and who else is on it. */
+export interface SessionWithCompanions extends SessionListItem {
+  companions: SessionCompanions;
+}
+
+/** A History row; `happenedAt` (start, or planned time if never started). */
+export interface SessionHistoryItem extends SessionWithCompanions {
+  /** ISO 8601 as the database returned it (keeps microseconds). */
+  happenedAt: string;
+}
+
+/** A pending invitation of the signed-in user (the Invitations tab). */
+export interface SessionInvitation extends SessionListItem {
+  /** ISO 8601: when the invitation was sent. */
+  invitedAt: string;
+  /** Who invited them; `null` if that account is gone. */
+  inviterName: string | null;
+}
+
+/** Where the next History page starts (keyset pagination). */
+export interface SessionHistoryCursor {
+  /** The last listed session's `happenedAt`, exactly as the database sent it. */
+  happenedAt: string;
+  sessionId: string;
+}
+
+/** One History page and where the next one starts (`null`: no more). */
+export interface SessionHistoryPage {
+  sessions: readonly SessionHistoryItem[];
+  nextCursor: SessionHistoryCursor | null;
+}
+
+/** What the Sessions page's tabs show (read on the server). */
+export interface SessionListsProps {
+  /** The tab from `?tab=`, open first. */
+  initialTab: SessionListTab;
+  upcoming: readonly SessionWithCompanions[];
+  invitations: readonly SessionInvitation[];
+  /** The first History page; more load on scroll. */
+  history: SessionHistoryPage;
+}
+
+export interface UpcomingSessionListProps {
+  sessions: readonly SessionWithCompanions[];
+}
+
+export interface SessionInvitationListProps {
+  invitations: readonly SessionInvitation[];
+}
+
+export interface SessionHistoryListProps {
+  firstPage: SessionHistoryPage;
+}
+
+/** A trailing label of a session row (one at most, as on the mock-up). */
+export type SessionRowLabel = "continue" | "respond" | "cancelled";
+
+export interface SessionRowProps {
+  session: SessionListItem;
+  /** The muted line under the title (time · who's coming / who invited). */
+  details: string;
+  label?: SessionRowLabel;
+}
+
+export interface PendingSessionInvitationsLinkProps {
+  /** Pending invitations (`countPendingSessionInvitations()`); hidden at 0. */
+  count: number;
 }

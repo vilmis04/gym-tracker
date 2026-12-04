@@ -3,6 +3,11 @@ import { z } from "zod";
 import { userIdSchema } from "@/features/buddies/schemas";
 import { Constants } from "@/types/database";
 
+import {
+  DEFAULT_SESSION_LIST_TAB,
+  SESSION_LIST_TABS,
+} from "./session-list-tabs";
+
 /** Longest title or location (the `gym_sessions` checks). */
 export const SESSION_TEXT_MAX_LENGTH = 100;
 
@@ -90,6 +95,13 @@ const sessionRowShape = {
   location: z.string().nullable(),
 };
 
+/** A participant's profile (co-participants' are visible through RLS). */
+const participantProfileSchema = z.object({
+  id: z.string().min(1),
+  display_name: z.string(),
+  avatar_url: z.string().nullable(),
+});
+
 /** The signed-in user's participation joined to its active session. */
 export const activeSessionRowSchema = z
   .object({
@@ -119,11 +131,7 @@ export const sessionDetailsRowSchema = z
       z.object({
         role: sessionParticipantRoleSchema,
         invite_status: sessionInviteStatusSchema,
-        profile: z.object({
-          id: z.string().min(1),
-          display_name: z.string(),
-          avatar_url: z.string().nullable(),
-        }),
+        profile: participantProfileSchema,
       }),
     ),
   })
@@ -144,4 +152,95 @@ export const sessionDetailsRowSchema = z
         avatarUrl: participant.profile.avatar_url,
       },
     })),
+  }));
+
+/** Sessions per History page (the scope's "20 per page"). */
+export const SESSION_HISTORY_PAGE_SIZE = 20;
+
+/** A Sessions page tab (E07-T03). */
+export const sessionListTabSchema = z.enum(SESSION_LIST_TABS);
+
+/**
+ * The Sessions page's query (`/sessions?tab=invitations`): the open tab.
+ * Anything else (missing, repeated, unknown) opens Upcoming.
+ */
+export const sessionsSearchParamsSchema = z.object({
+  tab: sessionListTabSchema.catch(DEFAULT_SESSION_LIST_TAB),
+});
+
+/**
+ * Where the next History page starts: the last listed session's
+ * `happenedAt` (the database's timestamp text, kept as is: a `Date` would
+ * drop the microseconds and repeat or skip sessions) and id.
+ */
+export const sessionHistoryCursorSchema = z.strictObject({
+  happenedAt: z.iso.datetime({ offset: true }),
+  sessionId: z.uuid(),
+});
+
+/** Input of `loadSessionHistoryPage()` (E07-T03). */
+export const loadSessionHistoryPageInputSchema = z.strictObject({
+  cursor: sessionHistoryCursorSchema,
+});
+
+const sessionListShape = z.object({
+  id: sessionRowShape.id,
+  title: sessionRowShape.title,
+  status: sessionRowShape.status,
+  scheduled_at: sessionRowShape.scheduled_at,
+  started_at: sessionRowShape.started_at,
+});
+
+const toSessionListItem = (session: z.output<typeof sessionListShape>) => ({
+  id: session.id,
+  title: session.title,
+  status: session.status,
+  scheduledAt: session.scheduled_at,
+  startedAt: session.started_at,
+});
+
+/** The signed-in user's participation joined to an upcoming session. */
+export const upcomingSessionRowSchema = z
+  .object({ session: sessionListShape })
+  .transform(({ session }) => toSessionListItem(session));
+
+/**
+ * The signed-in user's pending invitation joined to its session and the
+ * name of who invited them (`invited_by` is null once that user is gone).
+ */
+export const sessionInvitationRowSchema = z
+  .object({
+    created_at: z.iso.datetime({ offset: true }),
+    inviter: z.object({ display_name: z.string() }).nullable(),
+    session: sessionListShape,
+  })
+  .transform((row) => ({
+    ...toSessionListItem(row.session),
+    invitedAt: row.created_at,
+    inviterName: row.inviter?.display_name ?? null,
+  }));
+
+/** A row of `list_session_history()`. */
+export const sessionHistoryRowSchema = sessionListShape
+  .extend({ happened_at: z.iso.datetime({ offset: true }) })
+  .transform((row) => ({
+    ...toSessionListItem(row),
+    happenedAt: row.happened_at,
+  }));
+
+/** Someone on a listed session's participant list, for "who's coming". */
+export const sessionCompanionRowSchema = z
+  .object({
+    session_id: z.uuid(),
+    invite_status: sessionInviteStatusSchema,
+    profile: participantProfileSchema,
+  })
+  .transform((row) => ({
+    sessionId: row.session_id,
+    inviteStatus: row.invite_status,
+    user: {
+      id: row.profile.id,
+      displayName: row.profile.display_name,
+      avatarUrl: row.profile.avatar_url,
+    },
   }));
