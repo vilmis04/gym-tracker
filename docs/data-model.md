@@ -43,7 +43,7 @@ Writes: only the service role creates, changes the Clerk columns and deletes row
 - `delete_profile_from_clerk(incoming_id) returns void` — records the id in `deleted_users` and deletes the profile (missing profile = no-op).
 - `generate_invite_code() returns text` (E05-T05, `20261203120000_add_buddy_invite_functions.sql`) — a new random code, the column default; also used by `regenerate_invite_code()`. Not callable by `anon` / `authenticated`.
 
-Users (`authenticated`): `select` of their own row (`id = (select uid())`) and, since E05-T01, of the profiles of their buddies and of users with a `pending` buddy request either way (not after a decline; policy "profiles: users can read own, buddy and requester profiles", a subquery on `buddy_connections` under the caller's own RLS); `update` of their own row, with column privileges `grant update (locale, theme)` only (any other column → `42501`); no insert / delete; `anon` has no privileges. The app writes them with the `savePreferences` Server Action (E04-T04).
+Users (`authenticated`): `select` of their own row (`id = (select uid())`) and, since E05-T01, of the profiles of their buddies and of users with a `pending` buddy request either way (not after a decline; a subquery on `buddy_connections` under the caller's own RLS) and, since E07-T01, of everyone on the participant list of a session the caller is an accepted or invited participant of (a self-join on `session_participants`; not after they decline, leave or are removed; unaffected by a buddy removal); policy "profiles: self, buddies, requests and co-participants can read" (it replaced E05-T01's "profiles: users can read own, buddy and requester profiles"); `update` of their own row, with column privileges `grant update (locale, theme)` only (any other column → `42501`); no insert / delete; `anon` has no privileges. The app writes them with the `savePreferences` Server Action (E04-T04).
 
 ### `deleted_users`
 E04-T03. Ids of Clerk users whose profile was deleted (`user.deleted`), so that a `user.created` / `user.updated` retried after the deletion doesn't recreate it (Clerk never reuses ids). `id text PK`, `deleted_at timestamptz not null default now()`. No personal data besides the id. RLS on with no policies and all privileges revoked from `anon` / `authenticated`: service role only. Full GDPR deletion of related data is E10-T05.
@@ -127,28 +127,46 @@ Used for seeded content only; user-created entries keep the name they typed (E03
 | source | enum `auto` \| `manual` | |
 
 ### `gym_sessions`
+E07-T01, `20261204090000_add_gym_sessions.sql`.
+
 | Column | Type | Notes |
 |---|---|---|
-| id | uuid PK | |
-| owner_id | text FK → profiles | |
-| title | text | optional, default generated ("Tuesday session") |
-| scheduled_at | timestamptz not null | |
-| started_at, completed_at | timestamptz | |
-| status | enum `planned` \| `active` \| `completed` \| `cancelled` | |
-| location | text | optional |
-| created_at / updated_at | timestamptz | |
+| id | uuid PK | `gen_random_uuid()` |
+| owner_id | text not null FK → profiles, `on delete cascade` | default `uid()` |
+| title | text | optional; trimmed, 1–100 characters (check); the app shows a generated default ("Tuesday session") when null |
+| scheduled_at | timestamptz not null | default `now()` |
+| started_at | timestamptz | set by the database: `now()` on insert as `active` and on `planned → active`; kept when completed, reopened or cancelled while active; null while planned (check) |
+| completed_at | timestamptz | set by the database on `active → completed`, cleared on reopen; not null exactly when `completed` (check) |
+| status | enum `gym_session_status`: `planned` \| `active` \| `completed` \| `cancelled` | default `planned`; new sessions are `planned` or `active` only |
+| location | text | optional; trimmed, 1–100 characters (check) |
+| created_at / updated_at | timestamptz not null default `now()` | `updated_at` by `gym_sessions_set_updated_at` (`set_updated_at()`) |
+
+**Lifecycle** (trigger `gym_sessions_enforce_update`, `enforce_gym_session_update()`): `planned → active | cancelled`, `active → completed | cancelled`, `completed → active` (reopen) only while `is_within_session_edit_window(completed_at)` (7 days, D7). Errors (`message` is a stable key): `23514 session_status_transition_invalid` (`details` "A session can't go from completed to planned.", `hint` lists the allowed moves), `P0001 session_locked` (reopen too late; `details` = ISO time the window closed), `42501 session_details_owner_only` (a member changing title / time / location), `42501 session_cancel_owner_only`; on insert `23514 session_initial_status_invalid`. The service role skips the owner checks, never the transitions. Inserting a session adds the owner to `session_participants` (`gym_sessions_add_owner_participant`, `security definer`). Index on `owner_id`. In the `supabase_realtime` publication (default replica identity: users never delete rows).
+
+RLS (`authenticated` only; `anon` has no privileges): **select** by the owner or `can_view_session(id)` (accepted or invited participant); **insert** with `owner_id = (select uid())`, column grant `insert (owner_id, title, scheduled_at, status, location)`; **update** by members (`is_session_member(id, uid())`), column grant `update (title, scheduled_at, status, location)` — the trigger limits details and cancelling to the owner; **no delete** (cancel instead).
 
 ### `session_participants`
+E07-T01. One row per user and session; rows are never deleted by users, so a participant's history (Q4) keeps its link.
+
 | Column | Type | Notes |
 |---|---|---|
-| session_id | uuid FK | PK (session_id, user_id) |
-| user_id | text FK → profiles | |
-| role | enum `owner` \| `participant` | |
-| invite_status | enum `invited` \| `accepted` \| `declined` \| `left` \| `removed` | owner inserted as `accepted` |
-| invited_by | text FK | |
-| responded_at | timestamptz | |
+| session_id | uuid FK → gym_sessions, `on delete cascade` | PK (session_id, user_id) |
+| user_id | text FK → profiles, `on delete cascade` | indexed |
+| role | enum `session_participant_role`: `owner` \| `participant` | default `participant`; one `owner` per session (partial unique index), always `accepted` (check) |
+| invite_status | enum `session_invite_status`: `invited` \| `accepted` \| `declined` \| `left` \| `removed` | default `invited`; owner inserted as `accepted` |
+| invited_by | text FK → profiles, `on delete set null` | default `uid()`; null on the owner's row |
+| created_at | timestamptz not null default `now()` | when invited (the owner: when the session was created) |
+| responded_at | timestamptz | when `invite_status` last changed (accepted, declined, left, removed); null exactly while `invited` (check) |
 
-Helper: `is_session_member(session uuid, user text)` → accepted participant.
+**Transitions** (trigger `session_participants_enforce_invite_status`): `invited → accepted | declined` and `accepted → left` by the participant themselves (else `42501 session_invitation_response_invitee_only`); `invited | accepted → removed` by the session owner (else `42501 session_participant_removal_owner_only`); anything else `23514 session_invite_status_transition_invalid`; the owner's row never changes (`23514 session_owner_cannot_leave`). Only `invited` and `accepted` users see the session; `declined`, `left`, `removed` keep only their own row. In the `supabase_realtime` publication.
+
+RLS: **select** own rows or `can_view_session(session_id)`; **insert** (invite) only by the session's owner, as `participant` / `invited` / `invited_by = uid()`, only to `planned` / `active` sessions, only when `are_buddies(uid(), user_id)` (checked here only: removing a buddy later never changes a session, E05-T04), column grant `insert (session_id, user_id)`; **update** own row (invitee) or, for the owner, any row of their session to `removed`, column grant `update (invite_status)`; **no delete**. Re-inviting someone who declined, left or was removed is not possible yet (E07-T05).
+
+Helpers (`security definer`, `stable`, empty `search_path`; execute revoked from `public` / `anon`, granted to `authenticated`):
+
+- `is_session_member(target_session_id uuid, target_user_id text) returns boolean` — accepted participant (owner included): may change the status and log (E08). A signed-in caller gets `false` for sessions they can't see; the service role may ask about any.
+- `can_view_session(target_session_id uuid) returns boolean` — the caller is an accepted or invited participant: may read the session and its participants.
+- `is_within_session_edit_window(session_completed_at timestamptz) returns boolean` (`stable`, not `security definer`) — `session_completed_at > now() - interval '7 days'` (D7): the one definition of the edit window; reopen uses it, E07-T06's `is_session_editable(session)` reuses it.
 
 ### `session_exercises`
 | Column | Type | Notes |
@@ -187,11 +205,11 @@ Helper: `is_session_member(session uuid, user text)` → accepted participant.
 
 | Table | SELECT | INSERT / UPDATE / DELETE |
 |---|---|---|
-| profiles | self (E04-T03); buddies and users with a pending request to/from self (E05-T01, not after a decline); co-participants later (E07-T01); search via `search_users()` only | self: update of `locale`, `theme` only (column grant); insert / Clerk columns / delete via `sync_profile_from_clerk()` / `delete_profile_from_clerk()` (service role: webhook, first-request fallback) |
+| profiles | self (E04-T03); buddies and users with a pending request to/from self (E05-T01, not after a decline); since E07-T01 everyone on the participant list of a session the caller is accepted in or invited to; search via `search_users()` only | self: update of `locale`, `theme` only (column grant); insert / Clerk columns / delete via `sync_profile_from_clerk()` / `delete_profile_from_clerk()` (service role: webhook, first-request fallback) |
 | buddy_connections | where self is requester or addressee | insert as requester (`pending`); update status only as addressee (`pending` → `accepted` \| `declined`); delete by either (a `declined` row by the addressee only) |
 | machines, exercises, tags, exercise_tags | any authenticated user | insert by any authenticated user; update/delete own entries only (tags: seed only) |
-| gym_sessions | session members + invited users | insert as owner; update/cancel by owner |
-| session_participants | session members + invited users | owner invites (only buddies); invitee updates own `invite_status`; participant can leave |
+| gym_sessions | owner, members + invited users (E07-T01) | insert as owner (`planned` / `active`); details and cancel by owner; start / complete / reopen (7 days) by any member; no delete |
+| session_participants | members + invited users; own rows always (E07-T01) | owner invites (only buddies, planned / active sessions); invitee accepts / declines, participant leaves; owner removes; no delete |
 | session_exercises, session_sets, session_exercise_notes | session members | session members, while session is not `cancelled` and not locked (D7) |
 
 RLS is covered by SQL tests (pgTAP or Vitest against local Supabase) in CI.
@@ -206,6 +224,7 @@ RLS is covered by SQL tests (pgTAP or Vitest against local Supabase) in CI.
 | `are_buddies(first_user_id text, second_user_id text)` | E05-T01. True for an `accepted` connection in either direction; see [`buddy_connections`](#buddy_connections) |
 | `find_user_by_invite_code(code text)` | E05-T05. Invite link lookup for the signed-in user (`security definer`, `stable`): `id, display_name, avatar_url, relation` (`buddy_relation`, as `search_users`) of the user with this `invite_code`; no row for an unknown or regenerated code; the caller's own code returns the caller (`relation` `none`; the app shows "This is your link"). Never returns emails. Signed out → `42501` (execute revoked from `anon`) |
 | `regenerate_invite_code()` | E05-T05. Replaces the caller's `invite_code` with `generate_invite_code()` and returns it (`security definer`); the old code finds nobody from then on. Errors: `42501 not_signed_in`, `P0002 profile_not_found`; a collision with another user's code (2^-96) would be `23505`, the user can retry |
+| `is_session_member(target_session_id uuid, target_user_id text)`, `can_view_session(target_session_id uuid)`, `is_within_session_edit_window(session_completed_at timestamptz)` | E07-T01. Session RLS helpers, see [`session_participants`](#session_participants) |
 | `search_exercises(query text, limit int)` | Trigram + prefix ranking on name, includes machine name and tags |
 | `last_attempt(exercise uuid, user text, exclude_session uuid)` | Sets of the user's most recent other session for that exercise (D6) |
 | `exercise_progress(exercise uuid, user text, from, to)` | Per session: max weight, best est. 1RM, total volume, total reps |

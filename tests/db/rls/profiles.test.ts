@@ -3,7 +3,9 @@
  * only their own row, and only `locale` / `theme`; the identity columns come
  * from Clerk through the service role. E05-T01: buddies and users with a
  * pending request either way also read each other's profile (not after a
- * decline). Session co-participants (E07-T01) come later. E04-T04:
+ * decline). E07-T01: users on the participant list of a session the reader
+ * is a member of or invited to (not after they decline, leave or are
+ * removed). E04-T04:
  * `preferences_updated_at` records when the user last saved a preference.
  */
 import { describe, expect, it } from "vitest";
@@ -13,10 +15,13 @@ import { LOCALES } from "@/lib/i18n/locales";
 import type { TypedSupabaseClient } from "@/lib/supabase/types";
 
 import {
+  addSessionParticipant,
   createBuddyConnection,
+  createGymSession,
   createProfile,
   createUser,
   createUserWithProfile,
+  type TestUser,
 } from "../../factories";
 import {
   createAnonClient,
@@ -126,6 +131,50 @@ describe("profiles RLS", () => {
 
     expect(error).toBeNull();
     expect(data).toEqual([{ id: alice.id }]);
+  });
+
+  it("shows profiles to session co-participants, also invitees, until they drop out", async () => {
+    const [owner, member, invitee, leaver, stranger] = await Promise.all([
+      createUserWithProfile(),
+      createUserWithProfile(),
+      createUserWithProfile(),
+      createUserWithProfile(),
+      createUserWithProfile(),
+    ]);
+    const session = await createGymSession({ owner, status: "active" });
+    await Promise.all([
+      addSessionParticipant({
+        session,
+        user: member,
+        inviteStatus: "accepted",
+      }),
+      addSessionParticipant({ session, user: invitee }),
+      addSessionParticipant({ session, user: leaver, inviteStatus: "left" }),
+    ]);
+    const readIdsAs = async (user: TestUser) => {
+      const { data, error } = await (
+        await createClientAs(user)
+      )
+        .from("profiles")
+        .select("id")
+        .order("id");
+      if (error) throw error;
+      return data.map(({ id }) => id);
+    };
+    const everyone = [owner, member, invitee, leaver]
+      .map(({ id }) => id)
+      .sort();
+
+    const [ownerView, memberView, inviteeView, leaverView, strangerView] =
+      await Promise.all(
+        [owner, member, invitee, leaver, stranger].map(readIdsAs),
+      );
+
+    expect(ownerView).toEqual(everyone);
+    expect(memberView).toEqual(everyone);
+    expect(inviteeView).toEqual(everyone);
+    expect(leaverView).toEqual([leaver.id]);
+    expect(strangerView).toEqual([stranger.id]);
   });
 
   it("stops user A from updating user B's profile", async () => {
