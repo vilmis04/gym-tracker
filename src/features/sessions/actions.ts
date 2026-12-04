@@ -7,9 +7,16 @@ import { getSignedInUserId } from "@/lib/auth/get-signed-in-user-id";
 import { AppError, ErrorCode } from "@/lib/errors";
 import { createServerClient } from "@/lib/supabase/server";
 
-import { createSessionInputSchema } from "./schemas";
+import { listSessionHistory } from "./queries";
+import {
+  createSessionInputSchema,
+  loadSessionHistoryPageInputSchema,
+} from "./schemas";
 
-import type { CreateSessionOutcome } from "./sessions.types";
+import type {
+  CreateSessionOutcome,
+  SessionHistoryPage,
+} from "./sessions.types";
 
 /**
  * Creates a session owned by the signed-in user and invites the chosen
@@ -47,6 +54,24 @@ export const createSession = withAction(
     if (error?.code === FORBIDDEN_POSTGRES_CODE) refresh();
     if (error) throw error;
     return { sessionId: data };
+  },
+);
+
+/**
+ * The next page of the Sessions page's History tab (E07-T03), after
+ * `cursor` (the previous page's `nextCursor`), as the list scrolls. A read,
+ * but called from the browser, hence a Server Action; the page renders the
+ * first page itself.
+ *
+ * - Signed out → `UNAUTHORIZED`
+ * - A malformed cursor → `VALIDATION`
+ */
+export const loadSessionHistoryPage = withAction(
+  loadSessionHistoryPageInputSchema,
+  async ({ cursor }): Promise<SessionHistoryPage> => {
+    const userId = await getSignedInUserId();
+    if (!userId) throw new AppError(ErrorCode.UNAUTHORIZED);
+    return listSessionHistory(cursor);
   },
 );
 

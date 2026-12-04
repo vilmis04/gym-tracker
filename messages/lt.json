@@ -48,10 +48,10 @@
   },
   "home": {
     "emptyState": "Čia matysite vykstančią treniruotę, artėjančias treniruotes ir kvietimus.",
-    "buddyRequests": "{count, plural, one {# draugystės kvietimas} few {# draugystės kvietimai} many {# draugystės kvietimo} other {# draugystės kvietimų}}"
+    "buddyRequests": "{count, plural, one {# draugystės kvietimas} few {# draugystės kvietimai} many {# draugystės kvietimo} other {# draugystės kvietimų}}",
+    "sessionInvitations": "{count, plural, one {# kvietimas į treniruotę} few {# kvietimai į treniruotes} many {# kvietimo į treniruotes} other {# kvietimų į treniruotes}}"
   },
   "sessions": {
-    "emptyState": "Čia matysite suplanuotas ir praėjusias treniruotes.",
     "newSession": "Nauja treniruotė",
     "startSession": "Pradėti treniruotę",
     "when": "Kada",
@@ -82,7 +82,25 @@
     "participantOwner": "Organizuoja",
     "participantInvited": "Pakviesta",
     "participantAccepted": "Dalyvauja",
-    "sessionContentPlaceholder": "Čia bus pratimai ir serijos."
+    "sessionContentPlaceholder": "Čia bus pratimai ir serijos.",
+    "listTabs": "Treniruočių sąrašai",
+    "tabUpcoming": "Artėjančios",
+    "tabInvitations": "{count, plural, =0 {Kvietimai} one {Kvietimai · #} few {Kvietimai · #} many {Kvietimai · #} other {Kvietimai · #}}",
+    "tabHistory": "Istorija",
+    "upcomingEmpty": "Artėjančių treniruočių nėra. Pradėkite dabar arba suplanuokite vėlesniam laikui.",
+    "invitationsEmpty": "Kvietimų kol kas nėra. Čia matysite treniruotes, į kurias jus pakvies draugai.",
+    "invitationsEmptyAction": "Peržiūrėti draugus",
+    "historyEmpty": "Čia matysite baigtas treniruotes.",
+    "companionsOne": "Kartu: {first}",
+    "companionsTwo": "Kartu: {first} ir {second}",
+    "companionsMany": "{othersCount, plural, one {Kartu: {first}, {second} ir dar #} few {Kartu: {first}, {second} ir dar #} many {Kartu: {first}, {second} ir dar #} other {Kartu: {first}, {second} ir dar #}}",
+    "companionsInvited": "{count, plural, one {Pakviesta: #} few {Pakviesta: #} many {Pakviesta: #} other {Pakviesta: #}}",
+    "companionsNone": "Be draugų",
+    "invitedBy": "{name} kviečia",
+    "invitedByUnknown": "Jus pakvietė",
+    "respond": "Atsakyti",
+    "showMoreSessions": "Rodyti daugiau",
+    "loadingMoreSessions": "Įkeliama daugiau treniruočių"
   },
   "exercises": {
     "emptyState": "Čia matysite savo pratimus ir treniruoklius."

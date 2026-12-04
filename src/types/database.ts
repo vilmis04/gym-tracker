@@ -268,6 +268,21 @@ export type Database = {
           user_id: string;
         }[];
       };
+      list_session_history: {
+        Args: {
+          before_happened_at?: string;
+          before_session_id?: string;
+          page_size?: number;
+        };
+        Returns: {
+          happened_at: string;
+          id: string;
+          scheduled_at: string;
+          started_at: string;
+          status: Database["public"]["Enums"]["gym_session_status"];
+          title: string;
+        }[];
+      };
       regenerate_invite_code: {
         Args: Record<PropertyKey, never>;
         Returns: string;

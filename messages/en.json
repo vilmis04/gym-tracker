@@ -48,10 +48,10 @@
   },
   "home": {
     "emptyState": "Your active session, upcoming sessions and invitations will appear here.",
-    "buddyRequests": "{count, plural, one {# buddy request} other {# buddy requests}}"
+    "buddyRequests": "{count, plural, one {# buddy request} other {# buddy requests}}",
+    "sessionInvitations": "{count, plural, one {# session invitation} other {# session invitations}}"
   },
   "sessions": {
-    "emptyState": "Your planned and past sessions will appear here.",
     "newSession": "New session",
     "startSession": "Start session",
     "when": "When",
@@ -82,7 +82,25 @@
     "participantOwner": "Organizer",
     "participantInvited": "Invited",
     "participantAccepted": "Going",
-    "sessionContentPlaceholder": "Exercises and sets will appear here."
+    "sessionContentPlaceholder": "Exercises and sets will appear here.",
+    "listTabs": "Session lists",
+    "tabUpcoming": "Upcoming",
+    "tabInvitations": "{count, plural, =0 {Invitations} one {Invitations · #} other {Invitations · #}}",
+    "tabHistory": "History",
+    "upcomingEmpty": "No upcoming sessions. Start one now or plan one for later.",
+    "invitationsEmpty": "No invitations right now. Sessions your gym buddies invite you to will appear here.",
+    "invitationsEmptyAction": "See your buddies",
+    "historyEmpty": "Sessions you complete will appear here.",
+    "companionsOne": "with {first}",
+    "companionsTwo": "with {first} and {second}",
+    "companionsMany": "{othersCount, plural, one {with {first}, {second} and # other} other {with {first}, {second} and # others}}",
+    "companionsInvited": "{count, plural, one {# invited} other {# invited}}",
+    "companionsNone": "Solo",
+    "invitedBy": "{name} invited you",
+    "invitedByUnknown": "You’re invited",
+    "respond": "Respond",
+    "showMoreSessions": "Show more",
+    "loadingMoreSessions": "Loading more sessions"
   },
   "exercises": {
     "emptyState": "Your exercises and machines will appear here."

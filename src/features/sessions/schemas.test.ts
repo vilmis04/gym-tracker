@@ -5,6 +5,9 @@ import {
   isPlannedTimeValid,
   MAX_INVITEE_COUNT,
   newSessionSearchParamsSchema,
+  sessionHistoryCursorSchema,
+  sessionHistoryRowSchema,
+  sessionsSearchParamsSchema,
 } from "./schemas";
 
 const MINUTE_MILLISECONDS = 60 * 1000;
@@ -95,6 +98,58 @@ describe("newSessionSearchParamsSchema", () => {
     ).toEqual({ buddy: undefined });
     expect(newSessionSearchParamsSchema.parse({ buddy: "" })).toEqual({
       buddy: undefined,
+    });
+  });
+});
+
+describe("sessionsSearchParamsSchema", () => {
+  it.each([
+    [{ tab: "invitations" }, "invitations"],
+    [{ tab: "history" }, "history"],
+    [{}, "upcoming"],
+    [{ tab: "unknown" }, "upcoming"],
+    [{ tab: ["history", "invitations"] }, "upcoming"],
+  ])("reads %j as %s", (searchParams, tab) => {
+    expect(sessionsSearchParamsSchema.parse(searchParams)).toEqual({ tab });
+  });
+});
+
+describe("sessionHistoryCursorSchema", () => {
+  it("keeps the database's timestamp text as it is (microseconds included)", () => {
+    const cursor = {
+      happenedAt: "2026-11-14T08:00:00.123456+00:00",
+      sessionId: "5b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e",
+    };
+
+    expect(sessionHistoryCursorSchema.parse(cursor)).toEqual(cursor);
+    expect(
+      sessionHistoryCursorSchema.safeParse({ ...cursor, happenedAt: "today" })
+        .success,
+    ).toBe(false);
+    expect(
+      sessionHistoryCursorSchema.safeParse({ ...cursor, extra: true }).success,
+    ).toBe(false);
+  });
+});
+
+describe("sessionHistoryRowSchema", () => {
+  it("maps a list_session_history row", () => {
+    expect(
+      sessionHistoryRowSchema.parse({
+        id: "5b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e",
+        title: null,
+        status: "cancelled",
+        scheduled_at: "2026-11-14T08:00:00+00:00",
+        started_at: null,
+        happened_at: "2026-11-14T08:00:00+00:00",
+      }),
+    ).toEqual({
+      id: "5b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e",
+      title: null,
+      status: "cancelled",
+      scheduledAt: "2026-11-14T08:00:00+00:00",
+      startedAt: null,
+      happenedAt: "2026-11-14T08:00:00+00:00",
     });
   });
 });

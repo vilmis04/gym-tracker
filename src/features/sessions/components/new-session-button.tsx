@@ -14,8 +14,10 @@ import type {
 
 /**
  * The way into the New session form (E07-T02): the Sessions page header's
- * round 44 px **+** (named "New session", as on the mock-up) or, with
- * `variant="labelled"`, Home's full-width primary **Start session**.
+ * round 44 px **+** (named "New session", as on the mock-up), with
+ * `variant="labelled"` Home's full-width primary **Start session**, or with
+ * `variant="compact"` the same label at its own width (the Sessions page's
+ * empty states, E07-T03).
  */
 export function NewSessionButton({ variant = "icon" }: NewSessionButtonProps) {
   const translate = useTranslations("sessions");
@@ -31,6 +33,7 @@ export function NewSessionButton({ variant = "icon" }: NewSessionButtonProps) {
 const LABEL_KEYS = {
   icon: "newSession",
   labelled: "startSession",
+  compact: "startSession",
 } as const satisfies Record<NewSessionButtonVariant, string>;
 
 const BUTTONS = {
@@ -43,6 +46,11 @@ const BUTTONS = {
   ),
   labelled: ({ href, label }) => (
     <Button size="lg" asChild className="w-full">
+      <Link href={href}>{label}</Link>
+    </Button>
+  ),
+  compact: ({ href, label }) => (
+    <Button asChild>
       <Link href={href}>{label}</Link>
     </Button>
   ),

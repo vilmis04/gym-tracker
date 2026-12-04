@@ -57,3 +57,78 @@ const readUserIdsInOrder = async (
     throw new Error("Both e2e users need a profile (sign in once each).");
   return [firstId, secondId];
 };
+
+type SessionsToCreate = {
+  owner: Pick<TestUser, "email">;
+  /** Reached through the allowed transitions, as the trigger requires. */
+  status: "planned" | "active" | "completed" | "cancelled";
+  count?: number;
+  title?: string;
+  /** Invited (not yet answered) to every session. */
+  invitee?: Pick<TestUser, "email">;
+};
+
+const INITIAL_STATUS = {
+  planned: "planned",
+  active: "active",
+  completed: "active",
+  cancelled: "planned",
+} as const;
+
+/**
+ * Creates `count` sessions owned by `owner` in `status` with the service
+ * role (E07-T03's lists need finished sessions and invitations without
+ * clicking through the whole flow), inviting `invitee` if given. Sessions
+ * created together start at the same moment (one statement), so their
+ * order relies on the id tie-breaker. Returns their ids.
+ */
+export async function createSessionsFor({
+  owner,
+  status,
+  count = 1,
+  title,
+  invitee,
+}: SessionsToCreate): Promise<string[]> {
+  const [[ownerId], [inviteeId]] = await Promise.all([
+    readUserIds([owner]),
+    invitee === undefined ? [] : readUserIds([invitee]),
+  ]);
+  if (!ownerId) throw new Error("The owner needs a profile (sign in once).");
+  const supabase = createServiceRoleClient();
+  const initialStatus = INITIAL_STATUS[status];
+  const { data, error } = await supabase
+    .from("gym_sessions")
+    .insert(
+      Array.from({ length: count }, () => ({
+        owner_id: ownerId,
+        status: initialStatus,
+        title,
+        scheduled_at: new Date(Date.now() + HOUR_MILLISECONDS).toISOString(),
+      })),
+    )
+    .select("id");
+  if (error) throw error;
+  const ids = data.map((session) => session.id);
+  if (status !== initialStatus) {
+    const { error: updateError } = await supabase
+      .from("gym_sessions")
+      .update({ status })
+      .in("id", ids);
+    if (updateError) throw updateError;
+  }
+  if (inviteeId !== undefined) {
+    const { error: inviteError } = await supabase
+      .from("session_participants")
+      .insert(
+        ids.map((sessionId) => ({
+          session_id: sessionId,
+          user_id: inviteeId,
+          invited_by: ownerId,
+        })),
+      );
+    if (inviteError) throw inviteError;
+  }
+  return ids;
+}
+
+const HOUR_MILLISECONDS = 60 * 60 * 1000;

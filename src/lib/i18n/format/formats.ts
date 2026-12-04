@@ -14,6 +14,11 @@ import type { Formats } from "next-intl";
  * - `weekdayTime`: the weekday and a 24-hour time, as the New session form's
  *   "Now · Tuesday 18:05" (E07-T02), in each language's order: "07:30,
  *   antradienis" / "Tuesday 07:30".
+ * - `time`: a 24-hour time, "07:30" (E07-T03: session rows).
+ * - `weekdayShort`: "an" / "Tue", `dayOfMonth`: "17" (E07-T03: a session
+ *   row's date column, as on the Sessions mock-up).
+ * - `monthYear`: "2026 m. lapkritis" / "November 2026" (E07-T03: History's
+ *   month headings).
  */
 export const FORMATS = {
   number: {
@@ -35,5 +40,9 @@ export const FORMATS = {
       minute: "2-digit",
       hourCycle: "h23",
     },
+    time: { hour: "2-digit", minute: "2-digit", hourCycle: "h23" },
+    weekdayShort: { weekday: "short" },
+    dayOfMonth: { day: "numeric" },
+    monthYear: { year: "numeric", month: "long" },
   },
 } as const satisfies Formats;
