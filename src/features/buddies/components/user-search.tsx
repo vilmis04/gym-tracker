@@ -13,14 +13,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useUserSearch } from "./use-user-search";
 import { UserSearchResultRow } from "./user-search-result-row";
 
-import type { SearchResultsProps } from "../buddies.types";
+import type { SearchResultsProps, UserSearchProps } from "../buddies.types";
 
 /**
  * The Add-buddy sheet's search (E05-T02): one field ("Search by full email
  * or name"), then calm idle / loading / no-result / error states or the
- * people found, each with the action for their relation.
+ * people found, each with the action for their relation. `idleContent`
+ * (E05-T03: the sent requests) shows below the idle state, so it makes room
+ * for the results as soon as a search starts.
  */
-export function UserSearch() {
+export function UserSearch({ idleContent }: UserSearchProps) {
   const translate = useTranslations("buddies");
   const [query, setQuery] = useState("");
   const search = useUserSearch(query);
@@ -46,6 +48,7 @@ export function UserSearch() {
         />
       </FormField>
       <SearchResults search={search} />
+      {search.status === "idle" && idleContent}
     </div>
   );
 }

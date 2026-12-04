@@ -1,32 +1,36 @@
-import { Users } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 
 import { PageHeader } from "@/components/common/page/page-header";
 import { getSectionMetadata } from "@/components/common/page/section-metadata";
-import { EmptyState } from "@/components/ui/empty-state";
 import { AddBuddyButton } from "@/features/buddies/components/add-buddy-button";
+import { BuddiesPageContent } from "@/features/buddies/components/buddies-page-content";
+import { getBuddiesOverview } from "@/features/buddies/queries";
 
 export function generateMetadata() {
   return getSectionMetadata("buddies");
 }
 
 /**
- * Buddies: the header's round + opens the Add-buddy sheet (E05-T02). The
- * incoming request cards (E05-T03) and the buddy list (E05-T04) replace the
- * empty state.
+ * Buddies: the header's round + opens the Add-buddy sheet (E05-T02) with the
+ * sent requests (E05-T03); the body has the incoming request cards and the
+ * buddy list (E05-T03; E05-T04 completes the list). All of it comes from
+ * one read; every buddy action re-renders the page (`refresh()`).
  */
 export default async function BuddiesPage() {
-  const [translateNav, translateSection] = await Promise.all([
+  const [translateNav, overview] = await Promise.all([
     getTranslations("nav"),
-    getTranslations("buddies"),
+    getBuddiesOverview(),
   ]);
 
   return (
     <>
-      <PageHeader title={translateNav("buddies")} action={<AddBuddyButton />} />
-      <EmptyState
-        icon={<Users aria-hidden="true" size={20} strokeWidth={1.5} />}
-        message={translateSection("emptyState")}
+      <PageHeader
+        title={translateNav("buddies")}
+        action={<AddBuddyButton outgoingRequests={overview.outgoingRequests} />}
+      />
+      <BuddiesPageContent
+        incomingRequests={overview.incomingRequests}
+        buddies={overview.buddies}
       />
     </>
   );

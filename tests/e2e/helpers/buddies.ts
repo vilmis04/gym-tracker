@@ -66,19 +66,46 @@ export async function deleteBuddyConnectionBetween(
 }
 
 /**
- * Opens the Add-buddy sheet on the Buddies page (already open in `page`),
- * searches `query` and returns the results list.
+ * Opens the Add-buddy sheet on the Buddies page (already open in `page`)
+ * and returns it.
  */
-export async function searchInAddBuddySheet(
-  page: Page,
-  query: string,
-): Promise<Locator> {
+export async function openAddBuddySheet(page: Page): Promise<Locator> {
   const sheet = page.getByRole("dialog", { name: "Add buddy" });
   // Retried until React has hydrated the + button.
   await expect(async () => {
     await page.getByRole("button", { name: "Add buddy" }).click();
     await expect(sheet).toBeVisible({ timeout: 1000 });
   }).toPass();
+  return sheet;
+}
+
+/**
+ * Opens the Add-buddy sheet on the Buddies page (already open in `page`),
+ * searches `query` and returns the sheet.
+ */
+export async function searchInAddBuddySheet(
+  page: Page,
+  query: string,
+): Promise<Locator> {
+  const sheet = await openAddBuddySheet(page);
   await sheet.getByRole("searchbox", { name: "Email or name" }).fill(query);
   return sheet;
+}
+
+/**
+ * Sends a buddy request from the Add-buddy sheet to the user with `email`
+ * (E05-T03), waits for the confirmation and closes the sheet again.
+ */
+export async function sendBuddyRequestFromSheet(
+  page: Page,
+  email: string,
+): Promise<void> {
+  const sheet = await searchInAddBuddySheet(page, email);
+  await sheet
+    .getByRole("list", { name: "People found" })
+    .getByRole("button", { name: /^Send request to / })
+    .click();
+  await expect(page.getByText(/^Request sent to /)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
 }

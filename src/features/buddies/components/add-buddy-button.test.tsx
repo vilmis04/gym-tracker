@@ -17,7 +17,11 @@ import {
 } from "../actions";
 import { searchUsers } from "../search-users";
 
-import type { BuddyRelation, UserSearchResult } from "../buddies.types";
+import type {
+  BuddyRelation,
+  BuddyRequest,
+  UserSearchResult,
+} from "../buddies.types";
 
 vi.mock("../actions", () => ({
   sendBuddyRequest: vi.fn(),
@@ -45,14 +49,25 @@ const createResult = (relation: BuddyRelation): UserSearchResult => ({
   relation,
 });
 
+const RUTA_REQUEST: BuddyRequest = {
+  connectionId: "8a6f9a3e-1d2b-4c5d-9e8f-0a1b2c3d4e5f",
+  user: { id: "user_ruta", displayName: "Rūta Jonaitė", avatarUrl: null },
+  sentAt: "2026-12-01T10:00:00Z",
+};
+
 const openSheet = async ({
   locale = "en",
   account = createTestAccount(),
-}: { locale?: Locale; account?: Account | null } = {}) => {
+  outgoingRequests = [],
+}: {
+  locale?: Locale;
+  account?: Account | null;
+  outgoingRequests?: readonly BuddyRequest[];
+} = {}) => {
   const user = userEvent.setup();
   renderWithIntl(
     <AccountContext value={account}>
-      <AddBuddyButton />
+      <AddBuddyButton outgoingRequests={outgoingRequests} />
     </AccountContext>,
     { locale },
   );
@@ -297,5 +312,84 @@ describe("AddBuddyButton", () => {
     expect(
       within(row).getByRole("button", { name: /Send request/ }),
     ).toBeVisible();
+  });
+
+  describe("sent requests", () => {
+    const findRutaRow = () =>
+      within(screen.getByRole("region", { name: "Sent requests" })).queryByRole(
+        "listitem",
+      );
+
+    it("lists them with name, sent date and Cancel while the search is idle", async () => {
+      const user = await openSheet({ outgoingRequests: [RUTA_REQUEST] });
+
+      const row = findRutaRow();
+      expect(row).toHaveTextContent("Rūta Jonaitė");
+      expect(row).toHaveTextContent("Sent December 1, 2026");
+      expect(
+        within(row as HTMLElement).getByRole("button", {
+          name: "Cancel request to Rūta Jonaitė",
+        }),
+      ).toHaveTextContent("Cancel");
+
+      await user.type(screen.getByRole("searchbox"), "tomas");
+      expect(
+        screen.queryByRole("region", { name: "Sent requests" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("shows an empty state in both languages", async () => {
+      await openSheet({ locale: "lt" });
+
+      const section = screen.getByRole("region", {
+        name: "Išsiųsti kvietimai",
+      });
+      expect(section).toHaveTextContent("Čia matysite išsiųstus kvietimus.");
+    });
+
+    it("removes a cancelled request at once, then confirms it", async () => {
+      let resolveCancel = (_result: { ok: true; data: undefined }) => {};
+      vi.mocked(cancelBuddyRequest).mockReturnValue(
+        new Promise((resolve) => {
+          resolveCancel = resolve;
+        }),
+      );
+      const user = await openSheet({ outgoingRequests: [RUTA_REQUEST] });
+
+      await user.click(screen.getByRole("button", { name: /^Cancel request/ }));
+
+      expect(cancelBuddyRequest).toHaveBeenCalledWith({ userId: "user_ruta" });
+      expect(findRutaRow()).toBeNull();
+      expect(
+        screen.getByText("Requests you send will appear here."),
+      ).toBeVisible();
+      expect(
+        screen.getByRole("heading", { name: "Sent requests" }),
+      ).toHaveFocus();
+      resolveCancel({ ok: true, data: undefined });
+      await waitFor(() =>
+        expect(showToast).toHaveBeenCalledWith(
+          "Request to Rūta Jonaitė cancelled",
+        ),
+      );
+    });
+
+    it.each([
+      ["UNKNOWN", "Something went wrong. Please try again."],
+      ["NOT_FOUND", "This request has changed. The list is up to date now."],
+    ] as const)(
+      "rolls the row back and says why when cancelling fails (%s)",
+      async (error, message) => {
+        vi.mocked(cancelBuddyRequest).mockResolvedValue({ ok: false, error });
+        const user = await openSheet({ outgoingRequests: [RUTA_REQUEST] });
+
+        await user.click(
+          screen.getByRole("button", { name: /^Cancel request/ }),
+        );
+
+        await waitFor(() => expect(showToast).toHaveBeenCalledWith(message));
+        expect(findRutaRow()).toHaveTextContent("Rūta Jonaitė");
+      },
+    );
   });
 });

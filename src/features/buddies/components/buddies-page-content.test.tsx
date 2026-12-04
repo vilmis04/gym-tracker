@@ -1,0 +1,233 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import { showToast } from "@/components/ui/toast";
+import type { Locale } from "@/lib/i18n/i18n.types";
+import type { Result } from "@/lib/result";
+import { renderWithIntl } from "@tests/helpers/render-with-intl";
+
+import { BuddiesPageContent } from "./buddies-page-content";
+import { acceptBuddyRequest, declineBuddyRequest } from "../actions";
+
+import type { Buddy, BuddyRequest } from "../buddies.types";
+
+vi.mock("../actions", () => ({
+  acceptBuddyRequest: vi.fn(),
+  declineBuddyRequest: vi.fn(),
+}));
+vi.mock(import("@/components/ui/toast"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  showToast: vi.fn(),
+}));
+
+const TOMAS_REQUEST: BuddyRequest = {
+  connectionId: "1c9d2f7a-3b4e-4f5a-8b6c-7d8e9f0a1b2c",
+  user: { id: "user_tomas", displayName: "Tomas Žukauskas", avatarUrl: null },
+  sentAt: "2026-12-02T08:00:00Z",
+};
+
+const ONA_BUDDY: Buddy = {
+  connectionId: "2d0e3a8b-4c5f-4a6b-9c7d-8e9f0a1b2c3d",
+  user: { id: "user_ona", displayName: "Ona Petraitė", avatarUrl: null },
+  buddiesSince: "2026-11-20T12:00:00Z",
+};
+
+const renderContent = ({
+  incomingRequests = [TOMAS_REQUEST],
+  buddies = [ONA_BUDDY],
+  locale = "en",
+}: {
+  incomingRequests?: readonly BuddyRequest[];
+  buddies?: readonly Buddy[];
+  locale?: Locale;
+} = {}) => {
+  const user = userEvent.setup();
+  const view = renderWithIntl(
+    <BuddiesPageContent
+      incomingRequests={incomingRequests}
+      buddies={buddies}
+    />,
+    { locale },
+  );
+  return { user, ...view };
+};
+
+/** A Server Action call that answers when the test says so. */
+const deferAction = (action: typeof acceptBuddyRequest) => {
+  let resolveAction = (_result: Result<void>) => {};
+  vi.mocked(action).mockReturnValue(
+    new Promise((resolve) => {
+      resolveAction = resolve;
+    }),
+  );
+  return (result: Result<void>) => resolveAction(result);
+};
+
+const queryRequestCards = () =>
+  screen
+    .queryAllByRole("listitem")
+    .filter((item) => item.textContent?.includes("wants to be your gym buddy"));
+
+/** The buddy rows' names in list order. */
+const getBuddyNames = () =>
+  within(screen.getByRole("list", { name: "Your buddies" }))
+    .getAllByRole("listitem")
+    .map((item) =>
+      BUDDY_NAMES.find((name) => item.textContent?.includes(name)),
+    );
+
+const BUDDY_NAMES = ["Tomas Žukauskas", "Ona Petraitė"];
+
+describe("BuddiesPageContent", () => {
+  it("shows incoming requests as cards above the buddy list", () => {
+    renderContent();
+
+    const requests = screen.getByRole("list", { name: "Buddy requests" });
+    const card = within(requests).getByRole("listitem");
+    expect(card).toHaveTextContent(
+      "Tomas Žukauskas wants to be your gym buddy",
+    );
+    expect(
+      within(card).getByRole("button", {
+        name: "Decline request from Tomas Žukauskas",
+      }),
+    ).toHaveTextContent("Decline");
+    expect(
+      within(card).getByRole("button", {
+        name: "Accept request from Tomas Žukauskas",
+      }),
+    ).toHaveTextContent("Accept");
+    const buddyRow = within(
+      screen.getByRole("list", { name: "Your buddies" }),
+    ).getByRole("listitem");
+    expect(buddyRow).toHaveTextContent("Ona Petraitė");
+    expect(buddyRow).toHaveTextContent("Buddies since November 20, 2026");
+  });
+
+  it("is translated to Lithuanian", () => {
+    renderContent({ locale: "lt" });
+
+    expect(
+      screen.getByRole("list", { name: "Draugystės kvietimai" }),
+    ).toHaveTextContent("Tomas Žukauskas kviečia tapti treniruočių draugais");
+    expect(
+      screen.getByRole("button", { name: "Atmesti kvietimą: Tomas Žukauskas" }),
+    ).toBeVisible();
+  });
+
+  it("moves an accepted request to the top of the buddy list at once", async () => {
+    const answer = deferAction(acceptBuddyRequest);
+    const { user, container } = renderContent();
+
+    await user.click(screen.getByRole("button", { name: /^Accept request/ }));
+
+    expect(acceptBuddyRequest).toHaveBeenCalledWith({ userId: "user_tomas" });
+    expect(queryRequestCards()).toHaveLength(0);
+    expect(getBuddyNames()).toEqual(["Tomas Žukauskas", "Ona Petraitė"]);
+    // Focus doesn't fall back to the page when the card goes away.
+    expect(container.firstElementChild).toHaveFocus();
+    answer({ ok: true, data: undefined });
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(
+        "You and Tomas Žukauskas are now gym buddies",
+      ),
+    );
+  });
+
+  it("removes a declined request at once", async () => {
+    const answer = deferAction(declineBuddyRequest);
+    const { user } = renderContent();
+
+    await user.click(screen.getByRole("button", { name: /^Decline request/ }));
+
+    expect(declineBuddyRequest).toHaveBeenCalledWith({ userId: "user_tomas" });
+    expect(queryRequestCards()).toHaveLength(0);
+    expect(getBuddyNames()).toEqual(["Ona Petraitė"]);
+    answer({ ok: true, data: undefined });
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(
+        "Request from Tomas Žukauskas declined",
+      ),
+    );
+  });
+
+  it("shows the server's lists once the page re-renders", async () => {
+    vi.mocked(acceptBuddyRequest).mockResolvedValue({
+      ok: true,
+      data: undefined,
+    });
+    const { user, rerender } = renderContent();
+
+    await user.click(screen.getByRole("button", { name: /^Accept request/ }));
+    // What `refresh()` renders after the action.
+    rerender(
+      <BuddiesPageContent
+        incomingRequests={[]}
+        buddies={[
+          { ...ONA_BUDDY, connectionId: TOMAS_REQUEST.connectionId },
+          ONA_BUDDY,
+        ]}
+      />,
+    );
+
+    await waitFor(() => expect(queryRequestCards()).toHaveLength(0));
+    expect(
+      screen.queryByRole("list", { name: "Buddy requests" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["fails", { ok: false, error: "UNKNOWN" } as const],
+    ["throws", new Error("offline")],
+  ])("rolls back with a toast when the action %s", async (_case, outcome) => {
+    if (outcome instanceof Error)
+      vi.mocked(acceptBuddyRequest).mockRejectedValue(outcome);
+    else vi.mocked(acceptBuddyRequest).mockResolvedValue(outcome);
+    const { user } = renderContent();
+
+    await user.click(screen.getByRole("button", { name: /^Accept request/ }));
+
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(
+        "Something went wrong. Please try again.",
+      ),
+    );
+    expect(queryRequestCards()).toHaveLength(1);
+    expect(getBuddyNames()).toEqual(["Ona Petraitė"]);
+  });
+
+  it("says the request changed when it was cancelled or answered meanwhile", async () => {
+    vi.mocked(declineBuddyRequest).mockResolvedValue({
+      ok: false,
+      error: "NOT_FOUND",
+    });
+    const { user } = renderContent();
+
+    await user.click(screen.getByRole("button", { name: /^Decline request/ }));
+
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(
+        "This request has changed. The list is up to date now.",
+      ),
+    );
+  });
+
+  it("shows one empty state without requests or buddies", () => {
+    renderContent({ incomingRequests: [], buddies: [] });
+
+    expect(
+      screen.getByText("Your gym buddies and buddy requests will appear here."),
+    ).toBeVisible();
+    expect(screen.queryByRole("list")).not.toBeInTheDocument();
+  });
+
+  it("shows only the buddy list without requests", () => {
+    renderContent({ incomingRequests: [] });
+
+    expect(
+      screen.queryByRole("list", { name: "Buddy requests" }),
+    ).not.toBeInTheDocument();
+    expect(getBuddyNames()).toEqual(["Ona Petraitė"]);
+  });
+});

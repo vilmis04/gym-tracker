@@ -10,6 +10,8 @@ type BuddyConnectionOptions = {
   status?: Enums<"buddy_connection_status">;
   /** When the request was answered; defaults to now for non-pending rows. */
   respondedAt?: Date;
+  /** When the request was sent; defaults to now (E05-T03: list order). */
+  createdAt?: Date;
 };
 
 /**
@@ -26,6 +28,7 @@ export async function createBuddyConnection({
   addressee,
   status = "pending",
   respondedAt,
+  createdAt,
 }: BuddyConnectionOptions): Promise<Tables<"buddy_connections">> {
   const isAnswered = status !== "pending";
   const { data, error } = await createServiceClient()
@@ -34,6 +37,7 @@ export async function createBuddyConnection({
       requester_id: requester.id,
       addressee_id: addressee.id,
       status,
+      created_at: createdAt?.toISOString(),
       responded_at: isAnswered
         ? (respondedAt ?? new Date()).toISOString()
         : null,

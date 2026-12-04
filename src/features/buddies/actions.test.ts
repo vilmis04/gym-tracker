@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { auth } from "@clerk/nextjs/server";
 import * as Sentry from "@sentry/nextjs";
+import { refresh } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createServerClient } from "@/lib/supabase/server";
@@ -15,6 +16,7 @@ vi.mock("@clerk/nextjs/server", () => ({
 }));
 vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createServerClient: vi.fn() }));
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
 const CLERK_TEST_PUBLISHABLE_KEY =
   "pk_test_Z3ltLXRyYWNrZXIuY2xlcmsuYWNjb3VudHMuZGV2JA";
@@ -45,6 +47,7 @@ describe("buddy request actions", () => {
       error: "UNAUTHORIZED",
     });
     expect(auth).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("is UNAUTHORIZED when signed out", async () => {
@@ -107,6 +110,8 @@ describe("buddy request actions", () => {
       expected,
     );
     expect(Sentry.captureException).not.toHaveBeenCalled();
+    // The page re-renders with the database's state, also after a failure.
+    expect(refresh).toHaveBeenCalledOnce();
   });
 
   it("returns the cooldown's end", async () => {

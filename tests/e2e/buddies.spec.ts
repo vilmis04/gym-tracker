@@ -1,21 +1,29 @@
-import { expect, test } from "@playwright/test";
+import {
+  expect,
+  test,
+  type Browser,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 
 import {
   deleteBuddyConnectionBetween,
   e2eBuddyUser,
   hasSupabaseServiceRoleKey,
   MISSING_SERVICE_ROLE_KEY_REASON,
+  openAddBuddySheet,
   searchInAddBuddySheet,
+  sendBuddyRequestFromSheet,
 } from "./helpers/buddies";
 import { hasClerkTestKeys, MISSING_CLERK_KEYS_REASON } from "./helpers/clerk";
 import { e2eUser, signInAs } from "./helpers/sign-in";
 
-// E05-T02: finding a user and sending a buddy request. Needs two signed-in
-// users (`e2eUser` = A, `e2eBuddyUser` = B) and the service-role key to
-// reset their connection, so the file is skipped without them. Both
-// projects would change the same pair at once, so it runs on desktop
-// Chromium only. B sees A's request as **Accept** on A's search result;
-// the incoming request cards come with E05-T03.
+// E05-T02: finding a user and sending a buddy request; E05-T03: the
+// incoming request cards, the sent requests in the Add-buddy sheet and
+// Home's pending row. Needs two signed-in users (`e2eUser` = A,
+// `e2eBuddyUser` = B) and the service-role key to reset their connection,
+// so the file is skipped without them. Both projects would change the same
+// pair at once, so it runs on desktop Chromium only.
 test.skip(!hasClerkTestKeys(), MISSING_CLERK_KEYS_REASON);
 test.skip(!hasSupabaseServiceRoleKey(), MISSING_SERVICE_ROLE_KEY_REASON);
 test.skip(
@@ -91,4 +99,130 @@ test("A sends a request, B sees it and accepts, both see it at once", async ({
   await expect(rowOfB.getByText("Buddies", { exact: true })).toBeVisible();
 
   await Promise.all([contextOfA.close(), contextOfB.close()]);
+});
+
+/** Signs A and B in, each in a context of their own, with no connection. */
+const signInBothUsers = async (browser: Browser) => {
+  const [contextOfA, contextOfB] = await Promise.all([
+    browser.newContext(),
+    browser.newContext(),
+  ]);
+  const [pageOfA, pageOfB] = await Promise.all([
+    contextOfA.newPage(),
+    contextOfB.newPage(),
+  ]);
+  await Promise.all([
+    signInAs(pageOfA, e2eUser, { path: "/en/buddies" }),
+    signInAs(pageOfB, e2eBuddyUser, { path: "/en/buddies" }),
+  ]);
+  await deleteBuddyConnectionBetween(e2eUser, e2eBuddyUser);
+  const closeContexts = () =>
+    Promise.all([contextOfA.close(), contextOfB.close()]);
+  return { pageOfA, pageOfB, closeContexts };
+};
+
+const getRequestCards = (page: Page) =>
+  page.getByRole("list", { name: "Buddy requests" }).getByRole("listitem");
+
+const getSentRequests = (sheet: Locator) =>
+  sheet.getByRole("region", { name: "Sent requests" });
+
+const EMPTY_BUDDIES_MESSAGE =
+  "Your gym buddies and buddy requests will appear here.";
+
+test("B accepts A's request card: it leaves Home and the cards, B joins A's list", async ({
+  browser,
+}) => {
+  const { pageOfA, pageOfB, closeContexts } = await signInBothUsers(browser);
+
+  await sendBuddyRequestFromSheet(pageOfA, e2eBuddyUser.email);
+  // A's sheet lists the request under Sent requests.
+  const sheetOfA = await openAddBuddySheet(pageOfA);
+  await expect(getSentRequests(sheetOfA).getByRole("listitem")).toContainText(
+    /Sent /,
+  );
+  await expect(
+    getSentRequests(sheetOfA).getByRole("button", {
+      name: /^Cancel request to /,
+    }),
+  ).toBeVisible();
+  await pageOfA.keyboard.press("Escape");
+
+  // B's Home shows the pending row, which opens the Buddies page.
+  await pageOfB.goto("/en/dashboard");
+  const pendingRow = pageOfB.getByRole("link", { name: "1 buddy request" });
+  await pendingRow.click();
+  await expect(pageOfB).toHaveURL(/\/en\/buddies$/);
+  await expect(getRequestCards(pageOfB)).toHaveCount(1);
+  await expect(getRequestCards(pageOfB)).toContainText(
+    "wants to be your gym buddy",
+  );
+
+  await getRequestCards(pageOfB)
+    .getByRole("button", { name: /^Accept request from / })
+    .click();
+
+  await expect(getRequestCards(pageOfB)).toHaveCount(0);
+  await expect(
+    pageOfB.getByRole("list", { name: "Your buddies" }).getByRole("listitem"),
+  ).toHaveCount(1);
+  await expect(pageOfB.getByText(/are now gym buddies$/)).toBeVisible();
+  await pageOfB.goto("/en/dashboard");
+  await expect(
+    pageOfB.getByRole("link", { name: /buddy request/ }),
+  ).toHaveCount(0);
+
+  // A sees B as a buddy, and the sent request is gone.
+  await pageOfA.reload();
+  await expect(
+    pageOfA.getByRole("list", { name: "Your buddies" }).getByRole("listitem"),
+  ).toHaveCount(1);
+  const reopenedSheetOfA = await openAddBuddySheet(pageOfA);
+  await expect(
+    getSentRequests(reopenedSheetOfA).getByText(
+      "Requests you send will appear here.",
+    ),
+  ).toBeVisible();
+
+  await closeContexts();
+});
+
+test("B declines A's request, then B's own request is cancelled: gone for both", async ({
+  browser,
+}) => {
+  const { pageOfA, pageOfB, closeContexts } = await signInBothUsers(browser);
+
+  // Decline: B's card goes away, and A's sent request with it.
+  await sendBuddyRequestFromSheet(pageOfA, e2eBuddyUser.email);
+  await pageOfB.reload();
+  await getRequestCards(pageOfB)
+    .getByRole("button", { name: /^Decline request from / })
+    .click();
+  await expect(getRequestCards(pageOfB)).toHaveCount(0);
+  await expect(pageOfB.getByText(EMPTY_BUDDIES_MESSAGE)).toBeVisible();
+  await pageOfA.reload();
+  await expect(
+    getSentRequests(await openAddBuddySheet(pageOfA)).getByRole("listitem"),
+  ).toHaveCount(0);
+  await pageOfA.keyboard.press("Escape");
+
+  // Cancel (A may not ask again for 30 days, so B asks this time).
+  await deleteBuddyConnectionBetween(e2eUser, e2eBuddyUser);
+  await sendBuddyRequestFromSheet(pageOfB, e2eUser.email);
+  await pageOfA.reload();
+  await expect(getRequestCards(pageOfA)).toHaveCount(1);
+  const sheetOfB = await openAddBuddySheet(pageOfB);
+  await getSentRequests(sheetOfB)
+    .getByRole("button", { name: /^Cancel request to / })
+    .click();
+  await expect(getSentRequests(sheetOfB).getByRole("listitem")).toHaveCount(0);
+  await expect(pageOfB.getByText(/^Request to .* cancelled$/)).toBeVisible();
+  await pageOfA.reload();
+  await expect(getRequestCards(pageOfA)).toHaveCount(0);
+  await pageOfA.goto("/en/dashboard");
+  await expect(
+    pageOfA.getByRole("link", { name: /buddy request/ }),
+  ).toHaveCount(0);
+
+  await closeContexts();
 });
