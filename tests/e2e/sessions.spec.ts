@@ -114,6 +114,8 @@ test("a buddy row starts a planned session with them; they can open it", async (
     pageOfA.getByRole("heading", { level: 1, name: "E2E leg day" }),
   ).toBeVisible();
   await expect(pageOfA.getByText(/^Planned · /)).toBeVisible();
+  await pageOfA.getByRole("button", { name: "Session actions" }).click();
+  await pageOfA.getByRole("menuitem", { name: "Session details" }).click();
   await expect(pageOfA.getByText("Invited", { exact: true })).toBeVisible();
 
   // The invitee can open it (the Invitations tab comes with E07-T03).

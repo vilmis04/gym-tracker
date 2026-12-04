@@ -126,6 +126,7 @@ export const sessionLocationRowSchema = z.object({
 export const sessionDetailsRowSchema = z
   .object({
     ...sessionRowShape,
+    completed_at: z.iso.datetime({ offset: true }).nullable(),
     owner_id: z.string().min(1),
     participants: z.array(
       z.object({
@@ -143,6 +144,7 @@ export const sessionDetailsRowSchema = z
     status: row.status,
     scheduledAt: row.scheduled_at,
     startedAt: row.started_at,
+    completedAt: row.completed_at,
     location: row.location,
     ownerId: row.owner_id,
     participants: row.participants.map((participant) => ({
@@ -162,9 +164,49 @@ export const ownInviteStatusRowSchema = z
   .object({ invite_status: sessionInviteStatusSchema })
   .transform((row) => ({ inviteStatus: row.invite_status }));
 
-/** Input of the invitation answers and **Leave session** (E07-T04). */
+/**
+ * Input of the invitation answers and **Leave session** (E07-T04) and of
+ * the status changes (E07-T05: start, complete, reopen, cancel).
+ */
 export const sessionActionInputSchema = z.strictObject({
   sessionId: sessionIdSchema,
+});
+
+// Trimmed, at most 100 characters; empty clears it (`null`: the default
+// title is shown, no location).
+const editableSessionTextSchema = z
+  .string()
+  .trim()
+  .max(SESSION_TEXT_MAX_LENGTH)
+  .transform((text) => (text === "" ? null : text));
+
+/**
+ * Input of `updateSessionDetails()` (E07-T05: the owner's **Edit details**).
+ * `scheduledAt` only for a planned session (ISO 8601 with offset, in the
+ * future, as when planning it); left out, the time stays as it is.
+ */
+export const updateSessionDetailsInputSchema = z.strictObject({
+  sessionId: sessionIdSchema,
+  title: editableSessionTextSchema,
+  location: editableSessionTextSchema,
+  scheduledAt: z.iso
+    .datetime({ offset: true })
+    .refine((scheduledAt) =>
+      isPlannedTimeValid(new Date(scheduledAt), new Date()),
+    )
+    .optional(),
+});
+
+/** Input of `inviteToSession()` (E07-T05: **Invite buddies**). */
+export const inviteToSessionInputSchema = z.strictObject({
+  sessionId: sessionIdSchema,
+  inviteeIds: z.array(userIdSchema).min(1).max(MAX_INVITEE_COUNT),
+});
+
+/** Input of `removeSessionParticipant()` (E07-T05). */
+export const removeSessionParticipantInputSchema = z.strictObject({
+  sessionId: sessionIdSchema,
+  userId: userIdSchema,
 });
 
 /** Sessions per History page (the scope's "20 per page"). */

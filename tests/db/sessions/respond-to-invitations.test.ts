@@ -137,6 +137,7 @@ describe("acceptSessionInvitation", () => {
     });
     expect(memberAnswer).toBe(true);
     expect((await getSession(session.id))?.viewer).toEqual({
+      userId: invitee.id,
       inviteStatus: "accepted",
       isOwner: false,
       inviterName: owner.displayName,
@@ -398,6 +399,7 @@ describe("getSession for the session page", () => {
     await signInAs(invitee);
     const preview = await getSession(session.id);
     expect(preview?.viewer).toEqual({
+      userId: invitee.id,
       inviteStatus: "invited",
       isOwner: false,
       inviterName: owner.displayName,
@@ -411,6 +413,7 @@ describe("getSession for the session page", () => {
     await signInAs(owner);
     const ownView = await getSession(session.id);
     expect(ownView?.viewer).toEqual({
+      userId: owner.id,
       inviteStatus: "accepted",
       isOwner: true,
       inviterName: null,

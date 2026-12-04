@@ -45,14 +45,18 @@ describe("getSessionTitle", () => {
   it("is the session's own title when it has one", () => {
     expect(
       getSessionTitle(
-        { title: "Leg day", scheduledAt: LATE_TUESDAY_UTC },
+        { title: "Leg day", scheduledAt: LATE_TUESDAY_UTC, startedAt: null },
         createOptions("lt"),
       ),
     ).toBe("Leg day");
   });
 
   it("is the default for the local weekday in the active language", () => {
-    const session = { title: null, scheduledAt: LATE_TUESDAY_UTC };
+    const session = {
+      title: null,
+      scheduledAt: LATE_TUESDAY_UTC,
+      startedAt: null,
+    };
 
     expect(getSessionTitle(session, createOptions("en"))).toBe(
       "Wednesday session",
@@ -62,6 +66,19 @@ describe("getSessionTitle", () => {
     );
     expect(getSessionTitle(session, createOptions("lt", "UTC"))).toBe(
       "Antradienio treniruotė",
+    );
+  });
+
+  it("follows the day the session started, not the planned one", () => {
+    const session = {
+      title: null,
+      scheduledAt: LATE_TUESDAY_UTC,
+      // Thursday 19 November 2026, 07:00 in Vilnius.
+      startedAt: "2026-11-19T05:00:00Z",
+    };
+
+    expect(getSessionTitle(session, createOptions("en"))).toBe(
+      "Thursday session",
     );
   });
 

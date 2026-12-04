@@ -97,7 +97,8 @@ test("an invitee accepts, declines and leaves; the owner sees each answer", asyn
 
   // Leave the joined session after confirming.
   await pageOfB.goto(`/en/sessions/${joinedSessionId}`);
-  await pageOfB.getByRole("button", { name: "Leave session" }).click();
+  await pageOfB.getByRole("button", { name: "Session actions" }).click();
+  await pageOfB.getByRole("menuitem", { name: "Leave session" }).click();
   await pageOfB
     .getByRole("alertdialog", { name: "Leave session?" })
     .getByRole("button", { name: "Leave" })
@@ -107,14 +108,19 @@ test("an invitee accepts, declines and leaves; the owner sees each answer", asyn
   await pageOfB.goto(`/en/sessions/${joinedSessionId}`);
   await expect(pageOfB).toHaveURL("/en/sessions");
 
-  // The owner sees both answers; there is no Leave for them.
+  // The owner sees both answers (Session details); there is no Leave for
+  // them.
   await pageOfA.goto(`/en/sessions/${declinedSessionId}`);
+  await pageOfA.getByRole("button", { name: "Session actions" }).click();
+  await pageOfA.getByRole("menuitem", { name: "Session details" }).click();
   await expect(pageOfA.getByText("Declined", { exact: true })).toBeVisible();
   await pageOfA.goto(`/en/sessions/${joinedSessionId}`);
-  await expect(pageOfA.getByText("Left", { exact: true })).toBeVisible();
+  await pageOfA.getByRole("button", { name: "Session actions" }).click();
   await expect(
-    pageOfA.getByRole("button", { name: "Leave session" }),
+    pageOfA.getByRole("menuitem", { name: "Leave session" }),
   ).toHaveCount(0);
+  await pageOfA.getByRole("menuitem", { name: "Session details" }).click();
+  await expect(pageOfA.getByText("Left", { exact: true })).toBeVisible();
 
   await Promise.all([contextOfA.close(), contextOfB.close()]);
 });

@@ -16,6 +16,8 @@ import type {
  * the time and who's coming ("07:30 · with Rūta", "10:00 · 2 invited",
  * "18:05 · Solo"), or for an invitation the time and who invited you
  * ("19:00 · Jonas invited you"). Names are first names, as on the mock-up.
+ * `describeCompanions` alone is the session page's desktop "with Jonas and
+ * Ona" (E07-T05).
  */
 export function useSessionRowDetails() {
   const translate = useTranslations("sessions");
@@ -45,6 +47,7 @@ export function useSessionRowDetails() {
     };
 
     return {
+      describeCompanions,
       describeSession: (session: SessionWithCompanions) =>
         [
           format.time(getSessionStart(session)),

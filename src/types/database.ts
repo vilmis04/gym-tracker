@@ -253,6 +253,10 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: string;
       };
+      invite_to_gym_session: {
+        Args: { invitee_ids: string[]; target_session_id: string };
+        Returns: undefined;
+      };
       is_session_member: {
         Args: { target_session_id: string; target_user_id: string };
         Returns: boolean;
