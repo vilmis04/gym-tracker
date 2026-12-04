@@ -18,10 +18,9 @@ export const getParticipationFailureMessageKey = (
  * The message key for a failed session action (E07-T05: start, complete,
  * reopen, cancel, leave, edit details, remove): `NOT_FOUND` / `CONFLICT`
  * mean someone changed the session first (the action's `refresh()` has
- * already brought the page up to date), `LOCKED` that a reopen came after
- * the edit window.
+ * already brought the page up to date); `LOCKED` (the edit window closed
+ * meanwhile, E07-T06) is `errors.locked`, "This session is locked for
+ * editing.".
  */
-export const getSessionActionFailureMessageKey = (error: ErrorCode) => {
-  if (error === ErrorCode.LOCKED) return "sessions.sessionLocked";
-  return getParticipationFailureMessageKey(error, "sessions.sessionChanged");
-};
+export const getSessionActionFailureMessageKey = (error: ErrorCode) =>
+  getParticipationFailureMessageKey(error, "sessions.sessionChanged");

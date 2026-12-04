@@ -132,10 +132,12 @@ const EditSessionDetailsForm = ({
         return;
       }
       showToast(translate(getSessionActionFailureMessageKey(result.error)));
-      // Someone changed the session first: the refreshed page shows it.
+      // Someone changed the session first, or its edit window closed
+      // (E07-T06): the refreshed page shows it, without Edit details.
       if (
         result.error === ErrorCode.NOT_FOUND ||
-        result.error === ErrorCode.CONFLICT
+        result.error === ErrorCode.CONFLICT ||
+        result.error === ErrorCode.LOCKED
       ) {
         onSaved();
       }

@@ -78,11 +78,13 @@ export interface SessionDetails {
   /** ISO 8601; set while completed. */
   completedAt: string | null;
   /**
-   * A completed session can still be reopened (and its details edited):
-   * completed less than 7 days ago (`isWithinSessionEditWindow()`); `false`
-   * for other statuses. E07-T06's lock replaces it.
+   * The session can still change (E07-T06, decision D7): planned, active,
+   * or completed less than 7 days ago — the database's
+   * `is_session_editable()`, so the page and the database agree. `false`
+   * for cancelled and locked (completed earlier) sessions: no edit
+   * controls, no Reopen, "Locked · completed {date}".
    */
-  isWithinEditWindow: boolean;
+  isEditable: boolean;
   location: string | null;
   ownerId: string;
   viewer: SessionViewer;
@@ -349,12 +351,15 @@ export interface SessionActionsProps extends Omit<
 export interface SessionStatusLineProps {
   session: Pick<
     SessionDetails,
-    "status" | "scheduledAt" | "startedAt" | "completedAt"
+    "status" | "scheduledAt" | "startedAt" | "completedAt" | "isEditable"
   >;
 }
 
 export interface SessionSummaryProps {
-  session: Pick<SessionDetails, "startedAt" | "completedAt" | "participants">;
+  session: Pick<
+    SessionDetails,
+    "startedAt" | "completedAt" | "isEditable" | "participants"
+  >;
 }
 
 /** **Start session** on a planned session's page (E07-T05). */

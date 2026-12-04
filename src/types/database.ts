@@ -80,8 +80,9 @@ export type Database = {
           status: Database["public"]["Enums"]["gym_session_status"];
           title: string | null;
           updated_at: string;
+          is_session_editable: boolean | null;
         };
-        ComputedFields: never;
+        ComputedFields: "is_session_editable";
         Insert: {
           completed_at?: string | null;
           created_at?: string;
@@ -257,6 +258,15 @@ export type Database = {
         Args: { invitee_ids: string[]; target_session_id: string };
         Returns: undefined;
       };
+      is_session_editable: {
+        Args: {
+          target_session: Omit<
+            Database["public"]["Tables"]["gym_sessions"]["Row"],
+            Database["public"]["Tables"]["gym_sessions"]["ComputedFields"]
+          >;
+        };
+        Returns: boolean;
+      };
       is_session_member: {
         Args: { target_session_id: string; target_user_id: string };
         Returns: boolean;
@@ -303,6 +313,10 @@ export type Database = {
       send_buddy_request: {
         Args: { target_user_id: string };
         Returns: Database["public"]["Enums"]["buddy_relation"];
+      };
+      session_edit_window_closes_at: {
+        Args: { session_completed_at: string };
+        Returns: string;
       };
       sync_profile_from_clerk: {
         Args: {

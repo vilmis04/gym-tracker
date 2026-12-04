@@ -32,6 +32,7 @@ describe("SessionStatusLine", () => {
       scheduledAt: "2026-12-04T17:00:00Z",
       startedAt: "2026-12-04T17:00:00Z",
       completedAt: null,
+      isEditable: true,
     };
     const { unmount } = renderLine(session);
     await act(async () => undefined);
@@ -50,8 +51,33 @@ describe("SessionStatusLine", () => {
       scheduledAt: "2026-12-05T08:00:00Z",
       startedAt: null,
       completedAt: null,
+      isEditable: true,
     });
 
     expect(screen.getByText(/^Planned · .*10:00/)).toBeInTheDocument();
+  });
+
+  it("says when a session was completed, and that it is locked after the edit window", () => {
+    const session = {
+      status: "completed" as const,
+      scheduledAt: "2026-11-20T16:00:00Z",
+      startedAt: "2026-11-20T16:00:00Z",
+      completedAt: "2026-11-20T17:00:00Z",
+      isEditable: true,
+    };
+    const { unmount } = renderLine(session);
+
+    expect(screen.getByText(/^Completed · .*19:00/)).toBeInTheDocument();
+    unmount();
+
+    const { unmount: unmountLocked } = renderLine({
+      ...session,
+      isEditable: false,
+    });
+    expect(screen.getByText(/^Locked · completed .*19:00/)).toBeInTheDocument();
+    unmountLocked();
+
+    renderLine({ ...session, isEditable: false }, "lt");
+    expect(screen.getByText(/^Užrakinta · baigta .*19:00/)).toBeInTheDocument();
   });
 });

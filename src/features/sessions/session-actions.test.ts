@@ -20,11 +20,13 @@ const INVITEE: SessionViewer = {
   inviterName: "Alice",
 };
 
+// Planned and active sessions are always editable, cancelled ones never;
+// a completed one depends on the edit window (`is_session_editable()`).
 const createSession = (
   status: SessionDetails["status"],
   viewer: SessionViewer,
-  isWithinEditWindow = false,
-) => ({ status, viewer, isWithinEditWindow });
+  isEditable = status === "planned" || status === "active",
+) => ({ status, viewer, isEditable });
 
 describe("getSessionMenuItems", () => {
   it("gives only the owner edit, invite and cancel (and removal via the details)", () => {
@@ -53,7 +55,7 @@ describe("getSessionMenuItems", () => {
     ]);
   });
 
-  it("offers Reopen (and the owner's Edit details) only within the edit window", () => {
+  it("offers Reopen (and the owner's Edit details) only while not locked", () => {
     expect(
       getSessionMenuItems(createSession("completed", OWNER, true), false),
     ).toEqual(["details", "editDetails", "reopen"]);
@@ -62,6 +64,9 @@ describe("getSessionMenuItems", () => {
     ).toEqual(["details", "reopen"]);
     expect(
       getSessionMenuItems(createSession("completed", OWNER, false), false),
+    ).toEqual(["details"]);
+    expect(
+      getSessionMenuItems(createSession("completed", MEMBER, false), true),
     ).toEqual(["details"]);
   });
 

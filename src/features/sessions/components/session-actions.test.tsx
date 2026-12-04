@@ -57,7 +57,7 @@ const createSession = (
   scheduledAt: "2026-12-04T16:00:00Z",
   startedAt: "2026-12-04T16:00:00Z",
   completedAt: null,
-  isWithinEditWindow: false,
+  isEditable: true,
   location: "Gym+ Ozas",
   ownerId: "user_alice",
   viewer: OWNER_VIEWER,
@@ -238,7 +238,6 @@ describe("SessionActions", () => {
       createSession({
         status: "completed",
         completedAt: "2026-12-04T17:00:00Z",
-        isWithinEditWindow: true,
         viewer: MEMBER_VIEWER,
       }),
     );
@@ -257,9 +256,29 @@ describe("SessionActions", () => {
     );
   });
 
+  it("shows only the details on a locked session, to the owner too", async () => {
+    const user = userEvent.setup();
+    renderActions(
+      createSession({
+        status: "completed",
+        completedAt: "2026-11-20T17:00:00Z",
+        isEditable: false,
+      }),
+    );
+
+    expect(getMenuItemNames(await openMenu(user))).toEqual(["Session details"]);
+    await user.click(screen.getByRole("menuitem", { name: "Session details" }));
+
+    expect(
+      within(
+        screen.getByRole("dialog", { name: "Session details" }),
+      ).queryByRole("button", { name: /Actions for/ }),
+    ).not.toBeInTheDocument();
+  });
+
   it("shows only the details on a cancelled session", async () => {
     const user = userEvent.setup();
-    renderActions(createSession({ status: "cancelled" }));
+    renderActions(createSession({ status: "cancelled", isEditable: false }));
 
     expect(getMenuItemNames(await openMenu(user))).toEqual(["Session details"]);
     await user.click(screen.getByRole("menuitem", { name: "Session details" }));

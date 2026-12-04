@@ -17,7 +17,6 @@ import {
   sessionLocationRowSchema,
   upcomingSessionRowSchema,
 } from "./schemas";
-import { isWithinSessionEditWindow } from "./session-edit-window";
 
 import type {
   ActiveSession,
@@ -128,7 +127,7 @@ export async function getSession(
   const { data, error } = await createServerClient()
     .from("gym_sessions")
     .select(
-      `id, title, status, scheduled_at, started_at, completed_at, location, owner_id,
+      `id, title, status, scheduled_at, started_at, completed_at, is_session_editable, location, owner_id,
       participants:session_participants(role, invite_status, created_at,
         profile:profiles!session_participants_user_id_fkey(id, display_name, avatar_url),
         inviter:profiles!session_participants_invited_by_fkey(display_name))`,
@@ -154,10 +153,6 @@ export async function getSession(
   const isOwner = session.ownerId === userId;
   return {
     ...session,
-    isWithinEditWindow: isWithinSessionEditWindow(
-      session.completedAt,
-      new Date(),
-    ),
     viewer: {
       userId,
       inviteStatus: viewer.inviteStatus,

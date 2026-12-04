@@ -121,6 +121,8 @@ export const declineSessionInvitation = withAction(
  * - Signed out → `UNAUTHORIZED`
  * - Not a member any more (left elsewhere, removed) → `NOT_FOUND`
  * - The owner → `FORBIDDEN`
+ * - A cancelled session → `CONFLICT`; a locked one (completed more than 7
+ *   days ago, E07-T06) → `LOCKED`: who took part can't change any more
  */
 export const leaveSession = withAction(
   sessionActionInputSchema,
@@ -158,8 +160,8 @@ export const completeSession = withAction(
 
 /**
  * Reopens a completed session (E07-T05, any member): active again, so
- * people can fix or add what they logged. Only within the edit window
- * (`is_within_session_edit_window()`, 7 days after completion).
+ * people can fix or add what they logged. Only while it is editable
+ * (`is_session_editable()`: within 7 days of completion, E07-T06).
  *
  * - Signed out → `UNAUTHORIZED`
  * - Not completed any more (reopened meanwhile) or not a member →
@@ -200,6 +202,8 @@ export const cancelSession = withAction(
  * - Cancelled meanwhile, a time for a session that isn't planned (any more),
  *   or a session the user can't see → `NOT_FOUND`
  * - Not the owner → `FORBIDDEN` (`session_details_owner_only`)
+ * - A locked session (completed more than 7 days ago, E07-T06) → `LOCKED`
+ *   (`session_locked`)
  */
 export const updateSessionDetails = withAction(
   updateSessionDetailsInputSchema,
@@ -261,6 +265,8 @@ export const inviteToSession = withAction(
  * - Not invited or going any more (answered, left or removed meanwhile), or
  *   not the owner (RLS shows them no such row) → `NOT_FOUND`
  * - The owner themselves → `FORBIDDEN` (`session_owner_cannot_leave`)
+ * - A cancelled session → `CONFLICT`; a locked one (completed more than 7
+ *   days ago, E07-T06) → `LOCKED`
  */
 export const removeSessionParticipant = withAction(
   removeSessionParticipantInputSchema,
@@ -306,7 +312,7 @@ const changeSessionStatus = async ({
 };
 
 // The session triggers raise with a stable key as the message (E07-T01,
-// E07-T05); unknown errors pass through (`withAction()`: 42501 → FORBIDDEN,
+// E07-T05, E07-T06); unknown errors pass through (`withAction()`: 42501 → FORBIDDEN,
 // PGRST116 → NOT_FOUND, anything else UNKNOWN and reported).
 const toSessionError = (error: PostgrestError): unknown => {
   switch (error.message) {
@@ -353,7 +359,8 @@ const changeOwnInviteStatus = async ({
 };
 
 // The invitation triggers raise with a stable key as the message (E07-T01,
-// E07-T04); the filters above make most of them races, not user mistakes.
+// E07-T04, E07-T06); the filters above make most of them races, not user
+// mistakes.
 const toInviteStatusError = (error: PostgrestError): unknown => {
   switch (error.message) {
     case "session_owner_cannot_leave":
@@ -361,7 +368,10 @@ const toInviteStatusError = (error: PostgrestError): unknown => {
       return new AppError(ErrorCode.FORBIDDEN, { cause: error });
     case "session_invite_status_transition_invalid":
     case "session_invitation_closed":
+    case "session_cancelled_read_only":
       return new AppError(ErrorCode.CONFLICT, { cause: error });
+    case "session_locked":
+      return new AppError(ErrorCode.LOCKED, { cause: error });
     default:
       return error;
   }

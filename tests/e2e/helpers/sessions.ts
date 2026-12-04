@@ -66,6 +66,11 @@ type SessionsToCreate = {
   title?: string;
   /** Invited (not yet answered) to every session. */
   invitee?: Pick<TestUser, "email">;
+  /**
+   * Backdates `completed_at` of completed sessions (E07-T06: 8 days ago is
+   * locked, 6 days ago still editable).
+   */
+  completedAt?: Date;
 };
 
 const INITIAL_STATUS = {
@@ -88,6 +93,7 @@ export async function createSessionsFor({
   count = 1,
   title,
   invitee,
+  completedAt,
 }: SessionsToCreate): Promise<string[]> {
   const [[ownerId], [inviteeId]] = await Promise.all([
     readUserIds([owner]),
@@ -115,6 +121,14 @@ export async function createSessionsFor({
       .update({ status })
       .in("id", ids);
     if (updateError) throw updateError;
+  }
+  if (completedAt !== undefined) {
+    // A plain timestamp update doesn't go through the status transition.
+    const { error: backdateError } = await supabase
+      .from("gym_sessions")
+      .update({ completed_at: completedAt.toISOString() })
+      .in("id", ids);
+    if (backdateError) throw backdateError;
   }
   if (inviteeId !== undefined) {
     const { error: inviteError } = await supabase

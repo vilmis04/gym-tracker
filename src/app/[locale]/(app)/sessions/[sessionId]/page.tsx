@@ -34,7 +34,9 @@ export function generateMetadata() {
  * users (E07-T04, planned / running sessions), the cancelled banner (a
  * cancelled session is read-only), **Start session** on phones for a
  * planned session, a completed session's summary (until E09-T02's summary
- * screen), and the exercises placeholder (E08).
+ * screen), and the exercises placeholder (E08). A session past its 7-day
+ * edit window is locked (E07-T06, `isEditable`): "Locked · completed
+ * {date}" in the header, no edit controls, no Reopen.
  *
  * Only accepted and invited participants can open it (RLS). Someone who
  * declined, left or was removed is sent to the Sessions page (the
@@ -66,8 +68,7 @@ export default async function SessionPage({
 
   const { viewer, status } = session;
   const isOpen = status === "planned" || status === "active";
-  const canEditDetails =
-    viewer.isOwner && (isOpen || session.isWithinEditWindow);
+  const canEditDetails = viewer.isOwner && session.isEditable;
   const [buddies, recentLocations] = await Promise.all([
     viewer.isOwner && isOpen
       ? getBuddiesOverview().then((overview) => overview.buddies)
