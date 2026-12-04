@@ -65,6 +65,7 @@ const renderContent = ({
     <BuddiesPageContent
       incomingRequests={incomingRequests}
       outgoingRequests={outgoingRequests}
+      inviteCode={null}
       buddies={buddies}
     />,
     { locale },
@@ -187,6 +188,7 @@ describe("BuddiesPageContent", () => {
       <BuddiesPageContent
         incomingRequests={[]}
         outgoingRequests={[]}
+        inviteCode={null}
         buddies={[
           { ...ONA_BUDDY, connectionId: TOMAS_REQUEST.connectionId },
           ONA_BUDDY,

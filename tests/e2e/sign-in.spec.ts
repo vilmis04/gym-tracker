@@ -34,6 +34,16 @@ test.describe("signed out", () => {
     expect(getReturnPath(page)).toBe("/en/settings");
   });
 
+  test("a scanned buddy invite link sends to sign-in, keeping the invite to return to", async ({
+    page,
+  }) => {
+    // E05-T05: the QR code's link, opened on a phone that isn't signed in.
+    await page.goto("/lt/buddies/add/BH_3QjV5ihkxm2r5");
+
+    await expect(page).toHaveURL(/\/lt\/sign-in\?/);
+    expect(getReturnPath(page)).toBe("/lt/buddies/add/BH_3QjV5ihkxm2r5");
+  });
+
   test("without Clerk keys, sign-in says it isn't available", async ({
     page,
   }) => {

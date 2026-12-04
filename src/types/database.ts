@@ -125,6 +125,23 @@ export type Database = {
         Returns: undefined;
       };
       f_unaccent: { Args: { value: string }; Returns: string };
+      find_user_by_invite_code: {
+        Args: { code: string };
+        Returns: {
+          avatar_url: string;
+          display_name: string;
+          id: string;
+          relation: Database["public"]["Enums"]["buddy_relation"];
+        }[];
+      };
+      generate_invite_code: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      regenerate_invite_code: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
       search_users: {
         Args: { query: string };
         Returns: {

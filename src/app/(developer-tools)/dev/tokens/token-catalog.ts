@@ -148,6 +148,21 @@ export const COLOR_GROUPS: ColorGroup[] = [
     ],
   },
   {
+    title: "QR code",
+    swatches: [
+      {
+        token: "qr-background",
+        className: "bg-qr-background text-qr-foreground",
+        usage: "Invite QR tile, light in both themes",
+      },
+      {
+        token: "qr-foreground",
+        className: "bg-qr-foreground text-qr-background",
+        usage: "Invite QR modules, dark in both themes",
+      },
+    ],
+  },
+  {
     title: "Charts",
     swatches: [
       {

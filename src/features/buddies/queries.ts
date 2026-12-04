@@ -5,9 +5,18 @@ import { z } from "zod";
 import { getSignedInUserId } from "@/lib/auth/get-signed-in-user-id";
 import { createServerClient } from "@/lib/supabase/server";
 
-import { buddyConnectionRowSchema } from "./schemas";
+import {
+  buddyConnectionRowSchema,
+  inviteCodeSchema,
+  userSearchRowSchema,
+} from "./schemas";
 
-import type { BuddiesOverview, BuddyRequest, Buddy } from "./buddies.types";
+import type {
+  BuddiesOverview,
+  BuddyInvite,
+  BuddyRequest,
+  Buddy,
+} from "./buddies.types";
 
 /**
  * The signed-in user's pending requests (both directions) and buddies for
@@ -89,6 +98,36 @@ export async function countIncomingBuddyRequests(): Promise<number> {
     throw new Error("Could not count buddy requests", { cause: error });
   return count ?? 0;
 }
+
+/**
+ * Who the invite link with `code` belongs to (E05-T05), for the invite page
+ * `/{locale}/buddies/add/{code}`: the `find_user_by_invite_code` RPC
+ * (strangers' profiles are hidden by RLS) returns their name, photo and
+ * relation to the signed-in user, never the email. A malformed code is
+ * `invalid` without asking the database, and so is an unknown or
+ * regenerated one. Signed out it is `invalid` too, though the proxy sends
+ * signed-out visitors to sign-in before the page renders.
+ *
+ * @throws {Error} When Supabase fails or the row has an unexpected shape.
+ */
+export async function getBuddyInvite(code: string): Promise<BuddyInvite> {
+  const parsedCode = inviteCodeSchema.safeParse(code);
+  if (!parsedCode.success) return INVALID_INVITE;
+  const userId = await getSignedInUserId();
+  if (!userId) return INVALID_INVITE;
+
+  const { data, error } = await createServerClient()
+    .rpc("find_user_by_invite_code", { code: parsedCode.data })
+    .maybeSingle();
+  if (error) throw new Error("Could not read the invite", { cause: error });
+  if (!data) return INVALID_INVITE;
+
+  const inviter = userSearchRowSchema.parse(data);
+  if (inviter.id === userId) return { status: "own" };
+  return { status: "found", inviter };
+}
+
+const INVALID_INVITE: BuddyInvite = { status: "invalid" };
 
 const EMPTY_OVERVIEW: BuddiesOverview = {
   incomingRequests: [],
