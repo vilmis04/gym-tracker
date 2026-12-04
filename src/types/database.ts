@@ -68,6 +68,54 @@ export type Database = {
         };
         Relationships: [];
       };
+      gym_sessions: {
+        Row: {
+          completed_at: string | null;
+          created_at: string;
+          id: string;
+          location: string | null;
+          owner_id: string;
+          scheduled_at: string;
+          started_at: string | null;
+          status: Database["public"]["Enums"]["gym_session_status"];
+          title: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          completed_at?: string | null;
+          created_at?: string;
+          id?: string;
+          location?: string | null;
+          owner_id?: string;
+          scheduled_at?: string;
+          started_at?: string | null;
+          status?: Database["public"]["Enums"]["gym_session_status"];
+          title?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          completed_at?: string | null;
+          created_at?: string;
+          id?: string;
+          location?: string | null;
+          owner_id?: string;
+          scheduled_at?: string;
+          started_at?: string | null;
+          status?: Database["public"]["Enums"]["gym_session_status"];
+          title?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "gym_sessions_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       profiles: {
         Row: {
           avatar_url: string | null;
@@ -111,6 +159,59 @@ export type Database = {
         };
         Relationships: [];
       };
+      session_participants: {
+        Row: {
+          created_at: string;
+          invite_status: Database["public"]["Enums"]["session_invite_status"];
+          invited_by: string | null;
+          responded_at: string | null;
+          role: Database["public"]["Enums"]["session_participant_role"];
+          session_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          invite_status?: Database["public"]["Enums"]["session_invite_status"];
+          invited_by?: string | null;
+          responded_at?: string | null;
+          role?: Database["public"]["Enums"]["session_participant_role"];
+          session_id: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          invite_status?: Database["public"]["Enums"]["session_invite_status"];
+          invited_by?: string | null;
+          responded_at?: string | null;
+          role?: Database["public"]["Enums"]["session_participant_role"];
+          session_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "session_participants_invited_by_fkey";
+            columns: ["invited_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "session_participants_session_id_fkey";
+            columns: ["session_id"];
+            isOneToOne: false;
+            referencedRelation: "gym_sessions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "session_participants_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -118,6 +219,10 @@ export type Database = {
     Functions: {
       are_buddies: {
         Args: { first_user_id: string; second_user_id: string };
+        Returns: boolean;
+      };
+      can_view_session: {
+        Args: { target_session_id: string };
         Returns: boolean;
       };
       delete_profile_from_clerk: {
@@ -137,6 +242,14 @@ export type Database = {
       generate_invite_code: {
         Args: Record<PropertyKey, never>;
         Returns: string;
+      };
+      is_session_member: {
+        Args: { target_session_id: string; target_user_id: string };
+        Returns: boolean;
+      };
+      is_within_session_edit_window: {
+        Args: { session_completed_at: string };
+        Returns: boolean;
       };
       regenerate_invite_code: {
         Args: Record<PropertyKey, never>;
@@ -170,6 +283,10 @@ export type Database = {
     Enums: {
       buddy_connection_status: "pending" | "accepted" | "declined";
       buddy_relation: "none" | "pending_out" | "pending_in" | "buddy";
+      gym_session_status: "planned" | "active" | "completed" | "cancelled";
+      session_invite_status:
+        "invited" | "accepted" | "declined" | "left" | "removed";
+      session_participant_role: "owner" | "participant";
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -299,6 +416,15 @@ export const Constants = {
     Enums: {
       buddy_connection_status: ["pending", "accepted", "declined"],
       buddy_relation: ["none", "pending_out", "pending_in", "buddy"],
+      gym_session_status: ["planned", "active", "completed", "cancelled"],
+      session_invite_status: [
+        "invited",
+        "accepted",
+        "declined",
+        "left",
+        "removed",
+      ],
+      session_participant_role: ["owner", "participant"],
     },
   },
 } as const;
