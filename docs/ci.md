@@ -69,6 +69,7 @@ None are required today. Optional, set under **Settings → Secrets and variable
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | secret   | e2e     | Clerk **dev** instance publishable key — enables the signed-in e2e specs   |
 | `CLERK_SECRET_KEY`                  | secret   | e2e     | Clerk **dev** instance secret key (never production; `clerkSetup()` refuses it) |
 | `E2E_CLERK_USER_EMAIL`              | variable | e2e     | Override the e2e test user (default `e2e-user+clerk_test@example.com`)    |
+| `E2E_CLERK_BUDDY_USER_EMAIL`        | variable | e2e     | Override the second e2e user of `buddies.spec.ts` (default `e2e-buddy+clerk_test@example.com`); the spec also needs Supabase variables the CI e2e job doesn't set yet, so it is skipped there |
 
 No Sentry secret is used in CI: PR builds never upload source maps (that happens in the Coolify build, with `SENTRY_AUTH_TOKEN` as a build secret; [deployment.md → Variables](deployment.md#6-variables)).
 

@@ -1,0 +1,301 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { AccountContext } from "@/components/common/auth/account-context";
+import type { Account } from "@/components/common/auth/auth.types";
+import { showToast } from "@/components/ui/toast";
+import type { Locale } from "@/lib/i18n/i18n.types";
+import { renderWithIntl } from "@tests/helpers/render-with-intl";
+import { createTestAccount } from "@tests/helpers/test-account";
+
+import { AddBuddyButton } from "./add-buddy-button";
+import {
+  acceptBuddyRequest,
+  cancelBuddyRequest,
+  sendBuddyRequest,
+} from "../actions";
+import { searchUsers } from "../search-users";
+
+import type { BuddyRelation, UserSearchResult } from "../buddies.types";
+
+vi.mock("../actions", () => ({
+  sendBuddyRequest: vi.fn(),
+  acceptBuddyRequest: vi.fn(),
+  cancelBuddyRequest: vi.fn(),
+}));
+vi.mock(import("../search-users"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  searchUsers: vi.fn(),
+}));
+vi.mock("@/components/common/auth/use-supabase-browser-client", () => ({
+  useSupabaseBrowserClient: () => SUPABASE_CLIENT,
+}));
+vi.mock(import("@/components/ui/toast"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  showToast: vi.fn(),
+}));
+
+const SUPABASE_CLIENT = {};
+
+const createResult = (relation: BuddyRelation): UserSearchResult => ({
+  id: "user_tomas",
+  displayName: "Tomas Žukauskas",
+  avatarUrl: null,
+  relation,
+});
+
+const openSheet = async ({
+  locale = "en",
+  account = createTestAccount(),
+}: { locale?: Locale; account?: Account | null } = {}) => {
+  const user = userEvent.setup();
+  renderWithIntl(
+    <AccountContext value={account}>
+      <AddBuddyButton />
+    </AccountContext>,
+    { locale },
+  );
+  const addBuddy = { en: "Add buddy", lt: "Pridėti draugą" }[locale];
+  await user.click(screen.getByRole("button", { name: addBuddy }));
+  return user;
+};
+
+/** Opens the sheet and searches for Tomas, who has `relation` to the user. */
+const findTomas = async (relation: BuddyRelation) => {
+  vi.mocked(searchUsers).mockResolvedValue([createResult(relation)]);
+  const user = await openSheet();
+  await user.type(screen.getByRole("searchbox"), "tomas");
+  const results = await screen.findByRole("list", { name: "People found" });
+  return { user, row: within(results).getByRole("listitem") };
+};
+
+describe("AddBuddyButton", () => {
+  beforeEach(() => {
+    vi.mocked(searchUsers).mockResolvedValue([]);
+  });
+
+  it("opens the sheet with the focused search field, its hint and a calm idle state", async () => {
+    await openSheet({ locale: "lt" });
+
+    const dialog = screen.getByRole("dialog", { name: "Pridėti draugą" });
+    const field = within(dialog).getByRole("searchbox", {
+      name: "El. paštas arba vardas",
+    });
+    expect(field).toHaveFocus();
+    expect(field).toHaveAccessibleDescription(
+      "Ieškokite pagal visą el. pašto adresą arba vardą",
+    );
+    expect(
+      within(dialog).getByText(
+        "Raskite draugus, kurie jau naudojasi Gym Tracker.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("doesn't search fewer than 3 characters or before the user is loaded", async () => {
+    const user = await openSheet({ account: null });
+
+    await user.type(screen.getByRole("searchbox"), "tomas");
+    await user.clear(screen.getByRole("searchbox"));
+    await user.type(screen.getByRole("searchbox"), "to");
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    expect(searchUsers).not.toHaveBeenCalled();
+  });
+
+  it("searches the trimmed query once typing pauses, showing loading meanwhile", async () => {
+    let resolveSearch = (_users: UserSearchResult[]) => {};
+    vi.mocked(searchUsers).mockReturnValue(
+      new Promise((resolve) => {
+        resolveSearch = resolve;
+      }),
+    );
+    const user = await openSheet();
+
+    await user.type(screen.getByRole("searchbox"), " ruta@example.com ");
+
+    expect(screen.getByRole("status")).toHaveTextContent("Loading");
+    await waitFor(() => expect(searchUsers).toHaveBeenCalledOnce());
+    expect(searchUsers).toHaveBeenCalledWith(
+      SUPABASE_CLIENT,
+      "ruta@example.com",
+      { signal: expect.any(AbortSignal) },
+    );
+    resolveSearch([createResult("none")]);
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "1 person found",
+    );
+  });
+
+  it("shows a translated no-result state", async () => {
+    const user = await openSheet();
+
+    await user.type(screen.getByRole("searchbox"), "nobody");
+
+    const noResults = "No one found. Check the email or try another name.";
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(noResults),
+    );
+    // Shown as an empty state; the status repeats it for screen readers.
+    expect(
+      screen.getByText(noResults, { selector: "p:not([role=status])" }),
+    ).toBeVisible();
+  });
+
+  it("shows an error with Try again, which searches again", async () => {
+    vi.mocked(searchUsers)
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue([createResult("none")]);
+    const user = await openSheet();
+    await user.type(screen.getByRole("searchbox"), "tomas");
+
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+
+    expect(
+      await screen.findByRole("list", { name: "People found" }),
+    ).toBeVisible();
+    expect(searchUsers).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["none", "Send request to Tomas Žukauskas"],
+    ["pending_in", "Accept request from Tomas Žukauskas"],
+    ["pending_out", "Cancel request to Tomas Žukauskas"],
+  ] as const)(
+    "shows the action for the relation %s",
+    async (relation, actionName) => {
+      const { row } = await findTomas(relation);
+
+      expect(within(row).getByRole("button")).toHaveAccessibleName(actionName);
+    },
+  );
+
+  it("shows buddies and requested as status text", async () => {
+    const { row } = await findTomas("buddy");
+
+    expect(within(row).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(row).getByText("Buddies")).toBeVisible();
+  });
+
+  it("sends a request, then shows Requested with cancel at once", async () => {
+    vi.mocked(sendBuddyRequest).mockResolvedValue({
+      ok: true,
+      data: { status: "requested" },
+    });
+    const { user, row } = await findTomas("none");
+
+    await user.click(within(row).getByRole("button", { name: /Send request/ }));
+
+    expect(sendBuddyRequest).toHaveBeenCalledWith({ userId: "user_tomas" });
+    expect(within(row).getByText("Requested")).toBeVisible();
+    expect(
+      within(row).getByRole("button", {
+        name: "Cancel request to Tomas Žukauskas",
+      }),
+    ).toHaveFocus();
+    expect(showToast).toHaveBeenCalledWith("Request sent to Tomas Žukauskas");
+  });
+
+  it("becomes buddies at once when Tomas had already asked", async () => {
+    vi.mocked(sendBuddyRequest).mockResolvedValue({
+      ok: true,
+      data: { status: "became_buddies" },
+    });
+    const { user, row } = await findTomas("none");
+
+    await user.click(within(row).getByRole("button", { name: /Send request/ }));
+
+    expect(within(row).getByText("Buddies")).toHaveFocus();
+    expect(showToast).toHaveBeenCalledWith(
+      "You and Tomas Žukauskas are now gym buddies",
+    );
+  });
+
+  it("says when a declined request can be sent again", async () => {
+    vi.mocked(sendBuddyRequest).mockResolvedValue({
+      ok: true,
+      data: { status: "cooldown", allowedAt: "2026-12-24T08:00:00Z" },
+    });
+    const { user, row } = await findTomas("none");
+
+    await user.click(within(row).getByRole("button", { name: /Send request/ }));
+
+    expect(showToast).toHaveBeenCalledWith(
+      "You can’t send Tomas Žukauskas a request yet",
+      { description: "You can send a new one from December 24, 2026." },
+    );
+    expect(
+      within(row).getByRole("button", { name: /Send request/ }),
+    ).toBeVisible();
+  });
+
+  it("accepts Tomas's request", async () => {
+    vi.mocked(acceptBuddyRequest).mockResolvedValue({
+      ok: true,
+      data: undefined,
+    });
+    const { user, row } = await findTomas("pending_in");
+
+    await user.click(within(row).getByRole("button", { name: /Accept/ }));
+
+    expect(acceptBuddyRequest).toHaveBeenCalledWith({ userId: "user_tomas" });
+    expect(within(row).getByText("Buddies")).toBeVisible();
+    expect(within(row).queryByText("Wants to be your gym buddy")).toBeNull();
+  });
+
+  it("cancels a sent request", async () => {
+    vi.mocked(cancelBuddyRequest).mockResolvedValue({
+      ok: true,
+      data: undefined,
+    });
+    const { user, row } = await findTomas("pending_out");
+
+    await user.click(within(row).getByRole("button", { name: /Cancel/ }));
+
+    expect(cancelBuddyRequest).toHaveBeenCalledWith({ userId: "user_tomas" });
+    expect(
+      within(row).getByRole("button", { name: /Send request/ }),
+    ).toHaveFocus();
+    expect(showToast).toHaveBeenCalledWith(
+      "Request to Tomas Žukauskas cancelled",
+    );
+  });
+
+  it("reloads the results when the request changed meanwhile", async () => {
+    vi.mocked(acceptBuddyRequest).mockResolvedValue({
+      ok: false,
+      error: "NOT_FOUND",
+    });
+    const { user, row } = await findTomas("pending_in");
+    vi.mocked(searchUsers).mockResolvedValue([createResult("none")]);
+
+    await user.click(within(row).getByRole("button", { name: /Accept/ }));
+
+    expect(showToast).toHaveBeenCalledWith(
+      "This request has changed. The list is up to date now.",
+    );
+    expect(
+      await within(row).findByRole("button", { name: /Send request/ }),
+    ).toBeVisible();
+  });
+
+  it.each([
+    ["a failed action", { ok: false, error: "UNKNOWN" } as const],
+    ["an action that throws", new Error("offline")],
+  ])("shows a translated error for %s", async (_case, outcome) => {
+    if (outcome instanceof Error)
+      vi.mocked(sendBuddyRequest).mockRejectedValue(outcome);
+    else vi.mocked(sendBuddyRequest).mockResolvedValue(outcome);
+    const { user, row } = await findTomas("none");
+
+    await user.click(within(row).getByRole("button", { name: /Send request/ }));
+
+    expect(showToast).toHaveBeenCalledWith(
+      "Something went wrong. Please try again.",
+    );
+    expect(
+      within(row).getByRole("button", { name: /Send request/ }),
+    ).toBeVisible();
+  });
+});

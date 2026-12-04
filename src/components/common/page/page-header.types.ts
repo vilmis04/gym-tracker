@@ -1,3 +1,5 @@
+import { type ReactNode } from "react";
+
 export interface PageHeaderProps {
   /** The page's `<h1>`. */
   title: string;
@@ -7,4 +9,9 @@ export interface PageHeaderProps {
    * works when the page was opened directly.
    */
   backHref?: string;
+  /**
+   * The page's main action, next to the avatar menu, e.g. the Buddies
+   * page's round "Add buddy" button (E05-T02).
+   */
+  action?: ReactNode;
 }

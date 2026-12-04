@@ -62,7 +62,31 @@
     "emptyState": "Čia matysite kiekvieno pratimo pažangą."
   },
   "buddies": {
-    "emptyState": "Čia matysite savo treniruočių draugus ir draugystės kvietimus."
+    "emptyState": "Čia matysite savo treniruočių draugus ir draugystės kvietimus.",
+    "addBuddy": "Pridėti draugą",
+    "searchLabel": "El. paštas arba vardas",
+    "searchHint": "Ieškokite pagal visą el. pašto adresą arba vardą",
+    "searchIdle": "Raskite draugus, kurie jau naudojasi Gym Tracker.",
+    "searchResults": "Rasti žmonės",
+    "searchResultCount": "{count, plural, one {Rastas # žmogus} few {Rasti # žmonės} many {Rasta # žmogaus} other {Rasta # žmonių}}",
+    "searchNoResults": "Nieko neradome. Patikrinkite el. paštą arba bandykite kitą vardą.",
+    "searchFailed": "Šiuo metu nepavyko ieškoti. Patikrinkite ryšį ir bandykite dar kartą.",
+    "wantsToBeBuddy": "Nori būti jūsų treniruočių draugas",
+    "sendRequest": "Siųsti kvietimą",
+    "sendRequestTo": "Siųsti kvietimą: {name}",
+    "requested": "Išsiųsta",
+    "cancelRequestTo": "Atšaukti kvietimą: {name}",
+    "accept": "Priimti",
+    "acceptRequestFrom": "Priimti kvietimą: {name}",
+    "buddies": "Draugai",
+    "requestSent": "Kvietimas išsiųstas: {name}",
+    "becameBuddies": "Jūs ir {name} dabar treniruočių draugai",
+    "alreadyRequested": "Kvietimas jau išsiųstas: {name}",
+    "alreadyBuddies": "Jūs ir {name} jau treniruočių draugai",
+    "requestCancelled": "Kvietimas atšauktas: {name}",
+    "requestCooldown": "Kvietimo dar negalima siųsti: {name}",
+    "requestCooldownUntil": "Naują galėsite siųsti nuo {date}.",
+    "requestOutdated": "Šis kvietimas pasikeitė. Sąrašas atnaujintas."
   },
   "settings": {
     "accountTitle": "Paskyra",
