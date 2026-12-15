@@ -1,0 +1,88 @@
+package routes
+
+import (
+	"net/http"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/config"
+	"go.laravel.com/routing"
+	"go.laravel.com/web"
+
+	"app/handlers/buddies"
+	"app/handlers/buddyrequests"
+	"app/handlers/devtools"
+	"app/handlers/home"
+	"app/handlers/invites"
+	"app/handlers/landing"
+	"app/handlers/preferences"
+	"app/handlers/sections"
+	"app/handlers/settings"
+	"app/handlers/signin"
+	"app/handlers/sociallogin"
+	"app/support/localization"
+)
+
+func Web(route *routing.Router, cfg *config.Config) {
+	route.Get("/", localization.RedirectToLocalized)
+	// The names the auth middleware redirect to; they open in the visitor's language.
+	route.Get("/sign-in", localization.RedirectToLocalized).Name("login")
+	route.Get("/dashboard", localization.RedirectToLocalized).Name("dashboard")
+
+	route.Get("/auth/google/redirect", sociallogin.Redirect).Name("google.redirect")
+	route.Get("/auth/google/callback", sociallogin.Callback)
+	route.Middleware(auth.Authenticate{}).Post("/sign-out", signin.Destroy).Name("sign-out")
+
+	actions(route.Prefix("/actions").Middleware(auth.Authenticate{}))
+
+	route.Prefix("/dev").Middleware(devtools.DevPages{}).Group(func(dev *routing.Router) {
+		dev.Get("/tokens", devtools.Tokens)
+		dev.Get("/ui", devtools.UI)
+		dev.Get("/format", devtools.Format)
+	})
+	route.Get("/dev/sign-in", devtools.SignIn)
+	route.Get("/debug/error", devtools.TestError)
+
+	// One prefix per language: a {locale} wildcard would overlap other
+	// first segments, such as /storage.
+	for _, locale := range localization.Locales {
+		pages(route.Prefix("/" + locale).Middleware(localization.Localized{}))
+	}
+
+	route.Fallback(localization.RedirectToLocalized)
+}
+
+// pages are the pages of one language, under /lt or /en.
+func pages(localized *routing.Router) {
+	guest := localized.Middleware(auth.RedirectIfAuthenticated{})
+	guest.Get("/", landing.Show)
+	guest.Get("/sign-in", signin.Show)
+
+	app := localized.Middleware(auth.Authenticate{})
+	app.Get("/dashboard", home.Show)
+	app.Get("/sessions", sections.Sessions)
+	app.Get("/progress", sections.Progress)
+	app.Get("/buddies", buddies.Index)
+	app.Get("/buddies/add/{code}", invites.Show)
+	app.Get("/settings", settings.Show)
+
+	localized.Fallback(notFound)
+}
+
+// actions are the JSON endpoints the signed-in pages fetch (support/result).
+func actions(route *routing.Router) {
+	route.Patch("/preferences", preferences.Update)
+
+	route.Get("/buddies/search", buddies.Search)
+	route.Post("/buddies/invite-code", buddies.RegenerateInviteCode)
+	route.Delete("/buddies/{connection}", buddies.Destroy).Where("connection", routing.UUID)
+
+	requests := route.Prefix("/buddies/requests/{user}").Where("user", routing.Number)
+	requests.Post("/", buddyrequests.Store)
+	requests.Delete("/", buddyrequests.Destroy)
+	requests.Post("/accept", buddyrequests.Accept)
+	requests.Post("/decline", buddyrequests.Decline)
+}
+
+func notFound(*web.Request) *web.Response {
+	return web.Abort(http.StatusNotFound)
+}
