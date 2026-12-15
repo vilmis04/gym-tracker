@@ -42,6 +42,18 @@ func Format(r *web.Request) *web.Response {
 	return render(r, "Dev/Format", "Formatting samples")
 }
 
+// OpenGraphImage renders the landing page's link preview image in
+// {locale}, which `npm run og:images` screenshots into public/.
+func OpenGraphImage(r *web.Request) *web.Response {
+	locale := r.PathValue("locale")
+	if !localization.IsLocale(locale) {
+		return web.Abort(http.StatusNotFound)
+	}
+	head.Merge(r, head.Head{Title: "Open Graph image", Robots: "noindex"})
+
+	return inertia.Render("Dev/OpenGraph", inertia.Props{"locale": locale})
+}
+
 // TestError checks error tracking, off unless ENABLE_TEST_ERROR_PAGE is set:
 // ?throw=server fails on the server, the page's button in the browser. Both
 // messages contain a fake email address, so the event shows that scrubbing

@@ -1,8 +1,6 @@
-"use client";
-
 import { X } from "lucide-react";
-import { useTranslations } from "next-intl";
 import { type KeyboardEvent } from "react";
+import { useTranslations } from "use-intl";
 
 import { cn } from "@/lib/utils/cn";
 

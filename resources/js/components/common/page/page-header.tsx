@@ -1,8 +1,6 @@
-"use client";
-
+import { Link } from "@inertiajs/react";
 import { ChevronLeft } from "lucide-react";
-import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useTranslations } from "use-intl";
 
 import { AccountMenu } from "@/components/common/app-shell/account-menu";
 import { Button } from "@/components/ui/button";

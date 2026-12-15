@@ -2,82 +2,70 @@ import { describe, expect, it } from "vitest";
 
 import { getBuddyNotification } from "./buddy-notifications";
 
-const ME = "user_me";
-const OTHER = "user_jonas";
-const CONNECTION_ID = "5381f78e-c7b7-4621-8a36-09447f856845";
+const ME = "1";
+const OTHER = "2";
+const CONNECTION_ID = "0193b1c2-5f3e-7a1b-9c2d-3e4f5a6b7c8d";
 
-// A change as Supabase Realtime delivers it (local stack, E05-T06).
-const createChange = (
-  eventType: "INSERT" | "UPDATE",
-  row: Partial<Record<string, string | null>>,
-) => ({
-  schema: "public",
-  table: "buddy_connections",
-  commit_timestamp: "2026-12-03T11:38:42.178Z",
-  eventType,
-  new: {
-    id: CONNECTION_ID,
-    requester_id: OTHER,
-    addressee_id: ME,
-    status: "pending",
-    created_at: "2026-12-03T11:38:42.17608+00:00",
-    responded_at: null,
-    ...row,
-  },
-  old: {},
-  errors: null,
+// A BuddyConnectionChanged broadcast as Echo delivers it (events/buddies.go).
+const createChange = (change: Record<string, unknown> = {}) => ({
+  connectionId: CONNECTION_ID,
+  requesterId: OTHER,
+  addresseeId: ME,
+  requesterName: "Jonas Jonaitis",
+  addresseeName: "Test User",
+  status: "pending",
+  deleted: false,
+  createdAt: "2026-12-03T11:38:42.17608Z",
+  respondedAt: null,
+  ...change,
 });
 
 describe("getBuddyNotification", () => {
   it("tells the addressee about a new request", () => {
-    expect(getBuddyNotification(createChange("INSERT", {}), ME)).toEqual({
+    expect(getBuddyNotification(createChange(), ME)).toEqual({
       type: "request_received",
-      otherUserId: OTHER,
-      key: `${CONNECTION_ID}:pending:2026-12-03T11:38:42.17608+00:00`,
+      otherUserName: "Jonas Jonaitis",
+      key: `${CONNECTION_ID}:pending:2026-12-03T11:38:42.17608Z`,
     });
   });
 
   it("tells the addressee about a request sent again after a decline, with a new key", () => {
-    const first = getBuddyNotification(createChange("INSERT", {}), ME);
+    const first = getBuddyNotification(createChange(), ME);
     const again = getBuddyNotification(
-      createChange("UPDATE", { created_at: "2027-01-10T08:00:00+00:00" }),
+      createChange({ createdAt: "2027-01-10T08:00:00Z" }),
       ME,
     );
 
-    expect(again).toMatchObject({
-      type: "request_received",
-      otherUserId: OTHER,
-    });
+    expect(again).toMatchObject({ type: "request_received" });
     expect(again?.key).not.toBe(first?.key);
   });
 
   it("tells the requester their request was accepted", () => {
-    const change = createChange("UPDATE", {
-      requester_id: ME,
-      addressee_id: OTHER,
+    const change = createChange({
+      requesterId: ME,
+      addresseeId: OTHER,
+      requesterName: "Test User",
+      addresseeName: "Jonas Jonaitis",
       status: "accepted",
-      responded_at: "2026-12-03T11:38:43.688167+00:00",
+      respondedAt: "2026-12-03T11:38:43.688167Z",
     });
 
     expect(getBuddyNotification(change, ME)).toEqual({
       type: "request_accepted",
-      otherUserId: OTHER,
-      key: `${CONNECTION_ID}:accepted:2026-12-03T11:38:43.688167+00:00`,
+      otherUserName: "Jonas Jonaitis",
+      key: `${CONNECTION_ID}:accepted:2026-12-03T11:38:43.688167Z`,
     });
   });
 
   it("tells the user nothing about their own actions", () => {
-    const sent = createChange("INSERT", {
-      requester_id: ME,
-      addressee_id: OTHER,
-    });
-    const accepted = createChange("UPDATE", {
+    const sent = createChange({ requesterId: ME, addresseeId: OTHER });
+    const accepted = createChange({
       status: "accepted",
-      responded_at: "2026-12-03T11:38:43+00:00",
+      respondedAt: "2026-12-03T11:38:43Z",
     });
-    const declined = createChange("UPDATE", {
+    const declined = createChange({
       status: "declined",
-      responded_at: "2026-12-03T11:38:43+00:00",
+      respondedAt: "2026-12-03T11:38:43Z",
     });
 
     expect(getBuddyNotification(sent, ME)).toBeNull();
@@ -85,41 +73,27 @@ describe("getBuddyNotification", () => {
     expect(getBuddyNotification(declined, ME)).toBeNull();
   });
 
-  it("tells the requester nothing when their request is declined", () => {
-    const change = createChange("UPDATE", {
-      requester_id: ME,
-      addressee_id: OTHER,
+  it("tells the requester nothing about a decline or a removal", () => {
+    const declined = createChange({
+      requesterId: ME,
+      addresseeId: OTHER,
       status: "declined",
-      responded_at: "2026-12-03T11:38:43+00:00",
+      respondedAt: "2026-12-03T11:38:43Z",
+    });
+    const removed = createChange({
+      requesterId: ME,
+      addresseeId: OTHER,
+      status: "accepted",
+      respondedAt: "2026-12-03T11:38:43Z",
+      deleted: true,
     });
 
-    expect(getBuddyNotification(change, ME)).toBeNull();
+    expect(getBuddyNotification(declined, ME)).toBeNull();
+    expect(getBuddyNotification(removed, ME)).toBeNull();
   });
 
-  it("tells nothing for a deletion (only the id arrives)", () => {
-    const change = {
-      eventType: "DELETE",
-      new: {},
-      old: { id: CONNECTION_ID },
-      errors: null,
-    };
-
-    expect(getBuddyNotification(change, ME)).toBeNull();
-  });
-
-  it("ignores changes that don't parse", () => {
-    const unauthorized = {
-      eventType: "INSERT",
-      new: {},
-      old: {},
-      errors: ["Error 401: Unauthorized"],
-    };
-
-    expect(getBuddyNotification(unauthorized, ME)).toBeNull();
-    expect(
-      getBuddyNotification(createChange("INSERT", { status: "blocked" }), ME),
-    ).toBeNull();
+  it("ignores payloads that don't parse", () => {
+    expect(getBuddyNotification({ status: "pending" }, ME)).toBeNull();
     expect(getBuddyNotification(null, ME)).toBeNull();
-    expect(getBuddyNotification("INSERT", ME)).toBeNull();
   });
 });

@@ -1,11 +1,11 @@
-import { createFormatter } from "next-intl";
+import { createFormatter } from "use-intl";
 
 import { FORMATS } from "./formats";
 
 import type { FormatPresets, FormatPresetsOptions } from "./format.types";
 
 /**
- * The presets behind `useFormat()` and `getFormat()`, on next-intl's
+ * The presets behind `useFormat()`, on use-intl's
  * formatter (which caches its `Intl` formatters, so build this once per
  * locale / time zone, not per item). Negative durations count as 0.
  */

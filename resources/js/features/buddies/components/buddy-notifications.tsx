@@ -1,5 +1,3 @@
-"use client";
-
 import { BuddyConnectionsVersionContext } from "./buddy-connections-version";
 import { useBuddyNotifications } from "./use-buddy-notifications";
 

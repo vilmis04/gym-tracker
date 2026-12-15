@@ -1,4 +1,4 @@
-import { useTranslations } from "next-intl";
+import { useTranslations } from "use-intl";
 
 import { Avatar } from "@/components/ui/avatar";
 import {
@@ -16,9 +16,8 @@ import type { AccountCardProps } from "./settings.types";
 
 /**
  * The settings page's Account section (E04-T04): photo, name and email as
- * plain text, not inputs. They come from Google through Clerk (synced to
- * `profiles`), so they can't be edited here; "Manage account" opens Clerk's
- * account management for the connected Google account and devices.
+ * plain text, not inputs. They come from Google (updated on every sign-in),
+ * so they can't be edited here; "Manage account" opens the Google account.
  */
 export function AccountCard({ name, email, avatarUrl }: AccountCardProps) {
   const translate = useTranslations("settings");

@@ -1,21 +1,14 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { Locale } from "@/lib/i18n/i18n.types";
-import { LOCALE_COOKIE_NAME } from "@/lib/i18n/locales";
+import { stubInertiaPage } from "@tests/helpers/inertia-page";
 import { renderWithIntl } from "@tests/helpers/render-with-intl";
-import { stubAppRouterAt } from "@tests/helpers/stub-app-router";
 
 import { LanguageSwitcher } from "./language-switcher";
 
 import type { OnLocaleChange } from "./language.types";
-
-vi.mock(import("next/navigation"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  usePathname: vi.fn(),
-  useRouter: vi.fn(),
-}));
 
 const renderSwitcher = ({
   locale,
@@ -26,24 +19,18 @@ const renderSwitcher = ({
   url: string;
   onLocaleChange?: OnLocaleChange;
 }) => {
-  const { replace } = stubAppRouterAt(url);
+  const { visit } = stubInertiaPage({ url });
   renderWithIntl(<LanguageSwitcher onLocaleChange={onLocaleChange} />, {
     locale,
   });
-  return { replace };
+  return { visit };
 };
 
-const getLocaleCookie = () =>
-  document.cookie
-    .split("; ")
-    .find((cookie) => cookie.startsWith(`${LOCALE_COOKIE_NAME}=`))
-    ?.split("=")[1];
+// The server remembers the language of the page it serves, so the switch
+// only has to open it.
+const VISIT_OPTIONS = { replace: true, preserveScroll: true };
 
 describe("LanguageSwitcher", () => {
-  beforeEach(() => {
-    document.cookie = `${LOCALE_COOKIE_NAME}=; max-age=0; path=/`;
-  });
-
   it("is a labelled radio group of native names with the current language checked", () => {
     renderSwitcher({ locale: "lt", url: "/lt" });
 
@@ -60,10 +47,10 @@ describe("LanguageSwitcher", () => {
     );
   });
 
-  it("opens the same path and query in the picked language, saves the cookie and calls the save hook", async () => {
+  it("opens the same path and query in the picked language, and calls the save hook", async () => {
     const onLocaleChange = vi.fn<OnLocaleChange>();
     const user = userEvent.setup();
-    const { replace } = renderSwitcher({
+    const { visit } = renderSwitcher({
       locale: "lt",
       url: "/lt/sessions/123?tab=x",
       onLocaleChange,
@@ -71,36 +58,40 @@ describe("LanguageSwitcher", () => {
 
     await user.click(screen.getByRole("radio", { name: "English" }));
 
-    expect(replace).toHaveBeenCalledExactlyOnceWith("/en/sessions/123?tab=x");
-    expect(getLocaleCookie()).toBe("en");
+    expect(visit).toHaveBeenCalledExactlyOnceWith(
+      "/en/sessions/123?tab=x",
+      VISIT_OPTIONS,
+    );
     expect(onLocaleChange).toHaveBeenCalledExactlyOnceWith("en");
   });
 
   it("is operable with the keyboard: Tab focuses the current language, arrows switch", async () => {
     const user = userEvent.setup();
-    const { replace } = renderSwitcher({ locale: "en", url: "/en" });
+    const { visit } = renderSwitcher({ locale: "en", url: "/en" });
 
     await user.tab();
     expect(screen.getByRole("radio", { name: "English" })).toHaveFocus();
     await user.keyboard("{ArrowLeft}");
 
-    expect(replace).toHaveBeenCalledExactlyOnceWith("/lt");
-    expect(getLocaleCookie()).toBe("lt");
+    expect(visit).toHaveBeenCalledExactlyOnceWith("/lt", VISIT_OPTIONS);
   });
 
   it("keeps the query on the landing page", async () => {
     const user = userEvent.setup();
-    const { replace } = renderSwitcher({ locale: "lt", url: "/lt?ref=mail" });
+    const { visit } = renderSwitcher({ locale: "lt", url: "/lt?ref=mail" });
 
     await user.click(screen.getByRole("radio", { name: "English" }));
 
-    expect(replace).toHaveBeenCalledExactlyOnceWith("/en?ref=mail");
+    expect(visit).toHaveBeenCalledExactlyOnceWith(
+      "/en?ref=mail",
+      VISIT_OPTIONS,
+    );
   });
 
   it("does nothing for the current language", async () => {
     const onLocaleChange = vi.fn<OnLocaleChange>();
     const user = userEvent.setup();
-    const { replace } = renderSwitcher({
+    const { visit } = renderSwitcher({
       locale: "en",
       url: "/en/dashboard",
       onLocaleChange,
@@ -108,8 +99,7 @@ describe("LanguageSwitcher", () => {
 
     await user.click(screen.getByRole("radio", { name: "English" }));
 
-    expect(replace).not.toHaveBeenCalled();
+    expect(visit).not.toHaveBeenCalled();
     expect(onLocaleChange).not.toHaveBeenCalled();
-    expect(getLocaleCookie()).toBeUndefined();
   });
 });

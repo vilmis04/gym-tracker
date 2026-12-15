@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useRef, type PointerEvent } from "react";
 
 import type { LongPressHandlers } from "./use-long-press.types";

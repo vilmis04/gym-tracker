@@ -1,8 +1,6 @@
-"use client";
-
 import { Check, Clock, X } from "lucide-react";
-import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslations } from "use-intl";
 
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";

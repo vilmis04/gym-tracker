@@ -1,215 +1,137 @@
-"use server";
-
-import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { withAction } from "@/lib/actions/with-action";
-import { getSignedInUserId } from "@/lib/auth/get-signed-in-user-id";
-import { AppError } from "@/lib/errors";
-import { createServerClient } from "@/lib/supabase/server";
+import { requestJson } from "@/lib/http/request-json";
+import { type Result } from "@/lib/result";
 
 import {
-  buddyActionInputSchema,
-  cooldownEndSchema,
   removeBuddyInputSchema,
+  sendBuddyRequestOutcomeSchema,
+  userIdSchema,
 } from "./schemas";
 
-import type { SendBuddyRequestOutcome } from "./buddies.types";
-import type { PostgrestError } from "@supabase/supabase-js";
+import type {
+  BuddyActionInput,
+  RemoveBuddyInput,
+  SendBuddyRequestOutcome,
+} from "./buddies.types";
 
-// Every action ends with `refresh()` (also when it fails, e.g. a request
-// answered meanwhile): the current page re-renders with the database's
-// state in the same response, so the Buddies page's lists (E05-T03), whose
-// optimistic changes last until then, end up showing the truth.
-
-/**
- * Sends a buddy request to `userId` (E05-T02) with the
- * `send_buddy_request` RPC (E05-T01), which does it atomically per pair: a
- * new request, or, when they had already asked you, accepts theirs, so you
- * become buddies at once. Sending again, or to a buddy, isn't a failure: the
- * outcome says so. A decline is final for 30 days (`cooldown`).
- *
- * - Signed out or without Clerk keys → `UNAUTHORIZED`
- * - Yourself → `VALIDATION`
- * - No such user (profile deleted) → `NOT_FOUND`
- */
-export const sendBuddyRequest = withAction(
-  buddyActionInputSchema,
-  async ({ userId }): Promise<SendBuddyRequestOutcome> => {
-    await requireSignedInUserId();
-    const { data, error } = await createServerClient().rpc(
-      "send_buddy_request",
-      { target_user_id: userId },
-    );
-    refresh();
-    if (error) return toSendBuddyRequestOutcome(error);
-    if (data === "buddy") return { status: "became_buddies" };
-    return { status: "requested" };
-  },
-);
+// The buddy endpoints (routes/web.go → actions). The signed-in user always
+// comes from the session, never from the input. Callers reload the page
+// afterwards (`router.reload()`), so its lists show the database's state.
 
 /**
- * Accepts the pending request `userId` sent you (E05-T02: the search row;
- * E05-T03: the incoming request card). RLS lets only the addressee
- * answer; `responded_at` is set by the database.
+ * Sends a buddy request to `userId`, atomically per pair: a new request,
+ * or, when they had already asked you, accepts theirs, so you become buddies
+ * at once. Sending again, or to a buddy, isn't a failure: the outcome says
+ * so. A decline is final for 30 days (`cooldown`).
  *
  * - Signed out → `UNAUTHORIZED`
- * - No pending request from them (cancelled or answered meanwhile) →
- *   `NOT_FOUND`
+ * - Yourself, or not a user id → `VALIDATION`
+ * - No such user → `NOT_FOUND`
  */
-export const acceptBuddyRequest = withAction(
-  buddyActionInputSchema,
-  async ({ userId }) => {
-    const signedInUserId = await requireSignedInUserId();
-    const { error } = await createServerClient()
-      .from("buddy_connections")
-      .update({ status: "accepted" })
-      .eq("requester_id", userId)
-      .eq("addressee_id", signedInUserId)
-      .eq("status", "pending")
-      // `.single()` turns "no row updated" into PGRST116 → NOT_FOUND.
-      .select("id")
-      .single();
-    refresh();
-    if (error) throw error;
-  },
-);
+export function sendBuddyRequest({
+  userId,
+}: BuddyActionInput): Promise<Result<SendBuddyRequestOutcome>> {
+  return withUserId(userId, (id) =>
+    requestJson({
+      method: "POST",
+      url: buddyRequestUrl(id),
+      schema: sendBuddyRequestOutcomeSchema,
+    }),
+  );
+}
 
 /**
- * Declines the pending request `userId` sent you (E05-T03). The row stays as
- * `declined`: the requester can't ask again for 30 days (E05-T01), and to
- * them it simply disappears from their outgoing list (no reason shown).
- * RLS lets only the addressee answer.
+ * Accepts the pending request `userId` sent you.
  *
- * - Signed out → `UNAUTHORIZED`
- * - No pending request from them (cancelled or answered meanwhile) →
- *   `NOT_FOUND`
+ * - No pending request from them (cancelled or answered meanwhile) → `NOT_FOUND`
  */
-export const declineBuddyRequest = withAction(
-  buddyActionInputSchema,
-  async ({ userId }) => {
-    const signedInUserId = await requireSignedInUserId();
-    const { error } = await createServerClient()
-      .from("buddy_connections")
-      .update({ status: "declined" })
-      .eq("requester_id", userId)
-      .eq("addressee_id", signedInUserId)
-      .eq("status", "pending")
-      .select("id")
-      .single();
-    refresh();
-    if (error) throw error;
-  },
-);
+export function acceptBuddyRequest({
+  userId,
+}: BuddyActionInput): Promise<Result<undefined>> {
+  return withUserId(userId, (id) =>
+    requestJson({
+      method: "POST",
+      url: `${buddyRequestUrl(id)}/accept`,
+      schema: z.undefined(),
+    }),
+  );
+}
 
 /**
- * Cancels the pending request you sent to `userId` (E05-T02: the search row;
- * E05-T03: the outgoing list in the Add-buddy sheet). Deletes the row, so it disappears for
- * both users. Only a `pending` row: an accepted one is removed with "Remove
- * buddy" (E05-T04), and a declined one keeps its cooldown.
+ * Declines the pending request `userId` sent you. They can't ask again for
+ * 30 days, and to them it simply disappears.
  *
- * - Signed out → `UNAUTHORIZED`
+ * - No pending request from them → `NOT_FOUND`
+ */
+export function declineBuddyRequest({
+  userId,
+}: BuddyActionInput): Promise<Result<undefined>> {
+  return withUserId(userId, (id) =>
+    requestJson({
+      method: "POST",
+      url: `${buddyRequestUrl(id)}/decline`,
+      schema: z.undefined(),
+    }),
+  );
+}
+
+/**
+ * Cancels the pending request you sent to `userId`.
+ *
  * - No pending request to them (accepted, declined or cancelled meanwhile)
  *   → `NOT_FOUND`
  */
-export const cancelBuddyRequest = withAction(
-  buddyActionInputSchema,
-  async ({ userId }) => {
-    const signedInUserId = await requireSignedInUserId();
-    const { error } = await createServerClient()
-      .from("buddy_connections")
-      .delete()
-      .eq("requester_id", signedInUserId)
-      .eq("addressee_id", userId)
-      .eq("status", "pending")
-      .select("id")
-      .single();
-    refresh();
-    if (error) throw error;
-  },
-);
+export function cancelBuddyRequest({
+  userId,
+}: BuddyActionInput): Promise<Result<undefined>> {
+  return withUserId(userId, (id) =>
+    requestJson({
+      method: "DELETE",
+      url: buddyRequestUrl(id),
+      schema: z.undefined(),
+    }),
+  );
+}
 
 /**
- * Removes a buddy (E05-T04): deletes the accepted connection, so you
- * disappear from each other's lists. RLS lets either side delete it; only
- * an `accepted` row is touched (a pending one is cancelled or declined
- * instead). Nothing else references the connection, so past shared sessions
- * stay as they are (E07 must keep it that way: membership never depends on
- * a buddy connection once someone has joined).
+ * Removes a buddy. Idempotent: if the connection is already gone, there is
+ * nothing left to remove, which is what the user asked for.
  *
- * Idempotent: if the connection is already gone (the other user removed you
- * first, or it was never yours), there is nothing left to remove, which is
- * what the user asked for, so it succeeds.
- *
- * - Signed out → `UNAUTHORIZED`
  * - Not a connection id → `VALIDATION`
  */
-export const removeBuddy = withAction(
-  removeBuddyInputSchema,
-  async ({ connectionId }) => {
-    await requireSignedInUserId();
-    const { error } = await createServerClient()
-      .from("buddy_connections")
-      .delete()
-      .eq("id", connectionId)
-      .eq("status", "accepted");
-    refresh();
-    if (error) throw error;
-  },
-);
+export async function removeBuddy(
+  input: RemoveBuddyInput,
+): Promise<Result<undefined>> {
+  const parsedInput = removeBuddyInputSchema.safeParse(input);
+  if (!parsedInput.success) return { ok: false, error: "VALIDATION" };
+  return requestJson({
+    method: "DELETE",
+    url: `/actions/buddies/${parsedInput.data.connectionId}`,
+    schema: z.undefined(),
+  });
+}
 
 /**
- * Gives the signed-in user a new invite code (E05-T05) with the
- * `regenerate_invite_code` RPC and returns it: links and QR codes shared
- * before find nobody from now on ("Link no longer valid"). The Add-buddy
- * sheet shows the new link after the `refresh()`.
- *
- * - Signed out → `UNAUTHORIZED`
- * - No profile yet → `NOT_FOUND`
+ * Gives the signed-in user a new invite code and returns it: links and QR
+ * codes shared before find nobody from now on ("Link no longer valid").
  */
-export const regenerateInviteCode = withAction(
-  z.void(),
-  async (): Promise<string> => {
-    await requireSignedInUserId();
-    const { data, error } = await createServerClient().rpc(
-      "regenerate_invite_code",
-    );
-    refresh();
-    if (error?.message === "profile_not_found") throw new AppError("NOT_FOUND");
-    if (error) throw error;
-    return data;
-  },
-);
+export function regenerateInviteCode(): Promise<Result<string>> {
+  return requestJson({
+    method: "POST",
+    url: "/actions/buddies/invite-code",
+    schema: z.string(),
+  });
+}
 
-// The signed-in user comes from the Clerk session, never from the input.
-const requireSignedInUserId = async (): Promise<string> => {
-  const userId = await getSignedInUserId();
-  if (!userId) throw new AppError("UNAUTHORIZED");
-  return userId;
-};
+const buddyRequestUrl = (userId: string) =>
+  `/actions/buddies/requests/${userId}`;
 
-// `send_buddy_request` raises with a stable key as the message (E05-T01).
-const toSendBuddyRequestOutcome = (
-  error: PostgrestError,
-): SendBuddyRequestOutcome => {
-  switch (error.message) {
-    case "buddy_request_already_sent":
-      return { status: "already_requested" };
-    case "buddy_request_already_buddies":
-      return { status: "already_buddies" };
-    case "buddy_request_cooldown": {
-      const allowedAt = cooldownEndSchema.safeParse(error.details);
-      // Without a readable date it is an unexpected error (reported).
-      if (!allowedAt.success) throw error;
-      return { status: "cooldown", allowedAt: allowedAt.data };
-    }
-    case "buddy_request_to_self":
-      throw new AppError("VALIDATION");
-    case "buddy_request_target_not_found":
-      throw new AppError("NOT_FOUND");
-    case "not_signed_in":
-      throw new AppError("UNAUTHORIZED");
-    default:
-      throw error;
-  }
+const withUserId = async <T>(
+  userId: string,
+  send: (id: string) => Promise<Result<T>>,
+): Promise<Result<T>> => {
+  const parsedUserId = userIdSchema.safeParse(userId);
+  if (!parsedUserId.success) return { ok: false, error: "VALIDATION" };
+  return send(parsedUserId.data);
 };

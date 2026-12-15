@@ -1,11 +1,9 @@
-"use client";
-
+import { Link } from "@inertiajs/react";
 import { LogOut, Settings, UserRound } from "lucide-react";
-import Link from "next/link";
-import { useTranslations } from "next-intl";
 import { useId, useMemo } from "react";
+import { useTranslations } from "use-intl";
 
-import { useAccount } from "@/components/common/auth/account-context";
+import { useCurrentUser } from "@/components/common/auth/account-context";
 import { useLocaleSwitch } from "@/components/common/language/use-locale-switch";
 import {
   saveLocaleToProfile,
@@ -29,7 +27,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { getLandingPath } from "@/lib/auth/auth-routes";
+import { signOut } from "@/lib/auth/sign-out";
 import { LOCALE_NATIVE_NAMES, LOCALES, localeSchema } from "@/lib/i18n/locales";
 
 import { getAppPath } from "./nav-items";
@@ -42,16 +40,16 @@ import { getAppPath } from "./nav-items";
  * Esc closes it and focus returns to the button.
  *
  * Picking a language opens the same page (query included) in that language
- * and remembers it in the `NEXT_LOCALE` cookie, like the `LanguageSwitcher`
+ * (the server remembers it in the locale cookie), like the `LanguageSwitcher`
  * on the landing page; picking a theme applies it at once and keeps the menu
- * open, so the user can compare. Once the user is loaded, both choices are
- * also saved to their profile (E04-T04), which follows them to other
- * devices; `PreferenceSaveToast` confirms it. Signing out ends the Clerk
- * session and opens the landing page.
+ * open, so the user can compare. When signed in, both choices are also
+ * saved to their account (E04-T04), which follows them to other devices;
+ * `PreferenceSaveToast` confirms it. Signing out ends the session and opens
+ * the landing page.
  */
 export function AccountMenu() {
-  const account = useAccount();
-  const isSignedIn = account !== null;
+  const user = useCurrentUser();
+  const isSignedIn = user !== null;
   const { locale, switchLocale } = useLocaleSwitch({
     onLocaleChange: isSignedIn ? saveLocaleToProfile : undefined,
   });
@@ -74,10 +72,6 @@ export function AccountMenu() {
     if (parsedTheme.success) setThemePreference(parsedTheme.data);
   };
 
-  const handleSignOut = () => {
-    void account?.signOut(getLandingPath(locale));
-  };
-
   const themeOptions = useMemo(
     () =>
       THEME_PREFERENCES.map((preference) => {
@@ -96,11 +90,10 @@ export function AccountMenu() {
           aria-label={translateCommon("accountMenu")}
           className="bg-surface text-muted-foreground"
         >
-          {/* The icon until Clerk has loaded the user in the browser. */}
-          {account ? (
+          {user ? (
             <Avatar
-              name={account.user.name}
-              imageUrl={account.user.imageUrl}
+              name={user.displayName}
+              imageUrl={user.avatarUrl}
               size="lg"
               isDecorative
             />
@@ -110,15 +103,13 @@ export function AccountMenu() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-64">
-        {account && (
+        {user && (
           <>
             <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
               <span className="truncate text-base font-semibold text-popover-foreground">
-                {account.user.name}
+                {user.displayName}
               </span>
-              {account.user.email !== null && (
-                <span className="truncate">{account.user.email}</span>
-              )}
+              <span className="truncate">{user.email}</span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
           </>
@@ -168,7 +159,7 @@ export function AccountMenu() {
             {translateNav("settings")}
           </Link>
         </DropdownMenuItem>
-        <DropdownMenuItem disabled={!isSignedIn} onSelect={handleSignOut}>
+        <DropdownMenuItem disabled={!isSignedIn} onSelect={signOut}>
           <LogOut aria-hidden="true" size={20} strokeWidth={1.5} />
           {translateAuth("signOut")}
         </DropdownMenuItem>

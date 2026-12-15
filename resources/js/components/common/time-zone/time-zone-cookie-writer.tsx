@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect } from "react";
 
 import { getBrowserTimeZone } from "@/lib/i18n/format/use-browser-time-zone";
@@ -11,9 +9,9 @@ import {
 /**
  * Tells the server the browser's time zone (E03-T03): after hydration,
  * writes it to the time zone cookie when the cookie is missing or holds
- * another zone (the user travelled or changed the clock settings). Server
- * code reads it with `getFormat()` / `getRequestTimeZone()`. Renders
- * nothing; once in the root document.
+ * another zone (the user travelled or changed the clock settings). The
+ * server shares it with every page as the `timeZone` prop. Renders nothing;
+ * once in the app root.
  */
 export function TimeZoneCookieWriter() {
   useEffect(() => {

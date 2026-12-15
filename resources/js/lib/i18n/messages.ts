@@ -1,5 +1,5 @@
-import enMessages from "../../../messages/en.json";
-import ltMessages from "../../../messages/lt.json";
+import enMessages from "../../../../messages/en.json";
+import ltMessages from "../../../../messages/lt.json";
 
 import type { Locale, Messages } from "./i18n.types";
 

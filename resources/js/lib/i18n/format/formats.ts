@@ -1,10 +1,10 @@
-import type { Formats } from "next-intl";
+import type { Formats } from "use-intl";
 
 /**
- * The app's named next-intl formats (E03-T03), shared by the server and the
- * client through the request config (`src/lib/i18n/request.ts`), so
+ * The app's named use-intl formats (E03-T03), given to the `IntlProvider` in
+ * `resources/js/app.tsx`, so
  * `useFormatter().dateTime(value, "date")` and `useFormat().date(value)`
- * agree. Names are type-checked (`Formats` in `src/global.d.ts`).
+ * agree. Names are type-checked (`Formats` in `resources/js/global.d.ts`).
  *
  * - `weight`: kilograms with up to 2 decimals, like `sets.weight_kg
  *   numeric(6,2)` and the NumberStepper weight preset ("57,5 kg" / "57.5 kg").

@@ -1,5 +1,5 @@
 import { ChartLine, History, Users } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useTranslations } from "use-intl";
 
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 

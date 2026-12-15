@@ -30,7 +30,7 @@ const script = fileURLToPath(
   new URL("../../../scripts/check-contrast.mts", import.meta.url),
 );
 const tokenFile = fileURLToPath(
-  new URL("../../../src/app/globals.css", import.meta.url),
+  new URL("../../../resources/css/app.css", import.meta.url),
 );
 
 /** The failing result line, e.g. "FAIL  light   2.01:1 min 4.5:1  --muted-foreground on --background". */
@@ -166,7 +166,7 @@ describe("checkContrastPairs", () => {
   });
 });
 
-describe("the token file (src/app/globals.css)", () => {
+describe("the token file (resources/css/app.css)", () => {
   it("passes every key pair in both themes", () => {
     const results = checkContrastPairs(
       readThemeTokens(readFileSync(tokenFile, "utf8")),

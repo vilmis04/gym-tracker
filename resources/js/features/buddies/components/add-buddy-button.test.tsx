@@ -2,12 +2,9 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AccountContext } from "@/components/common/auth/account-context";
-import type { Account } from "@/components/common/auth/auth.types";
 import { showToast } from "@/components/ui/toast";
 import type { Locale } from "@/lib/i18n/i18n.types";
 import { renderWithIntl } from "@tests/helpers/render-with-intl";
-import { createTestAccount } from "@tests/helpers/test-account";
 
 import { AddBuddyButton } from "./add-buddy-button";
 import { BuddyConnectionsVersionContext } from "./buddy-connections-version";
@@ -35,15 +32,10 @@ vi.mock(import("../search-users"), async (importOriginal) => ({
   ...(await importOriginal()),
   searchUsers: vi.fn(),
 }));
-vi.mock("@/components/common/auth/use-supabase-browser-client", () => ({
-  useSupabaseBrowserClient: () => SUPABASE_CLIENT,
-}));
 vi.mock(import("@/components/ui/toast"), async (importOriginal) => ({
   ...(await importOriginal()),
   showToast: vi.fn(),
 }));
-
-const SUPABASE_CLIENT = {};
 
 const createResult = (relation: BuddyRelation): UserSearchResult => ({
   id: "user_tomas",
@@ -60,23 +52,19 @@ const RUTA_REQUEST: BuddyRequest = {
 
 const openSheet = async ({
   locale = "en",
-  account = createTestAccount(),
   outgoingRequests = [],
   inviteCode = null,
 }: {
   locale?: Locale;
-  account?: Account | null;
   outgoingRequests?: readonly BuddyRequest[];
   inviteCode?: string | null;
 } = {}) => {
   const user = userEvent.setup();
   renderWithIntl(
-    <AccountContext value={account}>
-      <AddBuddyButton
-        outgoingRequests={outgoingRequests}
-        inviteCode={inviteCode}
-      />
-    </AccountContext>,
+    <AddBuddyButton
+      outgoingRequests={outgoingRequests}
+      inviteCode={inviteCode}
+    />,
     { locale },
   );
   const addBuddy = { en: "Add buddy", lt: "Pridėti draugą" }[locale];
@@ -116,11 +104,9 @@ describe("AddBuddyButton", () => {
     ).toBeVisible();
   });
 
-  it("doesn't search fewer than 3 characters or before the user is loaded", async () => {
-    const user = await openSheet({ account: null });
+  it("doesn't search fewer than 3 characters", async () => {
+    const user = await openSheet();
 
-    await user.type(screen.getByRole("searchbox"), "tomas");
-    await user.clear(screen.getByRole("searchbox"));
     await user.type(screen.getByRole("searchbox"), "to");
     await new Promise((resolve) => setTimeout(resolve, 300));
 
@@ -140,11 +126,9 @@ describe("AddBuddyButton", () => {
 
     expect(screen.getByRole("status")).toHaveTextContent("Loading");
     await waitFor(() => expect(searchUsers).toHaveBeenCalledOnce());
-    expect(searchUsers).toHaveBeenCalledWith(
-      SUPABASE_CLIENT,
-      "ruta@example.com",
-      { signal: expect.any(AbortSignal) },
-    );
+    expect(searchUsers).toHaveBeenCalledWith("ruta@example.com", {
+      signal: expect.any(AbortSignal),
+    });
     resolveSearch([createResult("none")]);
     expect(await screen.findByRole("status")).toHaveTextContent(
       "1 person found",
@@ -170,12 +154,9 @@ describe("AddBuddyButton", () => {
     vi.mocked(searchUsers)
       .mockResolvedValueOnce([createResult("none")])
       .mockResolvedValue([createResult("pending_in")]);
-    const account = createTestAccount();
     const renderSheet = (version: number) => (
       <BuddyConnectionsVersionContext value={version}>
-        <AccountContext value={account}>
-          <AddBuddyButton outgoingRequests={[]} inviteCode={null} />
-        </AccountContext>
+        <AddBuddyButton outgoingRequests={[]} inviteCode={null} />
       </BuddyConnectionsVersionContext>
     );
     const user = userEvent.setup();
@@ -339,13 +320,11 @@ describe("AddBuddyButton", () => {
     ).toBeVisible();
   });
 
-  it.each([
-    ["a failed action", { ok: false, error: "UNKNOWN" } as const],
-    ["an action that throws", new Error("offline")],
-  ])("shows a translated error for %s", async (_case, outcome) => {
-    if (outcome instanceof Error)
-      vi.mocked(sendBuddyRequest).mockRejectedValue(outcome);
-    else vi.mocked(sendBuddyRequest).mockResolvedValue(outcome);
+  it("shows a translated error for a failed action", async () => {
+    vi.mocked(sendBuddyRequest).mockResolvedValue({
+      ok: false,
+      error: "UNKNOWN",
+    });
     const { user, row } = await findTomas("none");
 
     await user.click(within(row).getByRole("button", { name: /Send request/ }));
@@ -485,16 +464,14 @@ describe("AddBuddyButton", () => {
       ).not.toBeInTheDocument();
     });
 
-    it("links to the configured site in the user's language", async () => {
-      vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://gymtracker.app");
+    it("links to this site in the user's language", async () => {
       await openSheet({ locale: "lt", inviteCode: INVITE_CODE });
 
       expect(
         screen.getByRole("region", { name: "Pasidalinti kvietimu" }),
       ).toHaveTextContent(
-        `https://gymtracker.app/lt/buddies/add/${INVITE_CODE}`,
+        `${window.location.origin}/lt/buddies/add/${INVITE_CODE}`,
       );
-      vi.unstubAllEnvs();
     });
 
     it("copies the link where the browser can't share (desktop)", async () => {

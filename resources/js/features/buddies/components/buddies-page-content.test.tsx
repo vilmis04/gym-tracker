@@ -73,17 +73,17 @@ const renderContent = ({
   return { user, ...view };
 };
 
-/** A Server Action call that answers when the test says so. */
+/** An action call that answers when the test says so. */
 const deferAction = (
   action: typeof acceptBuddyRequest | typeof removeBuddy,
 ) => {
-  let resolveAction = (_result: Result<void>) => {};
+  let resolveAction = (_result: Result<undefined>) => {};
   vi.mocked(action).mockReturnValue(
     new Promise((resolve) => {
       resolveAction = resolve;
     }),
   );
-  return (result: Result<void>) => resolveAction(result);
+  return (result: Result<undefined>) => resolveAction(result);
 };
 
 const queryRequestCards = () =>
@@ -202,13 +202,11 @@ describe("BuddiesPageContent", () => {
     ).not.toBeInTheDocument();
   });
 
-  it.each([
-    ["fails", { ok: false, error: "UNKNOWN" } as const],
-    ["throws", new Error("offline")],
-  ])("rolls back with a toast when the action %s", async (_case, outcome) => {
-    if (outcome instanceof Error)
-      vi.mocked(acceptBuddyRequest).mockRejectedValue(outcome);
-    else vi.mocked(acceptBuddyRequest).mockResolvedValue(outcome);
+  it("rolls back with a toast when the action fails", async () => {
+    vi.mocked(acceptBuddyRequest).mockResolvedValue({
+      ok: false,
+      error: "UNKNOWN",
+    });
     const { user } = renderContent();
 
     await user.click(screen.getByRole("button", { name: /^Accept request/ }));

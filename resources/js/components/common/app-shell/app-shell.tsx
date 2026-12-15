@@ -1,5 +1,5 @@
-import { getTranslations } from "next-intl/server";
 import { type ReactNode } from "react";
+import { useTranslations } from "use-intl";
 
 import { FOCUS_RING_CLASS_NAME } from "@/components/ui/focus-ring";
 import { cn } from "@/lib/utils/cn";
@@ -10,13 +10,13 @@ import { BottomNav, SidebarNav } from "./main-nav";
  * The signed-in app's frame (E02-T06). Below 1024 px: the page and a fixed
  * bottom navigation; from 1024 px: a 216 px sidebar with the app name and
  * the same items, and the page capped at 1180 px. Which one shows is pure
- * CSS (`lg:`), so server and client render the same markup. Each page draws
+ * CSS (`lg:`). Each page draws
  * its own header with `PageHeader`. On phones the page is padded by the
  * safe-area insets (notch, rounded corners in landscape), since the root
  * viewport uses `viewport-fit=cover`.
  */
-export async function AppShell({ children }: { children: ReactNode }) {
-  const translate = await getTranslations("common");
+export function AppShell({ children }: { children: ReactNode }) {
+  const translate = useTranslations("common");
 
   return (
     <div data-app-shell="" className="flex min-h-dvh flex-1">

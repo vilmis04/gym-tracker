@@ -1,10 +1,9 @@
-"use client";
-
-import { useLocale } from "next-intl";
+import { router, usePage } from "@inertiajs/react";
 import { useCallback } from "react";
+import { useLocale } from "use-intl";
 
 import type { Locale } from "@/lib/i18n/i18n.types";
-import { usePathname, useRouter } from "@/lib/i18n/navigation";
+import { getLocalizedUrl } from "@/lib/i18n/localized-url";
 
 import type {
   LocaleSwitchState,
@@ -13,29 +12,26 @@ import type {
 
 /**
  * The active locale and a switch that opens the same page, query included,
- * in another locale ("/lt/sessions?tab=x" → "/en/sessions?tab=x"), saves
- * the choice in the `NEXT_LOCALE` cookie (next-intl's router) and then calls
- * `onLocaleChange` (the hook for saving it to `profiles.locale`).
+ * in another locale ("/lt/sessions?tab=x" → "/en/sessions?tab=x"; the
+ * server then remembers it in the locale cookie) and then calls
+ * `onLocaleChange` (the hook for saving it to the user's account).
  */
 export function useLocaleSwitch({
   onLocaleChange,
 }: UseLocaleSwitchOptions = {}): LocaleSwitchState {
   const locale = useLocale();
-  const pathname = usePathname();
-  const router = useRouter();
+  const { url } = usePage();
 
   const switchLocale = useCallback(
     (targetLocale: Locale) => {
       if (targetLocale === locale) return;
-      // The query is read when switching rather than with useSearchParams(),
-      // which would make every prerendered page render the switcher in the
-      // browser only (up to the nearest Suspense boundary).
-      router.replace(`${pathname}${window.location.search}`, {
-        locale: targetLocale,
+      router.visit(getLocalizedUrl(url, targetLocale), {
+        replace: true,
+        preserveScroll: true,
       });
       onLocaleChange?.(targetLocale);
     },
-    [locale, pathname, router, onLocaleChange],
+    [locale, url, onLocaleChange],
   );
 
   return { locale, switchLocale };

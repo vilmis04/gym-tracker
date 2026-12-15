@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Fails when source files contain raw color literals instead of design tokens
 # (E02-T01; `npm run check:colors`, run in CI). Colors are defined once, in
-# the token file <dir>/app/globals.css; everything else uses token utilities
+# the token file <dir>/css/app.css; everything else uses token utilities
 # (`bg-primary`, `text-muted-foreground`) or `var(--token)`.
 #
-#   scripts/check-raw-colors.sh [dir]   # default: src
+#   scripts/check-raw-colors.sh [dir]   # default: resources
 #
 # Flags hex colors (#fff, #ff0000, #ff000080, also inside `bg-[#ff0000]`) and
 # color functions (rgb(), rgba(), hsl(), hsla(), hwb(), lab(), lch(), oklab(),
@@ -13,9 +13,9 @@
 # comment containing `raw-color-allowed: <reason>`.
 set -euo pipefail
 
-root="${1:-src}"
+root="${1:-resources}"
 root="${root%/}"
-token_file="$root/app/globals.css"
+token_file="$root/css/app.css"
 allow_marker="raw-color-allowed"
 
 # Hex colors of 3, 4, 6 or 8 digits not inside a word or an HTML entity

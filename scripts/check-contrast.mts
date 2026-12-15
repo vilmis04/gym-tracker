@@ -2,7 +2,7 @@
  * `npm run check:contrast` (E02-T01): computes the WCAG contrast of the key
  * design-token pairs (scripts/contrast/contrast-pairs.mts) in both themes,
  * reading the values from the token file, and fails if any pair is below its
- * minimum. Usage: node scripts/check-contrast.mts [path/to/globals.css]
+ * minimum. Usage: node scripts/check-contrast.mts [path/to/app.css]
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -13,7 +13,7 @@ import { readThemeTokens } from "./contrast/theme-tokens.mts";
 import type { ContrastResult } from "./contrast/contrast.types.mts";
 
 const DEFAULT_STYLESHEET = fileURLToPath(
-  new URL("../src/app/globals.css", import.meta.url),
+  new URL("../resources/css/app.css", import.meta.url),
 );
 
 const stylesheetPath = process.argv[2] ?? DEFAULT_STYLESHEET;

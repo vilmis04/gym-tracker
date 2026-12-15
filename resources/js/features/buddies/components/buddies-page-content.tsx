@@ -1,8 +1,6 @@
-"use client";
-
 import { Users } from "lucide-react";
-import { useTranslations } from "next-intl";
 import { useMemo, useOptimistic, useRef, useTransition } from "react";
+import { useTranslations } from "use-intl";
 
 import { EmptyState } from "@/components/ui/empty-state";
 import { showToast } from "@/components/ui/toast";
@@ -37,11 +35,10 @@ import type {
  * there is neither. No tabs: the mock-up has the cards above the list.
  *
  * Answers and removals are optimistic: the card / row disappears (and an
- * accepted person joins the list) at once, while the Server Action runs in
- * a transition. The action's `refresh()` re-renders the page with the
- * database's lists in the same response, which then replace the optimistic
- * ones; on a failure they are the old lists again (rollback) and a toast
- * says what happened.
+ * accepted person joins the list) at once, while the request runs in a
+ * transition. The page's props are then reloaded with the database's
+ * lists, which replace the optimistic ones; on a failure they are the old
+ * lists again (rollback) and a toast says what happened.
  */
 export function BuddiesPageContent({
   incomingRequests,

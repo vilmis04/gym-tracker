@@ -1,4 +1,4 @@
-/** The read-only account details the settings page shows (from `profiles`). */
+/** The read-only account details the settings page shows (from Google). */
 export interface AccountCardProps {
   name: string;
   email: string;

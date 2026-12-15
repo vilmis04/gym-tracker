@@ -26,7 +26,7 @@ export const ErrorCode = {
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 
-/** next-intl message key (`messages/<locale>.json` → `errors.*`) per code. */
+/** Message key (`messages/<locale>.json` → `errors.*`) per code. */
 export type ErrorMessageKey = `errors.${string}`;
 
 export const errorMessageKey = {

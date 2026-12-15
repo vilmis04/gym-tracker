@@ -2,7 +2,7 @@ import type { Locale } from "@/lib/i18n/i18n.types";
 
 /**
  * Called after the user switches language; signed-in pages pass
- * `saveLocaleToProfile` (E04-T04), which saves it to `profiles.locale`.
+ * `saveLocaleToProfile` (E04-T04), which saves it to the account.
  */
 export type OnLocaleChange = (locale: Locale) => void;
 

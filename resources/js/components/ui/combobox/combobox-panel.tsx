@@ -1,9 +1,7 @@
-"use client";
-
 import { Command } from "cmdk";
 import { Check, LoaderCircle, Plus, Search } from "lucide-react";
-import { useTranslations } from "next-intl";
 import { useMemo, useRef, useState } from "react";
+import { useTranslations } from "use-intl";
 
 import { cn } from "@/lib/utils/cn";
 import { normalizeSearchText } from "@/lib/utils/normalize-search-text";

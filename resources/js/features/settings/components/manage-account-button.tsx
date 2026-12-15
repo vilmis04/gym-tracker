@@ -1,24 +1,20 @@
-"use client";
+import { ExternalLink, UserCog } from "lucide-react";
+import { useTranslations } from "use-intl";
 
-import { UserCog } from "lucide-react";
-import { useTranslations } from "next-intl";
-
-import { useAccount } from "@/components/common/auth/account-context";
 import { Button } from "@/components/ui/button";
+import { GOOGLE_ACCOUNT_URL } from "@/lib/auth/auth-routes";
 
-/** Opens Clerk's account management dialog; disabled until Clerk has loaded. */
+/** Opens the Google account the name, email and photo come from. */
 export function ManageAccountButton() {
   const translate = useTranslations("settings");
-  const account = useAccount();
 
   return (
-    <Button
-      variant="secondary"
-      disabled={account === null}
-      onClick={() => account?.openAccountManagement()}
-    >
-      <UserCog aria-hidden="true" size={20} strokeWidth={1.5} />
-      {translate("manageAccount")}
+    <Button variant="secondary" asChild>
+      <a href={GOOGLE_ACCOUNT_URL} target="_blank" rel="noopener noreferrer">
+        <UserCog aria-hidden="true" size={20} strokeWidth={1.5} />
+        {translate("manageAccount")}
+        <ExternalLink aria-hidden="true" size={16} strokeWidth={1.5} />
+      </a>
     </Button>
   );
 }

@@ -3,44 +3,36 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { THEME_STORAGE_KEY } from "@/components/common/theme/theme-preferences";
 import { ThemeProvider } from "@/components/common/theme/theme-provider";
 import type { Locale } from "@/lib/i18n/i18n.types";
+import type { SignedInFlash } from "@/lib/inertia/shared-props.types";
 import { savePreferences } from "@/lib/profiles/save-preferences";
+import { stubInertiaPage } from "@tests/helpers/inertia-page";
 import { renderWithIntl } from "@tests/helpers/render-with-intl";
-import { stubAppRouterAt } from "@tests/helpers/stub-app-router";
 
-import { APPLIED_PREFERENCES_SESSION_STORAGE_KEY } from "./applied-preferences-session";
 import { ApplySavedPreferences } from "./apply-saved-preferences";
-
-import type { ApplySavedPreferencesProps } from "./preferences.types";
 
 vi.mock("@/lib/profiles/save-preferences", () => ({
   savePreferences: vi.fn(async () => ({ ok: true, data: undefined })),
 }));
 
-vi.mock(import("next/navigation"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  usePathname: vi.fn(),
-  useRouter: vi.fn(),
-}));
+const VISIT_OPTIONS = { replace: true, preserveScroll: true };
 
 const renderAt = (
   url: string,
   locale: Locale,
-  props: Partial<ApplySavedPreferencesProps> = {},
+  // `null`: a page without the flash.
+  signedIn: SignedInFlash | null = { savedLocale: "en", savedTheme: "dark" },
 ) => {
-  const { replace } = stubAppRouterAt(url);
-  renderWithIntl(
+  const router = stubInertiaPage({
+    url,
+    flash: signedIn === null ? {} : { signedIn },
+  });
+  const view = renderWithIntl(
     <ThemeProvider>
-      <ApplySavedPreferences
-        sessionId="sess_new"
-        savedLocale="en"
-        savedTheme="dark"
-        hasSavedPreferences
-        {...props}
-      />
+      <ApplySavedPreferences />
     </ThemeProvider>,
     { locale },
   );
-  return { replace };
+  return { ...router, ...view };
 };
 
 describe("ApplySavedPreferences", () => {
@@ -49,76 +41,69 @@ describe("ApplySavedPreferences", () => {
     document.documentElement.className = "";
   });
 
-  it("applies the saved language and theme once after signing in on a new device", () => {
+  it("applies the saved language and theme after signing in on a new device", () => {
     localStorage.setItem(THEME_STORAGE_KEY, "light");
 
-    const { replace } = renderAt("/lt/dashboard?tab=x", "lt");
+    const { visit } = renderAt("/lt/dashboard?tab=x", "lt");
 
-    expect(replace).toHaveBeenCalledExactlyOnceWith("/en/dashboard?tab=x");
+    expect(visit).toHaveBeenCalledExactlyOnceWith(
+      "/en/dashboard?tab=x",
+      VISIT_OPTIONS,
+    );
     expect(document.documentElement).toHaveClass("dark");
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
-    expect(localStorage.getItem(APPLIED_PREFERENCES_SESSION_STORAGE_KEY)).toBe(
-      "sess_new",
-    );
     // Applying is not a new choice: nothing is saved back.
     expect(savePreferences).not.toHaveBeenCalled();
   });
 
-  it("leaves this device's choice alone for the rest of the session", () => {
-    localStorage.setItem(APPLIED_PREFERENCES_SESSION_STORAGE_KEY, "sess_new");
+  it("leaves this device's choice alone on later pages (no flash)", () => {
     localStorage.setItem(THEME_STORAGE_KEY, "light");
 
-    const { replace } = renderAt("/lt/settings", "lt");
+    const { visit } = renderAt("/lt/settings", "lt", null);
 
-    expect(replace).not.toHaveBeenCalled();
+    expect(visit).not.toHaveBeenCalled();
     expect(document.documentElement).toHaveClass("light");
+  });
+
+  it("applies a flash once, also when the page re-renders", () => {
+    const { visit, rerender } = renderAt("/lt/dashboard", "lt");
+
+    rerender(
+      <ThemeProvider>
+        <ApplySavedPreferences />
+      </ThemeProvider>,
+    );
+
+    expect(visit).toHaveBeenCalledOnce();
   });
 
   it("does nothing when this device already matches", () => {
     localStorage.setItem(THEME_STORAGE_KEY, "dark");
 
-    const { replace } = renderAt("/en/sessions", "en");
+    const { visit } = renderAt("/en/sessions", "en");
 
-    expect(replace).not.toHaveBeenCalled();
+    expect(visit).not.toHaveBeenCalled();
     expect(document.documentElement).toHaveClass("dark");
   });
 
-  it("saves this device's choice when the profile has only the defaults (new user)", () => {
+  it("saves this device's theme for a user without saved preferences", () => {
     localStorage.setItem(THEME_STORAGE_KEY, "dark");
 
-    const { replace } = renderAt("/en/dashboard", "en", {
-      savedLocale: "lt",
-      savedTheme: "system",
-      hasSavedPreferences: false,
+    const { visit } = renderAt("/en/dashboard", "en", {
+      savedLocale: null,
+      savedTheme: null,
     });
 
-    expect(replace).not.toHaveBeenCalled();
+    expect(visit).not.toHaveBeenCalled();
     expect(document.documentElement).toHaveClass("dark");
-    expect(savePreferences).toHaveBeenCalledExactlyOnceWith({
-      locale: "en",
-      theme: "dark",
-    });
+    expect(savePreferences).toHaveBeenCalledExactlyOnceWith({ theme: "dark" });
   });
 
-  it("doesn't save an unknown stored theme for a new user", () => {
+  it("doesn't save an unknown stored theme", () => {
     localStorage.setItem(THEME_STORAGE_KEY, "neon");
 
-    renderAt("/lt/dashboard", "lt", { hasSavedPreferences: false });
+    renderAt("/lt/dashboard", "lt", { savedLocale: null, savedTheme: null });
 
-    expect(savePreferences).toHaveBeenCalledExactlyOnceWith({
-      locale: "lt",
-      theme: undefined,
-    });
-  });
-
-  it("never overrides the device when local storage is blocked", () => {
-    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
-      throw new DOMException("Blocked", "SecurityError");
-    });
-
-    const { replace } = renderAt("/lt/dashboard", "lt");
-
-    expect(replace).not.toHaveBeenCalled();
     expect(savePreferences).not.toHaveBeenCalled();
   });
 });

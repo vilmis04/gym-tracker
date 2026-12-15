@@ -1,21 +1,22 @@
+import type { SentryConfig } from "@/lib/inertia/shared-props.types";
+
 import { scrubBreadcrumb, scrubEvent } from "./scrub";
 
-import type * as Sentry from "@sentry/nextjs";
+import type * as Sentry from "@sentry/react";
 
 type SentryOptions = NonNullable<Parameters<typeof Sentry.init>[0]>;
 
 /**
- * Options shared by every runtime's `Sentry.init()` (E01-T07):
- * `src/instrumentation-client.ts` (browser) and `src/instrumentation.ts`
- * (Node.js server and edge). Callers only init when a DSN is set, so builds,
- * CI and local dev run without Sentry.
- *
- * `release` is not set here: `withSentryConfig` (next.config.ts) injects the
- * same value into every bundle at build time (`APP_VERSION`, the commit SHA,
- * which `/api/health` also reports).
+ * The browser's `Sentry.init()` options (E01-T07), from the server's
+ * `sentry` shared prop: called only when its DSN is set, so CI and local
+ * dev run without Sentry. `release` is the running version (`APP_VERSION`,
+ * the commit SHA, which `/api/health` also reports).
  */
-export function sentryOptions(dsn: string): SentryOptions {
-  const environment = process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT;
+export function sentryOptions({
+  dsn,
+  environment,
+  release,
+}: SentryConfig): SentryOptions {
   return {
     dsn,
     // Collect as little as possible (the SDK's defaults collect everything):
@@ -45,8 +46,7 @@ export function sentryOptions(dsn: string): SentryOptions {
     tracesSampleRate: 0,
     beforeSend: scrubEvent,
     beforeBreadcrumb: scrubBreadcrumb,
-    // Only when set: an explicit `undefined` would override the SDK default
-    // (`SENTRY_ENVIRONMENT` / NODE_ENV).
     ...(environment && { environment }),
+    ...(release && { release }),
   };
 }

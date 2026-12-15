@@ -1,9 +1,9 @@
-import { type Breadcrumb, type Event } from "@sentry/nextjs";
+import { type Breadcrumb, type Event } from "@sentry/react";
 
 /**
  * PII scrubbing for error-tracking events (E01-T07): events must never carry
  * email addresses, auth tokens, cookies or other credentials. Runs in
- * `beforeSend` / `beforeBreadcrumb` on every runtime (browser, Node, edge),
+ * `beforeSend` / `beforeBreadcrumb` in the browser,
  * on top of the minimal `dataCollection` in `./options.ts`.
  */
 

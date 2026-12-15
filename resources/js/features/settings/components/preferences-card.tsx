@@ -1,6 +1,4 @@
-"use client";
-
-import { useTranslations } from "next-intl";
+import { useTranslations } from "use-intl";
 
 import { LanguageSwitcher } from "@/components/common/language/language-switcher";
 import {

@@ -1,8 +1,6 @@
-"use client";
-
-import Link from "next/link";
-import { useLocale, useTranslations } from "next-intl";
+import { Link } from "@inertiajs/react";
 import { useEffect, useRef, useTransition } from "react";
+import { useLocale, useTranslations } from "use-intl";
 
 import { getAppPath } from "@/components/common/app-shell/nav-items";
 import { Avatar } from "@/components/ui/avatar";

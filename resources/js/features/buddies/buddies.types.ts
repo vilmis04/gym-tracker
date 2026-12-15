@@ -1,16 +1,17 @@
 import type { Locale } from "@/lib/i18n/i18n.types";
-import type { Enums } from "@/types/database";
 
+import type { buddyRelationSchema } from "./schemas";
 import type { ReactNode, RefObject } from "react";
+import type { z } from "zod";
 
 /**
- * How the signed-in user relates to another user (`search_users`, E05-T01):
+ * How the signed-in user relates to another user:
  * `pending_out` = I asked them, `pending_in` = they asked me. A declined
  * request reads as `none` for both sides.
  */
-export type BuddyRelation = Enums<"buddy_relation">;
+export type BuddyRelation = z.infer<typeof buddyRelationSchema>;
 
-/** One row of the Add-buddy search (`search_users`); never an email. */
+/** One row of the Add-buddy search; never an email. */
 export interface UserSearchResult {
   id: string;
   displayName: string;
@@ -193,8 +194,7 @@ export interface AddBuddyButtonProps {
   /** The user's pending sent requests, listed in the sheet (E05-T03). */
   outgoingRequests: readonly BuddyRequest[];
   /**
-   * The user's invite code for "Share my invite" (E05-T05); `null` hides
-   * the section (no profile, e.g. without Clerk keys).
+   * The user's invite code for "Share my invite"; `null` hides the section.
    */
   inviteCode: string | null;
   /**
@@ -257,8 +257,8 @@ export interface InviteMessageProps {
  */
 export interface BuddyNotification {
   type: BuddyNotificationType;
-  /** The person who asked or accepted. */
-  otherUserId: string;
+  /** The name of the person who asked or accepted. */
+  otherUserName: string;
   /**
    * Same key for the same event (row, status and when it got that status),
    * so it is shown once however often it arrives; a new request after a
@@ -267,19 +267,17 @@ export interface BuddyNotification {
   key: string;
 }
 
-export type BuddyNotificationType = "request_received" | "request_accepted";
-
-export interface BuddyConnectionsSubscriptionOptions {
-  /** The signed-in user (Clerk id): only their connections are listened to. */
+/** Input of the buddy request actions: the other user's id. */
+export interface BuddyActionInput {
   userId: string;
-  /** Every change of one of their connections, as received (unparsed). */
-  onChange: (payload: unknown) => void;
-  /**
-   * The channel is (again) listening: first after joining, then after each
-   * reconnect, when changes made meanwhile were missed.
-   */
-  onSubscribed: () => void;
 }
+
+/** Input of `removeBuddy()`: the accepted connection's id. */
+export interface RemoveBuddyInput {
+  connectionId: string;
+}
+
+export type BuddyNotificationType = "request_received" | "request_accepted";
 
 export interface BuddyNotificationsProps {
   children: ReactNode;

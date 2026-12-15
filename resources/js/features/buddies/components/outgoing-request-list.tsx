@@ -1,7 +1,5 @@
-"use client";
-
-import { useTranslations } from "next-intl";
 import { useId, useOptimistic, useRef, useTransition } from "react";
+import { useTranslations } from "use-intl";
 
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";

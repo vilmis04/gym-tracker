@@ -1,4 +1,7 @@
 @import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+@source "../views";
 
 /*
  * Design tokens (E02-T01): the single source of truth for colors, type,
@@ -11,7 +14,7 @@
  * (`bg-primary/80`) work through `color-mix()`.
  */
 
-/* Themes are switched with a `dark` class set by next-themes (src/components/common/theme), not the media query. */
+/* Themes are switched with a `dark` class set by next-themes (resources/js/components/common/theme), not the media query. */
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
@@ -161,8 +164,8 @@
   --shadow-*: initial;
   --shadow-overlay: var(--overlay-shadow);
 
-  /* `--font-inter` is set on <html> by next/font (src/app/root-document.tsx). */
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  /* Inter, self-hosted by @fontsource-variable/inter (imported above). */
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 }
 
 @theme {

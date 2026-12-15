@@ -1,7 +1,4 @@
-"use client";
-
 import { Minus, Plus } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
 import {
   type ChangeEvent,
   type FocusEvent,
@@ -10,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useLocale, useTranslations } from "use-intl";
 
 import { cn } from "@/lib/utils/cn";
 

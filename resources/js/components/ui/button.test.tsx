@@ -1,6 +1,6 @@
+import { Link } from "@inertiajs/react";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import Link from "next/link";
 import { describe, expect, it, vi } from "vitest";
 
 import { renderWithIntl } from "@tests/helpers/render-with-intl";

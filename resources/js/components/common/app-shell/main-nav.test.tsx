@@ -1,19 +1,17 @@
 import { screen, within } from "@testing-library/react";
-import { usePathname } from "next/navigation";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
+import { stubInertiaPage } from "@tests/helpers/inertia-page";
 import { renderWithIntl } from "@tests/helpers/render-with-intl";
 
 import { BottomNav, SidebarNav } from "./main-nav";
-
-vi.mock("next/navigation", () => ({ usePathname: vi.fn() }));
 
 describe.each([
   ["BottomNav", BottomNav],
   ["SidebarNav", SidebarNav],
 ])("%s", (_name, Nav) => {
   beforeEach(() => {
-    vi.mocked(usePathname).mockReturnValue("/en/sessions/123");
+    stubInertiaPage({ url: "/en/sessions/123" });
   });
 
   it("links the four sections in order, without count badges", () => {
@@ -50,7 +48,7 @@ describe.each([
   });
 
   it("marks nothing on a page outside the four sections", () => {
-    vi.mocked(usePathname).mockReturnValue("/en/settings");
+    stubInertiaPage({ url: "/en/settings" });
     renderWithIntl(<Nav />, { locale: "en" });
 
     expect(
@@ -61,7 +59,7 @@ describe.each([
   });
 
   it("is translated into Lithuanian", () => {
-    vi.mocked(usePathname).mockReturnValue("/lt/progress");
+    stubInertiaPage({ url: "/lt/progress" });
     renderWithIntl(<Nav />, { locale: "lt" });
 
     const nav = screen.getByRole("navigation", { name: "Pagrindinė" });

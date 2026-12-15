@@ -41,7 +41,7 @@ type BuddiesOverview struct {
 
 func LoadBuddiesOverview(ctx context.Context, userID int64) (BuddiesOverview, error) {
 	connections, err := model.Query[models.BuddyConnection]().
-		With("Requester", "Addressee").
+		With("requester", "addressee").
 		WhereGroup(func(query *model.Builder[models.BuddyConnection]) *model.Builder[models.BuddyConnection] {
 			return query.WhereEq("requester_id", userID).OrWhereEq("addressee_id", userID)
 		}).

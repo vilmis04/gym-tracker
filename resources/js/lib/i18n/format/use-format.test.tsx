@@ -1,12 +1,8 @@
-import { act, screen } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
-import { hydrateRoot } from "react-dom/client";
-import { renderToString } from "react-dom/server";
+import { screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithIntl } from "@tests/helpers/render-with-intl";
 
-import { MESSAGES } from "../messages";
 import { useFormat } from "./use-format";
 
 const NOW = new Date("2026-11-19T12:00:00Z");
@@ -60,34 +56,14 @@ describe("useFormat", () => {
     expect(screen.getByRole("paragraph")).toHaveTextContent(text);
   });
 
-  it("hydrates the server HTML without a mismatch, then shows the browser's time zone", async () => {
-    const page = (
-      <NextIntlClientProvider
-        locale="en"
-        messages={MESSAGES.en}
-        timeZone="Europe/Vilnius"
-        now={NOW}
-      >
-        <SessionSummary />
-      </NextIntlClientProvider>
-    );
-    const container = document.createElement("div");
-    container.innerHTML = renderToString(page);
-    document.body.append(container);
-    expect(container).toHaveTextContent("November 17, 2026 at 07:30");
-
+  it("shows times in the browser's time zone, not the provider's", () => {
+    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
     stubBrowserTimeZone("America/New_York");
-    const handleRecoverableError = vi.fn();
-    const consoleError = vi.spyOn(console, "error");
-    await act(async () => {
-      hydrateRoot(container, page, {
-        onRecoverableError: handleRecoverableError,
-      });
-    });
 
-    expect(container).toHaveTextContent("November 17, 2026 at 00:30");
-    expect(handleRecoverableError).not.toHaveBeenCalled();
-    expect(consoleError).not.toHaveBeenCalled();
-    container.remove();
+    renderWithIntl(<SessionSummary />, { locale: "en" });
+
+    expect(screen.getByRole("paragraph")).toHaveTextContent(
+      "November 17, 2026 at 00:30",
+    );
   });
 });

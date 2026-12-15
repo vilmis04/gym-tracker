@@ -1,9 +1,7 @@
-"use client";
-
 import { LoaderCircle } from "lucide-react";
-import { useTranslations } from "next-intl";
 import { Slot } from "radix-ui";
 import { type MouseEvent } from "react";
+import { useTranslations } from "use-intl";
 
 import { cn } from "@/lib/utils/cn";
 

@@ -38,6 +38,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		dev.Get("/tokens", devtools.Tokens)
 		dev.Get("/ui", devtools.UI)
 		dev.Get("/format", devtools.Format)
+		dev.Get("/og-image/{locale}", devtools.OpenGraphImage)
 	})
 	route.Get("/dev/sign-in", devtools.SignIn)
 	route.Get("/debug/error", devtools.TestError)

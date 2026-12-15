@@ -1,6 +1,6 @@
+import { Link } from "@inertiajs/react";
 import { ChevronRight } from "lucide-react";
-import Link from "next/link";
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "use-intl";
 
 import { getAppPath } from "@/components/common/app-shell/nav-items";
 import { FOCUS_RING_CLASS_NAME } from "@/components/ui/focus-ring";

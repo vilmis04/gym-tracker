@@ -2,17 +2,15 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AccountContext } from "@/components/common/auth/account-context";
-import type { Account } from "@/components/common/auth/auth.types";
 import {
   saveLocaleToProfile,
   saveThemeToProfile,
 } from "@/components/common/preferences/preference-saving";
 import { ThemeProvider } from "@/components/common/theme/theme-provider";
+import { GOOGLE_ACCOUNT_URL, SIGN_OUT_PATH } from "@/lib/auth/auth-routes";
 import type { Locale } from "@/lib/i18n/i18n.types";
+import { stubInertiaPage } from "@tests/helpers/inertia-page";
 import { renderWithIntl } from "@tests/helpers/render-with-intl";
-import { stubAppRouterAt } from "@tests/helpers/stub-app-router";
-import { createTestAccount } from "@tests/helpers/test-account";
 
 import { AccountCard } from "./account-card";
 import { PreferencesCard } from "./preferences-card";
@@ -24,33 +22,22 @@ vi.mock("@/components/common/preferences/preference-saving", () => ({
   saveThemeToProfile: vi.fn(),
 }));
 
-vi.mock(import("next/navigation"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  usePathname: vi.fn(),
-  useRouter: vi.fn(),
-}));
-
-const renderSettings = (
-  locale: Locale = "en",
-  account: Account | null = createTestAccount(),
-) => {
-  const { replace } = stubAppRouterAt(`/${locale}/settings`);
+const renderSettings = (locale: Locale = "en") => {
+  const router = stubInertiaPage({ url: `/${locale}/settings` });
   renderWithIntl(
-    <AccountContext value={account}>
-      <ThemeProvider>
-        <AccountCard
-          name="Rūta Žemaitė"
-          email="ruta+clerk_test@example.com"
-          avatarUrl={null}
-        />
-        <PreferencesCard />
-        <YourDataCard />
-        <SignOutButton />
-      </ThemeProvider>
-    </AccountContext>,
+    <ThemeProvider>
+      <AccountCard
+        name="Rūta Žemaitė"
+        email="ruta@example.com"
+        avatarUrl={null}
+      />
+      <PreferencesCard />
+      <YourDataCard />
+      <SignOutButton />
+    </ThemeProvider>,
     { locale },
   );
-  return { replace, account };
+  return router;
 };
 
 describe("settings page sections", () => {
@@ -73,7 +60,7 @@ describe("settings page sections", () => {
     renderSettings();
 
     expect(screen.getByText("Rūta Žemaitė")).toBeInTheDocument();
-    expect(screen.getByText("ruta+clerk_test@example.com")).toBeInTheDocument();
+    expect(screen.getByText("ruta@example.com")).toBeInTheDocument();
     expect(
       screen.getByText(
         "Managed by Google: your name, email and photo come from your Google account.",
@@ -84,25 +71,27 @@ describe("settings page sections", () => {
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
 
-  it("opens Clerk's account management", async () => {
-    const user = userEvent.setup();
-    const { account } = renderSettings();
+  it("links to the Google account in a new tab", () => {
+    renderSettings();
 
-    await user.click(screen.getByRole("button", { name: "Manage account" }));
-
-    expect(account?.openAccountManagement).toHaveBeenCalledOnce();
+    const link = screen.getByRole("link", { name: "Manage account" });
+    expect(link).toHaveAttribute("href", GOOGLE_ACCOUNT_URL);
+    expect(link).toHaveAttribute("target", "_blank");
   });
 
   it("switches and saves the language and the theme", async () => {
     const user = userEvent.setup();
-    const { replace } = renderSettings("lt");
+    const { visit } = renderSettings("lt");
 
     await user.click(screen.getByRole("radio", { name: "Tamsi" }));
     await user.click(screen.getByRole("radio", { name: "English" }));
 
     expect(document.documentElement).toHaveClass("dark");
     expect(saveThemeToProfile).toHaveBeenCalledExactlyOnceWith("dark");
-    expect(replace).toHaveBeenCalledExactlyOnceWith("/en/settings");
+    expect(visit).toHaveBeenCalledExactlyOnceWith("/en/settings", {
+      replace: true,
+      preserveScroll: true,
+    });
     expect(saveLocaleToProfile).toHaveBeenCalledExactlyOnceWith("en");
   });
 
@@ -124,21 +113,12 @@ describe("settings page sections", () => {
     ).toBeDisabled();
   });
 
-  it("signs out to the landing page of the current language", async () => {
+  it("signs out (the server then opens the landing page)", async () => {
     const user = userEvent.setup();
-    const { account } = renderSettings("lt");
+    const { post } = renderSettings("lt");
 
     await user.click(screen.getByRole("button", { name: "Atsijungti" }));
 
-    expect(account?.signOut).toHaveBeenCalledExactlyOnceWith("/lt");
-  });
-
-  it("disables the account buttons until Clerk has loaded the user", () => {
-    renderSettings("en", null);
-
-    expect(
-      screen.getByRole("button", { name: "Manage account" }),
-    ).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Sign out" })).toBeDisabled();
+    expect(post).toHaveBeenCalledExactlyOnceWith(SIGN_OUT_PATH);
   });
 });

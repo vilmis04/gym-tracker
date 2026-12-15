@@ -1,5 +1,5 @@
 import type { Locale } from "../i18n.types";
-import type { createTranslator, Messages } from "next-intl";
+import type { createTranslator, Messages } from "use-intl";
 
 /**
  * The app's formatting presets (E03-T03), from `useFormat()` (client) or

@@ -1,9 +1,9 @@
-import { createTranslator } from "next-intl";
+import { createTranslator } from "use-intl";
 import { describe, expect, it } from "vitest";
 
 import { LOCALES } from "./locales";
 import { MESSAGES } from "./messages";
-import { checkMessageCatalogs } from "../../../scripts/i18n/check-message-catalogs.mts";
+import { checkMessageCatalogs } from "../../../../scripts/i18n/check-message-catalogs.mts";
 
 /** EN first: like the script, arguments are compared against `en.json`, which `MESSAGES` is typed against. */
 const REFERENCE_FIRST_LOCALES = [

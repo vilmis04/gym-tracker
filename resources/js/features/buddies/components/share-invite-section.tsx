@@ -1,8 +1,6 @@
-"use client";
-
 import { Copy, Share2 } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
 import { useId, useMemo, useSyncExternalStore, useTransition } from "react";
+import { useLocale, useTranslations } from "use-intl";
 
 import { Button } from "@/components/ui/button";
 import { showToast } from "@/components/ui/toast";

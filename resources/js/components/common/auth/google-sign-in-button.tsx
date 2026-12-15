@@ -1,34 +1,26 @@
-"use client";
-
-import { useSignIn } from "@clerk/nextjs";
-import * as Sentry from "@sentry/nextjs";
-import { useLocale, useTranslations } from "next-intl";
+import { usePage } from "@inertiajs/react";
 import { useEffect, useId, useState } from "react";
+import { useTranslations } from "use-intl";
 
 import { Button } from "@/components/ui/button";
-import { getHomePath, getSsoCallbackPath } from "@/lib/auth/auth-routes";
+import { GOOGLE_SIGN_IN_PATH } from "@/lib/auth/auth-routes";
 
 import type { GoogleSignInButtonProps } from "./auth.types";
 
 /**
- * "Continue with Google" in one tap (E04-T05): starts Clerk's Google OAuth
- * flow directly, without the `<SignIn />` card in between. Google returns to
- * the sign-in route's SSO callback, which finishes the sign-in, or the
- * sign-up of a new user, and then opens Home. Rendered only where Clerk is
- * configured (inside `<ClerkProvider>`); `ContinueWithGoogle` links to the
- * sign-in page otherwise.
- *
- * Clerk's `sso()` waits until clerk-js has loaded, so the button works
- * right away and shows its spinner meanwhile. If the flow can't start, the
- * button is ready again and an alert below it says so.
+ * "Continue with Google" in one tap: a full page navigation to the server,
+ * which redirects to Google's consent screen; Google returns to
+ * `/auth/google/callback`, which signs the user in (or creates them) and
+ * opens Home, or the page they were on their way to. The button shows its
+ * spinner while the browser leaves. When the sign-in didn't complete
+ * (cancelled at Google, expired), the server comes back here and an alert
+ * below the button says so.
  */
 export function GoogleSignInButton({ className }: GoogleSignInButtonProps) {
-  const { signIn } = useSignIn();
-  const locale = useLocale();
+  const hasFailed = usePage().flash.signInFailed === true;
   const translate = useTranslations("auth");
   const errorId = useId();
   const [isRedirecting, setIsRedirecting] = useState(false);
-  const [hasFailed, setHasFailed] = useState(false);
 
   useEffect(() => {
     // Back from Google's page restores this one from the back/forward
@@ -40,26 +32,9 @@ export function GoogleSignInButton({ className }: GoogleSignInButtonProps) {
     return () => window.removeEventListener("pageshow", handlePageShow);
   }, []);
 
-  const handleFailure = (error: unknown) => {
-    Sentry.captureException(error);
-    setIsRedirecting(false);
-    setHasFailed(true);
-  };
-
-  const startGoogleSignIn = async () => {
+  const startGoogleSignIn = () => {
     setIsRedirecting(true);
-    setHasFailed(false);
-    try {
-      const { error } = await signIn.sso({
-        strategy: "oauth_google",
-        redirectCallbackUrl: getSsoCallbackPath(locale),
-        redirectUrl: getHomePath(locale),
-      });
-      // On success the browser is already leaving for Google.
-      if (error) handleFailure(error);
-    } catch (error) {
-      handleFailure(error);
-    }
+    window.location.assign(GOOGLE_SIGN_IN_PATH);
   };
 
   return (

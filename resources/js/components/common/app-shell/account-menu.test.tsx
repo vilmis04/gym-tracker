@@ -2,18 +2,17 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AccountContext } from "@/components/common/auth/account-context";
-import type { Account } from "@/components/common/auth/auth.types";
 import {
   saveLocaleToProfile,
   saveThemeToProfile,
 } from "@/components/common/preferences/preference-saving";
 import { ThemeProvider } from "@/components/common/theme/theme-provider";
+import { SIGN_OUT_PATH } from "@/lib/auth/auth-routes";
 import type { Locale } from "@/lib/i18n/i18n.types";
-import { LOCALE_COOKIE_NAME } from "@/lib/i18n/locales";
+import type { SharedUser } from "@/lib/inertia/shared-props.types";
+import { stubInertiaPage } from "@tests/helpers/inertia-page";
 import { renderWithIntl } from "@tests/helpers/render-with-intl";
-import { stubAppRouterAt } from "@tests/helpers/stub-app-router";
-import { createTestAccount } from "@tests/helpers/test-account";
+import { createTestUser } from "@tests/helpers/test-user";
 
 import { AccountMenu } from "./account-menu";
 
@@ -22,28 +21,22 @@ vi.mock("@/components/common/preferences/preference-saving", () => ({
   saveThemeToProfile: vi.fn(),
 }));
 
-vi.mock(import("next/navigation"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  usePathname: vi.fn(),
-  useRouter: vi.fn(),
-}));
-
 const renderMenu = (
   locale: Locale = "en",
   url = `/${locale}/sessions/123`,
-  account: Account | null = createTestAccount(),
+  user: SharedUser | null = createTestUser(),
 ) => {
-  const { replace } = stubAppRouterAt(url);
+  const router = stubInertiaPage({ url, user });
   renderWithIntl(
-    <AccountContext value={account}>
-      <ThemeProvider>
-        <AccountMenu />
-      </ThemeProvider>
-    </AccountContext>,
+    <ThemeProvider>
+      <AccountMenu />
+    </ThemeProvider>,
     { locale },
   );
-  return { replace, account };
+  return router;
 };
+
+const VISIT_OPTIONS = { replace: true, preserveScroll: true };
 
 // Plain items and radio items, in document order.
 const getMenuItemNames = () =>
@@ -56,7 +49,6 @@ describe("AccountMenu", () => {
   beforeEach(() => {
     localStorage.clear();
     document.documentElement.className = "";
-    document.cookie = `${LOCALE_COOKIE_NAME}=; max-age=0; path=/`;
   });
 
   it("opens with Enter and the arrow keys reach every item in order", async () => {
@@ -136,30 +128,31 @@ describe("AccountMenu", () => {
     expect(document.documentElement).not.toHaveClass("dark");
   });
 
-  it("opens the same page and query in the other language, saves the cookie and closes", async () => {
+  it("opens the same page and query in the other language and closes", async () => {
     const user = userEvent.setup();
-    const { replace } = renderMenu("lt", "/lt/sessions/123?tab=x");
+    const { visit } = renderMenu("lt", "/lt/sessions/123?tab=x");
     screen.getByRole("button", { name: "Paskyra, kalba ir tema" }).focus();
     await user.keyboard("{Enter}");
 
     await user.keyboard("{ArrowDown}{Enter}");
 
-    expect(replace).toHaveBeenCalledExactlyOnceWith("/en/sessions/123?tab=x");
-    expect(document.cookie).toContain(`${LOCALE_COOKIE_NAME}=en`);
+    expect(visit).toHaveBeenCalledExactlyOnceWith(
+      "/en/sessions/123?tab=x",
+      VISIT_OPTIONS,
+    );
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
   it("does not navigate when the current language is picked", async () => {
     const user = userEvent.setup();
-    const { replace } = renderMenu("lt", "/lt/dashboard");
+    const { visit } = renderMenu("lt", "/lt/dashboard");
     await user.click(
       screen.getByRole("button", { name: "Paskyra, kalba ir tema" }),
     );
 
     await user.click(screen.getByRole("menuitemradio", { name: "Lietuvių" }));
 
-    expect(replace).not.toHaveBeenCalled();
-    expect(document.cookie).not.toContain(LOCALE_COOKIE_NAME);
+    expect(visit).not.toHaveBeenCalled();
   });
 
   it("links to the settings page in the current language", async () => {
@@ -195,24 +188,24 @@ describe("AccountMenu", () => {
     await user.click(trigger);
 
     expect(screen.getByRole("menu")).toHaveTextContent(
-      /^Rūta Žemaitėruta\+clerk_test@example\.com/,
+      /^Rūta Žemaitėruta@example\.com/,
     );
   });
 
-  it("signs out to the landing page of the current language", async () => {
+  it("signs out (the server then opens the landing page)", async () => {
     const user = userEvent.setup();
-    const { account } = renderMenu("lt", "/lt/sessions");
+    const { post } = renderMenu("lt", "/lt/sessions");
     await user.click(
       screen.getByRole("button", { name: "Paskyra, kalba ir tema" }),
     );
 
     await user.click(screen.getByRole("menuitem", { name: "Atsijungti" }));
 
-    expect(account?.signOut).toHaveBeenCalledExactlyOnceWith("/lt");
+    expect(post).toHaveBeenCalledExactlyOnceWith(SIGN_OUT_PATH);
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
-  it("shows the icon and a disabled sign out until Clerk has loaded the user", async () => {
+  it("shows the icon and a disabled sign out without a signed-in user", async () => {
     const user = userEvent.setup();
     renderMenu("en", "/en/sessions", null);
     const trigger = screen.getByRole("button", {
@@ -243,9 +236,9 @@ describe("AccountMenu", () => {
     expect(saveLocaleToProfile).toHaveBeenCalledExactlyOnceWith("en");
   });
 
-  it("only applies the choice on this device while the user isn't loaded", async () => {
+  it("only applies the choice on this device without a signed-in user", async () => {
     const user = userEvent.setup();
-    const { replace } = renderMenu("en", "/en/dashboard", null);
+    const { visit } = renderMenu("en", "/en/dashboard", null);
     await user.click(
       screen.getByRole("button", { name: "Account, language and theme" }),
     );
@@ -254,7 +247,10 @@ describe("AccountMenu", () => {
     await user.click(screen.getByRole("menuitemradio", { name: "Lietuvių" }));
 
     expect(document.documentElement).toHaveClass("dark");
-    expect(replace).toHaveBeenCalledExactlyOnceWith("/lt/dashboard");
+    expect(visit).toHaveBeenCalledExactlyOnceWith(
+      "/lt/dashboard",
+      VISIT_OPTIONS,
+    );
     expect(saveThemeToProfile).not.toHaveBeenCalled();
     expect(saveLocaleToProfile).not.toHaveBeenCalled();
   });

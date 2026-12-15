@@ -1,12 +1,16 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { sentryOptions } from "./options";
 import { scrubBreadcrumb, scrubEvent } from "./scrub";
 
 describe("sentryOptions()", () => {
-  it("scrubs events, collects no user data and leaves release to the build", () => {
-    const options = sentryOptions("http://public@127.0.0.1:1/1");
+  it("scrubs events and collects no user data", () => {
+    const options = sentryOptions({
+      dsn: "http://public@127.0.0.1:1/1",
+      environment: "",
+      release: "",
+    });
 
     expect(options).toMatchObject({
       dsn: "http://public@127.0.0.1:1/1",
@@ -24,8 +28,16 @@ describe("sentryOptions()", () => {
     expect(options).not.toHaveProperty("environment");
   });
 
-  it("sets the environment only when configured", () => {
-    vi.stubEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT", "preview");
-    expect(sentryOptions("x").environment).toBe("preview");
+  it("sets the environment and release when the server gives them", () => {
+    const options = sentryOptions({
+      dsn: "x",
+      environment: "production",
+      release: "abc123",
+    });
+
+    expect(options).toMatchObject({
+      environment: "production",
+      release: "abc123",
+    });
   });
 });

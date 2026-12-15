@@ -1,9 +1,5 @@
-"use client";
-
 import { useCallback, useEffect, useState } from "react";
 
-import { useAccount } from "@/components/common/auth/account-context";
-import { useSupabaseBrowserClient } from "@/components/common/auth/use-supabase-browser-client";
 import { SEARCH_DEBOUNCE_MS } from "@/components/ui/combobox/use-combobox-search";
 
 import { useBuddyConnectionsVersion } from "./buddy-connections-version";
@@ -17,24 +13,19 @@ import type {
 
 /**
  * The Add-buddy search (E05-T02), like the Combobox's search
- * (`useComboboxSearch`): `search_users` runs 200 ms after the query last
+ * (`useComboboxSearch`): the search runs 200 ms after the query last
  * changed, the previous request is aborted, and only the answer for the
  * current query is shown (a slow answer to an older query can't overwrite a
- * newer one). Queries shorter than 3 characters aren't sent (`idle`), and
- * neither is anything before Clerk has loaded the user (it would run as
- * `anon`, which may not search).
+ * newer one). Queries shorter than 3 characters aren't sent (`idle`).
  *
  * After an action, `setRelation()` shows the new relation at once; the next
  * search answer replaces it with the database's. When a buddy connection
- * changes elsewhere (E05-T06: a realtime change or the tab coming back),
+ * changes elsewhere (E05-T06: a broadcast or the tab coming back),
  * the search runs again, keeping its results on screen meanwhile.
  */
 export function useUserSearch(query: string): UserSearchState {
-  const supabase = useSupabaseBrowserClient();
-  const isSignedIn = useAccount() !== null;
   const trimmedQuery = query.trim();
-  const isSearchable =
-    isSignedIn && trimmedQuery.length >= SEARCH_MIN_QUERY_LENGTH;
+  const isSearchable = trimmedQuery.length >= SEARCH_MIN_QUERY_LENGTH;
   const [response, setResponse] = useState<UserSearchResponse | null>(null);
   const [searchCount, setSearchCount] = useState(0);
   const buddyConnectionsVersion = useBuddyConnectionsVersion();
@@ -44,7 +35,7 @@ export function useUserSearch(query: string): UserSearchState {
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => {
-      searchUsers(supabase, trimmedQuery, { signal: controller.signal }).then(
+      searchUsers(trimmedQuery, { signal: controller.signal }).then(
         (users) => {
           if (controller.signal.aborted) return;
           setResponse({ query: trimmedQuery, users, isError: false });
@@ -62,13 +53,7 @@ export function useUserSearch(query: string): UserSearchState {
     };
     // `searchCount` (refresh / retry) and `buddyConnectionsVersion` only
     // re-run the search.
-  }, [
-    isSearchable,
-    supabase,
-    trimmedQuery,
-    searchCount,
-    buddyConnectionsVersion,
-  ]);
+  }, [isSearchable, trimmedQuery, searchCount, buddyConnectionsVersion]);
 
   const setRelation = useCallback((userId: string, relation: BuddyRelation) => {
     setResponse(

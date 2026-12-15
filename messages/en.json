@@ -91,8 +91,6 @@
     "incomingRequests": "Buddy requests",
     "wantsToBeYourBuddy": "<person>{name}</person> wants to be your gym buddy",
     "requestReceivedToast": "{name} wants to be your gym buddy",
-    "requestReceivedToastWithoutName": "You have a new buddy request",
-    "requestAcceptedToastWithoutName": "Your buddy request was accepted",
     "viewRequests": "View",
     "decline": "Decline",
     "declineRequestFrom": "Decline request from {name}",

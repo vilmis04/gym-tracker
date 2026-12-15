@@ -1,8 +1,6 @@
-"use client";
-
 import { ChevronDown } from "lucide-react";
-import { useTranslations } from "next-intl";
 import { useId, useMemo, useRef, useState } from "react";
+import { useTranslations } from "use-intl";
 
 import { cn } from "@/lib/utils/cn";
 

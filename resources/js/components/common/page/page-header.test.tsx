@@ -1,24 +1,14 @@
 import { screen } from "@testing-library/react";
-import { usePathname, useRouter } from "next/navigation";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
+import { stubInertiaPage } from "@tests/helpers/inertia-page";
 import { renderWithIntl } from "@tests/helpers/render-with-intl";
 
 import { PageHeader } from "./page-header";
 
-// The avatar menu's next-intl navigation also needs the real `redirect`.
-vi.mock(import("next/navigation"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  usePathname: vi.fn(),
-  useRouter: vi.fn(),
-}));
-
 describe("PageHeader", () => {
   beforeEach(() => {
-    vi.mocked(useRouter).mockReturnValue(
-      {} as unknown as ReturnType<typeof useRouter>,
-    );
-    vi.mocked(usePathname).mockReturnValue("/en/sessions");
+    stubInertiaPage({ url: "/en/sessions" });
   });
 
   it("shows the title as the page heading and the avatar menu button, no back button on top-level pages", () => {
@@ -36,7 +26,7 @@ describe("PageHeader", () => {
   });
 
   it("shows a translated back link on detail pages", () => {
-    vi.mocked(usePathname).mockReturnValue("/lt/sessions/123");
+    stubInertiaPage({ url: "/lt/sessions/123" });
     renderWithIntl(
       <PageHeader title="Antradienio treniruotė" backHref="/lt/sessions" />,
       { locale: "lt" },

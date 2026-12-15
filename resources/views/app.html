@@ -1,25 +1,32 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="{{.Data.locale}}" class="h-full antialiased">
-    <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-        <link rel="icon" href="/favicon.ico">
-        <!-- Sets the theme class before the first paint (the same storage key and values as next-themes). -->
-        <script>
-            (function () {
-                var root = document.documentElement;
-                var stored = null;
-                try { stored = localStorage.getItem("theme"); } catch (error) {}
-                var isDark = stored === "dark" || (stored !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-                root.classList.add(isDark ? "dark" : "light");
-                root.style.colorScheme = isDark ? "dark" : "light";
-            })();
-        </script>
-        {{viteReactRefresh}}
-        {{vite "resources/js/app.tsx" (print "resources/js/pages/" .Component ".tsx")}}
-        {{.Head}}
-    </head>
-    <body class="flex min-h-full flex-col">
-        {{.Body}}
-    </body>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <link rel="icon" href="/favicon.ico" />
+    <!-- Sets the theme class before the first paint (the same storage key and values as next-themes). -->
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var stored = null;
+        try {
+          stored = localStorage.getItem("theme");
+        } catch (error) {}
+        var isDark =
+          stored === "dark" ||
+          (stored !== "light" &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches);
+        root.classList.add(isDark ? "dark" : "light");
+        root.style.colorScheme = isDark ? "dark" : "light";
+      })();
+    </script>
+    {{viteReactRefresh}} {{vite "resources/js/app.tsx" (print
+    "resources/js/pages/" .Component ".tsx")}} {{.Head}}
+  </head>
+  <body class="flex min-h-full flex-col">
+    {{.Body}}
+  </body>
 </html>

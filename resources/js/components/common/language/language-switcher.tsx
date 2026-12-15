@@ -1,6 +1,4 @@
-"use client";
-
-import { useTranslations } from "next-intl";
+import { useTranslations } from "use-intl";
 
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { LOCALE_NATIVE_NAMES, LOCALES } from "@/lib/i18n/locales";

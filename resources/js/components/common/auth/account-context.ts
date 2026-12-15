@@ -1,19 +1,11 @@
-"use client";
+import { usePage } from "@inertiajs/react";
 
-import { createContext, use } from "react";
-
-import type { Account } from "./auth.types";
+import type { SharedUser } from "@/lib/inertia/shared-props.types";
 
 /**
- * The signed-in account for app components (E04-T01). They read it with
- * `useAccount()` instead of Clerk's hooks, so they also render where Clerk
- * isn't loaded: a build without Clerk keys and unit tests (wrap the
- * component in `<AccountContext value={…}>`). `ClerkAccountProvider` fills it
- * from Clerk; without it the value is `null`.
+ * The signed-in user from the page's shared props, `null` when signed out.
+ * In unit tests, mock `@inertiajs/react`'s `usePage`.
  */
-export const AccountContext = createContext<Account | null>(null);
-
-/** `null` while Clerk loads in the browser, when signed out and without Clerk. */
-export function useAccount(): Account | null {
-  return use(AccountContext);
+export function useCurrentUser(): SharedUser | null {
+  return usePage().props.auth.user;
 }

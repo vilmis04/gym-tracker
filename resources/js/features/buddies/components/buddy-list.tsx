@@ -1,8 +1,6 @@
-"use client";
-
 import { Ellipsis, Trash2 } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
 import { useId, useMemo, useRef, useState } from "react";
+import { useLocale, useTranslations } from "use-intl";
 
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";

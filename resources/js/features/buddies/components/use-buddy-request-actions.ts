@@ -1,7 +1,5 @@
-"use client";
-
-import { useTranslations } from "next-intl";
 import { useMemo } from "react";
+import { useTranslations } from "use-intl";
 
 import { showToast } from "@/components/ui/toast";
 import { errorMessageKey, ErrorCode } from "@/lib/errors";
@@ -22,7 +20,7 @@ import type {
 } from "../buddies.types";
 
 /**
- * The Add-buddy row actions (E05-T02): call the Server Action, then show the
+ * The Add-buddy row actions: call the endpoint, then show the
  * new relation at once (`onRelationChange`) and confirm it with a toast.
  * Failures get a translated toast; when the shown relation turned out to be
  * stale (the request was cancelled, answered or the user deleted meanwhile)

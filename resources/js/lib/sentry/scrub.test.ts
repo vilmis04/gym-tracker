@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { type ErrorEvent } from "@sentry/nextjs";
+import { type ErrorEvent } from "@sentry/react";
 import { describe, expect, it } from "vitest";
 
 import { scrubBreadcrumb, scrubEvent, scrubString } from "./scrub";

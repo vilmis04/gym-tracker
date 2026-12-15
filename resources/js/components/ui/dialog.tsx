@@ -1,9 +1,7 @@
-"use client";
-
 import { X } from "lucide-react";
-import { useTranslations } from "next-intl";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { type ComponentProps } from "react";
+import { useTranslations } from "use-intl";
 
 import { cn } from "@/lib/utils/cn";
 

@@ -3,43 +3,43 @@ import { buddyConnectionChangeSchema } from "./schemas";
 import type { BuddyNotification } from "./buddies.types";
 
 /**
- * What a realtime change of `buddy_connections` (E05-T06) should tell the
- * signed-in user, or `null` when nothing: a new pending request addressed
- * to them, or their own request accepted. The user's own actions (sending,
- * accepting, declining, cancelling), declines of their requests, removals
- * and changes that don't parse tell them nothing; the page still refreshes
- * for every change.
+ * What a `BuddyConnectionChanged` broadcast should tell the signed-in user,
+ * or `null` when nothing: a new pending request addressed to them, or their
+ * own request accepted. The user's own actions (sending, accepting,
+ * declining, cancelling), declines of their requests, removals and payloads
+ * that don't parse tell them nothing; the page still reloads for every
+ * change.
  *
- * Only the new row is read, not the old one: a pending row addressed to the
- * user is always a new request (an insert, or a request again after a
- * decline), and an accepted row only ever arrives once it was accepted.
+ * A pending row addressed to the user is always a new request (a first one,
+ * or a request again after a decline), and an accepted row is only
+ * broadcast once it was accepted.
  */
 export function getBuddyNotification(
   payload: unknown,
   currentUserId: string,
 ): BuddyNotification | null {
   const change = buddyConnectionChangeSchema.safeParse(payload);
-  if (!change.success || change.data.eventType === "DELETE") return null;
+  if (!change.success || change.data.deleted) return null;
 
-  const connection = change.data.new;
+  const connection = change.data;
   if (
     connection.status === "pending" &&
-    connection.addressee_id === currentUserId
+    connection.addresseeId === currentUserId
   ) {
     return {
       type: "request_received",
-      otherUserId: connection.requester_id,
-      key: `${connection.id}:pending:${connection.created_at}`,
+      otherUserName: connection.requesterName,
+      key: `${connection.connectionId}:pending:${connection.createdAt}`,
     };
   }
   if (
     connection.status === "accepted" &&
-    connection.requester_id === currentUserId
+    connection.requesterId === currentUserId
   ) {
     return {
       type: "request_accepted",
-      otherUserId: connection.addressee_id,
-      key: `${connection.id}:accepted:${connection.responded_at}`,
+      otherUserName: connection.addresseeName,
+      key: `${connection.connectionId}:accepted:${connection.respondedAt}`,
     };
   }
   return null;

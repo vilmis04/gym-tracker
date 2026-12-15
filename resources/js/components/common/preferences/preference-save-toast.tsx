@@ -1,7 +1,5 @@
-"use client";
-
-import { useTranslations } from "next-intl";
 import { useEffect } from "react";
+import { useTranslations } from "use-intl";
 
 import { showToast } from "@/components/ui/toast";
 import type { MessageKey } from "@/lib/i18n/i18n.types";
