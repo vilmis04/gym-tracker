@@ -1,0 +1,101 @@
+package feature_test
+
+import (
+	"fmt"
+	"net/url"
+	"testing"
+
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
+
+	"app/tests"
+)
+
+func TestVisitorsGetTheirLanguage(t *testing.T) {
+	client := tests.New(t)
+
+	// Lithuanian unless the browser prefers English.
+	client.Get("/").AssertRedirect("/lt")
+	client.NewBrowser().WithHeader("Accept-Language", "en-GB,en;q=0.9").Get("/").AssertRedirect("/en")
+	// Paths without a language keep their path and query.
+	client.NewBrowser().Get("/buddies?tab=x").AssertRedirect("/lt/buddies?tab=x")
+}
+
+func TestTheLastLanguageVisitedIsRemembered(t *testing.T) {
+	client := tests.New(t)
+
+	client.Get("/en").AssertOK().AssertInertia("Landing").AssertProp("locale", "en")
+
+	client.Get("/").AssertRedirect("/en")
+}
+
+func TestUnknownPagesInALanguageAreNotFound(t *testing.T) {
+	client := tests.New(t)
+
+	client.Get("/lt/nothing-here").AssertNotFound().AssertInertia("Error").AssertProp("locale", "lt")
+}
+
+func TestTheLandingPageDescribesItselfForLinkPreviews(t *testing.T) {
+	client := tests.New(t)
+
+	// Absolute on the host the page was requested from.
+	client.Get("/en").
+		AssertOK().
+		AssertTitle("Gym Tracker: train together, track together").
+		AssertMeta("og:image", "http://example.com/og-image-en.png")
+}
+
+func TestUsersSaveTheirPreferences(t *testing.T) {
+	client := tests.New(t)
+	user := createUser(client, "Rūta")
+	asUser := client.ActingAs(&user)
+
+	asUser.PatchJSON("/actions/preferences", map[string]any{"locale": "en", "theme": "dark"}).
+		AssertExactJSON(map[string]any{"ok": true, "data": nil})
+	client.AssertDatabaseHas("users", db.Values{"id": user.ID, "locale": "en", "theme": "dark"})
+
+	for _, body := range []map[string]any{{"theme": "pink"}, {"locale": "de"}, {}} {
+		asUser.PatchJSON("/actions/preferences", body).AssertJSONPath("error", "VALIDATION")
+	}
+}
+
+func TestUsersHearOnlyTheirOwnChannel(t *testing.T) {
+	client := tests.New(t, laraveltest.Env(map[string]string{
+		"BROADCAST_CONNECTION": "reverb",
+		"REVERB_APP_KEY":       "test-key",
+		"REVERB_APP_SECRET":    "test-secret",
+		"REVERB_APP_ID":        "test-app",
+	}))
+	ruta, jonas := createUser(client, "Rūta"), createUser(client, "Jonas")
+	authorize := func(userID int64) url.Values {
+		return url.Values{"socket_id": {"1234.5678"}, "channel_name": {fmt.Sprintf("private-users.%d", userID)}}
+	}
+
+	client.ActingAs(&ruta).Post("/broadcasting/auth", authorize(ruta.ID)).AssertOK()
+	client.ActingAs(&ruta).Post("/broadcasting/auth", authorize(jonas.ID)).AssertForbidden()
+}
+
+func TestTheHealthCheckReportsTheVersion(t *testing.T) {
+	client := tests.New(t, laraveltest.Env(map[string]string{"APP_VERSION": "abc1234"}))
+
+	client.GetJSON("/api/health").
+		AssertOK().
+		AssertExactJSON(map[string]any{"status": "ok", "version": "abc1234"}).
+		AssertHeader("Cache-Control", "no-store")
+}
+
+func TestDeveloperPagesAreHiddenInProduction(t *testing.T) {
+	client := tests.New(t, laraveltest.Env(map[string]string{"ENABLE_DEV_PAGES": "false", "ENABLE_TEST_ERROR_PAGE": "false"}))
+
+	client.Get("/dev/tokens").AssertNotFound()
+	client.Get("/dev/sign-in").AssertNotFound()
+	client.Get("/debug/error").AssertNotFound()
+}
+
+func TestDeveloperPagesRenderWhenEnabled(t *testing.T) {
+	client := tests.New(t, laraveltest.Env(map[string]string{"ENABLE_DEV_PAGES": "true"}))
+
+	client.Get("/dev/tokens").AssertOK().AssertInertia("Dev/Tokens")
+	client.Get("/dev/og-image/lt").AssertOK().AssertInertia("Dev/OpenGraph").AssertProp("locale", "lt")
+	client.Get("/dev/og-image/de").AssertNotFound()
+}
