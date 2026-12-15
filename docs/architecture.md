@@ -4,168 +4,105 @@
 
 | Concern | Choice | Notes |
 |---|---|---|
-| Framework | **Next.js** (App Router, TypeScript, React Server Components) | Server Actions for mutations, Route Handlers only where needed |
-| Auth | **Clerk** with Google OAuth | Only Google is enabled as a sign-in method |
-| Database / storage | **Supabase** (Postgres, RLS, Realtime) | Clerk set up as a Supabase third-party auth provider |
+| Backend | **[Laravel for Go](https://laravel.com/go)** (`go.laravel.com`) | One binary: web server, migrations, queue worker, Reverb |
+| Frontend | **Inertia** + **React** + TypeScript, built with **Vite** | Server routes render Inertia pages; JSON endpoints for interactive actions |
+| Auth | **Google** sign-in through `go.laravel.com/social` | Only Google; sessions in the database |
+| Database | **PostgreSQL 16** | Migrations in Go (`database/migrations`) |
+| Realtime | **Reverb** (WebSockets) + **Laravel Echo** in the browser | Events are broadcast through the queue |
 | Styling | **Tailwind CSS** + CSS variables (design tokens) | See [design-system.md](design-system.md) |
-| UI primitives | **shadcn/ui** (Radix based) | `Command` + `Popover` for the autocomplete combobox |
-| Theming | **next-themes** | `light` / `dark` / `system` |
-| i18n | **next-intl** | Locales `en`, `lt`; messages in `/messages/{locale}.json` |
-| Forms / validation | **react-hook-form** + **zod** | Zod schemas shared between client and server actions |
-| Charts | **Recharts** | Themed with design tokens |
-| Data fetching (client) | **TanStack Query** | Only for interactive client views (session logging) |
-| Testing | **Vitest** + Testing Library (unit), Vitest + signed JWTs against local Supabase (RLS), **Playwright** + `@clerk/testing` (e2e) | See [tests/README.md](../tests/README.md) |
-| Lint / format | ESLint, Prettier, TypeScript strict | |
-| CI | GitHub Actions | lint, typecheck, unit, e2e, DB migration check |
-| Hosting (app) | **Self-hosted Coolify** (Docker, Next.js `output: 'standalone'`) | Preview deployment per PR via Coolify; TLS via Coolify's proxy |
-| Hosting (DB) | **Supabase Cloud** | Staging + production projects |
-| Auth provider | **Clerk Cloud** | Dev instance (local + previews) and production instance |
+| UI primitives | **shadcn/ui** (Radix) | |
+| i18n | **use-intl** on the client, the same `messages/*.json` on the server | Locales `lt` (default), `en` |
+| Validation | Laravel Go validation on the server, **zod** for every response the browser reads | |
+| Testing | `go test` with `laraveltest` (feature tests on Postgres), **Vitest** + Testing Library | See [tests/README.md](../tests/README.md) |
+| Error tracking | **Sentry** (`@sentry/react` in the browser) | Optional; off without `SENTRY_DSN` |
+| CI | GitHub Actions | [ci.md](ci.md) |
+| Hosting | **Self-hosted Coolify**, Docker Compose (app, queue, reverb, Postgres) | [deployment.md](deployment.md) |
 
 ## System overview
 
 ```
-┌────────────┐   Google OAuth   ┌────────┐
-│  Browser   │ ───────────────▶ │ Clerk  │
-│ (Next.js   │ ◀─── session ─── │        │
-│  client)   │                  └────────┘
-└─────┬──────┘                       │ session token (JWT, sub = Clerk user id)
-      │ RSC / Server Actions         ▼
-┌─────▼──────────────────┐   ┌──────────────────────┐
-│ Next.js server         │──▶│ Supabase Cloud       │
-│ (Docker on Coolify)    │   │ - RLS on every table │
-│ - Proxy: next-intl +   │
-│   Clerk middleware     │   │                      │
-│ - Supabase client with │   │ - auth.jwt()->>'sub' │
-│   Clerk token          │   │ - Realtime channels  │
-└────────────────────────┘   └──────────────────────┘
-        ▲
-        │ Clerk webhook (user.created / user.updated / user.deleted)
-        └── /api/webhooks/clerk → upserts `profiles`
+┌──────────────┐  Google OAuth  ┌──────────┐
+│   Browser    │ ─────────────▶ │  Google  │
+│ Inertia app  │ ◀──────────────┤          │
+└──┬────────┬──┘                └──────────┘
+   │ HTTP   │ WebSocket (Echo, private users.{id})
+┌──▼─────┐ ┌▼────────┐
+│  app   │ │ reverb  │◀── publish ──┐
+│ :8000  │ │ :8080   │              │
+└──┬─────┘ └─────────┘         ┌────┴────┐
+   │ SQL (sessions, cache, jobs)│  queue  │
+┌──▼────────────────────────────┴─────────┐
+│              PostgreSQL                 │
+└─────────────────────────────────────────┘
 ```
+
+## Request flow
+
+- **Pages.** Every page lives under `/lt/…` or `/en/…` (`routes/web.go`: one route group per locale with `localization.Localized`, which keeps the `locale` cookie in step). A path without a locale redirects to the visitor's language: the cookie, then `Accept-Language`, then Lithuanian (`support/localization`). Handlers in `handlers/*` render an Inertia page from `resources/js/pages/*` with typed props; the page head (title, description, Open Graph) comes from `support/pagehead`.
+- **Actions.** Interactive changes (`/actions/…`, signed in only) answer JSON in one contract, `support/result`: `{"ok": true, "data": …}` or `{"ok": false, "error": CODE}` with codes `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION`, `CONFLICT`, `UNKNOWN` that the UI translates. The browser calls them with `requestJson()` (`resources/js/lib/http`), which parses every response with a zod schema, and then reloads the page's props with Inertia.
+- **Business rules** live in `actions/` (e.g. `SendBuddyRequest`, `AnswerBuddyRequest`, `SearchUsers`), called by handlers and covered by feature tests.
 
 ## Authentication & authorization
 
-1. User signs in with Google through Clerk: "Continue with Google" on the landing page `/{locale}` starts Google's OAuth flow directly (`GoogleSignInButton`, Clerk's `useSignIn().signIn.sso()`, E04-T05), or `<SignIn withSignUp />` on `/{locale}/sign-in` (where the proxy sends signed-out visitors of a protected page; it also serves the OAuth callback `/{locale}/sign-in/sso-callback`). Google is the only method enabled in the Clerk dashboard; the first sign-in creates the account.
-2. Clerk middleware protects the signed-in area — every section of `app/[locale]/(app)/` (`/{locale}/dashboard`, `/sessions`, …) — and every API route except the webhooks (`/api/webhooks/*`) and the health check (`/api/health`); the landing page `/{locale}`, sign-in and the 404 page are public (`isProtectedPath()` in `src/lib/auth/auth-routes.ts`). Signed-out page requests go to `/{locale}/sign-in?redirect_url=…` and return there after sign-in; API routes answer 404. Signed-in users who open the landing page are redirected to Home (`/{locale}/dashboard`, `isLandingPath()`, E04-T05) by the proxy, from Clerk's session cookie without a database call, so the landing page itself stays prerendered (SSG) instead of reading `auth()` per request. Its HTML is served with `Cache-Control: s-maxage=31536000` (Next.js' default for prerendered pages); if a CDN or caching proxy is ever put in front of the app, it must not cache `/lt` and `/en` across visitors, or signed-in users would get the cached landing page instead of the redirect. It runs in the app's one Proxy, `src/proxy.ts` (Next.js 16 renamed `middleware.ts` to `proxy.ts`): `clerkMiddleware` around next-intl's locale routing (E03-T01, E04-T01). Without Clerk keys (CI) the proxy refuses the same requests the same way, without Clerk. `<ClerkProvider>` (`components/common/auth/auth-provider.tsx`) follows the URL's locale and the design tokens.
-3. Supabase is configured with **Clerk as a third-party auth provider** (E04-T02: local `supabase/config.toml` `[auth.third_party.clerk]`, opt-in via env; staging and production in the Supabase dashboard), and the Clerk instances have the Supabase integration activated, which adds `role: authenticated` to the session token. Supabase verifies the token with the Clerk instance's public keys (JWKS); a forged, expired or other-issuer token gets 401. The Supabase clients pass the Clerk session token as `accessToken`: on the server `createServerClient()` uses `(await auth()).getToken()`; in the browser `useSupabaseBrowserClient()` passes `useAccount()?.getToken` (Clerk's `session.getToken()`) to the tab's one client. No token (signed out, Clerk loading, no Clerk keys) = the `anon` role, which no policy lets read user data (fail closed).
-4. RLS policies use `uid()` (`public.uid()`, `auth.jwt()->>'sub'`, `stable`: the Clerk user id, `text`) as `(select uid())` to identify the user. Supabase's `auth.uid()` casts to uuid and must not be used.
-5. A Clerk webhook (`/api/webhooks/clerk`, verified with the Svix signature; missing/invalid/stale → 401) keeps the `profiles` table in sync (name, email, avatar) on `user.created` / `user.updated` / `user.deleted` (E04-T03). Writes go through the service-role-only SQL function `sync_profile_from_clerk()`, which only applies data newer than the stored `clerk_updated_at` (Clerk retries are unordered; replays change nothing) and ignores deleted users (`deleted_users`). As a fallback for a late webhook, the `(app)` layout's `EnsureProfile` calls `getCurrentProfile()` (`src/lib/profiles/`, React `cache()` per request), which reads the row through RLS and, if it is missing, creates it from `currentUser()` through the same function. Users can update only `locale` and `theme` (column grants).
-6. Preferences (E04-T04): the user's language and theme live on the device (`NEXT_LOCALE` cookie, next-themes' local storage) and in `profiles.locale` / `theme`. Switching in the avatar menu or on `/{locale}/settings` applies on the device first, then the `savePreferences` Server Action (`src/lib/profiles/save-preferences.ts`, `withAction()`, RLS as the user) saves it; `preferences_updated_at` records that the user chose (null = defaults only). After a sign-in, `EnsureProfile` hands the profile's values and the Clerk session id to `ApplySavedPreferences`, which applies them once per session on that device (same path in the saved locale, which writes the cookie; next-themes for the theme), or saves the device's choice for a profile that never had one. The proxy never reads the profile.
-7. Buddy rules live in the database (E05-T01, [data-model.md → buddy_connections](data-model.md#buddy_connections)): `buddy_connections` RLS decides who sees and answers a request, and the `profiles` select policy shows a profile only to its owner, buddies and users with a pending request either way. Finding people and sending requests go through `security definer` RPCs that check the caller with `uid()` themselves: `search_users(query)` (never returns emails or the caller) and `send_buddy_request(target_user_id)` (auto-accept when the target already asked, 30-day cooldown after a decline, atomic per pair). `are_buddies(a, b)` is the check for later policies (E07 invitations). The Add-buddy sheet (E05-T02) calls `search_users` from the browser (`useSupabaseBrowserClient()`, so each keystroke's request can be aborted; Server Actions are dispatched one at a time) and sends, accepts, declines and cancels (and the Buddies page removes buddies, E05-T04) through Server Actions in `src/features/buddies/actions.ts`. The Buddies page and Home read in Server Components (E05-T03, `src/features/buddies/queries.ts`: `getBuddiesOverview()` — incoming and outgoing requests and buddies in one RLS read with both profiles embedded; `countIncomingBuddyRequests()`); every buddy action ends with `refresh()` (`next/cache`), so the page re-renders with the database's state in the action's response, and the lists apply the change optimistically meanwhile (`useOptimistic` in a transition: rolled back automatically when the action fails). Invite links (E05-T05): `/{locale}/buddies/add/{code}` is a page of the protected `buddies` section, so a signed-out visitor goes through sign-in and back (`redirect_url`: the proxy builds it from the requested URL itself, and a hand-made sign-in link pointing elsewhere is refused by Clerk's default `allowedRedirectOrigins`, the app's own origin); the page reads `getBuddyInvite(code)` (code format checked with zod first, then the `security definer` RPC `find_user_by_invite_code`, since strangers' profiles are hidden by RLS) and sends with the same `sendBuddyRequest()`; `regenerateInviteCode()` calls `regenerate_invite_code()`. The QR code is drawn in the browser from `uqr`'s module matrix as one SVG path (no image, no server round trip). Live updates (E05-T06) only need to trigger the same re-render (`router.refresh()`).
-8. The service-role key is used **only** for Clerk → `profiles` sync (the webhook handler, and the first-request fallback's write of the verified `currentUser()` data), never to read or write data on a user's behalf.
+1. "Continue with Google" goes to `/auth/google/redirect`; the callback (`handlers/sociallogin`) finds the user by Google id, or links an existing user by **verified** email, or creates one with the page's language. An unverified email or a denied consent returns to sign-in with an error.
+2. `auth.Authenticate` protects the signed-in pages and every `/actions/…` endpoint; guests go to `/{locale}/sign-in`. `auth.RedirectIfAuthenticated` sends signed-in users from the landing and sign-in pages to Home.
+3. Signing out (`POST /sign-out`) ends the session and rotates the remember token.
+4. Authorization is in the actions: a user only answers requests sent to them, only removes their own connections, and search never returns emails or the user themselves.
+5. **Preferences.** Language and theme apply on the device first (locale in the URL and cookie, theme in local storage), then `PATCH /actions/preferences` saves them on the user. The first page after a sign-in gets a `signedIn` flash with the saved preferences, which `ApplySavedPreferences` applies on that device, or saves the device's choice when the user never chose.
+
+## Realtime
+
+Buddy connection changes dispatch an event (`events/buddies.go`) that is broadcast **through the queue** to the private channels `users.{id}` of both users. `routes/channels.go` authorizes a channel only for its own user (`POST /broadcasting/auth`). In the browser `BuddyNotifications` (mounted by the signed-in layout) listens with Echo, reloads the page's props (throttled, and again when the tab returns or the socket reconnects, since missed events are not replayed), and shows a toast for a new request or an accepted one.
 
 ## Code structure
 
 ```
-src/
-  app/
-    [locale]/              lt | en; root layout (<html lang>, NextIntlClientProvider,
-                           localized metadata); not-found.tsx + [...unknownPath]/
-                           = localized 404
-      (public)/            landing page (E04-T05, SSG; og-image.png/ = its Open Graph
-                           image per locale); sign-in/[[...signIn]] (Clerk <SignIn />, E04-T01)
-      (app)/               authenticated area; layout.tsx = AppShell (E02-T06),
-                           each section has page / loading / error
-        dashboard/         Home
-        buddies/
-        sessions/
-          [sessionId]/
-        exercises/
-        progress/
-          exercise/[exerciseId]/
-          session/[sessionId]/
-        settings/
-    (developer-tools)/     English-only root layout for dev/ (design previews)
-                           and debug/ (error-tracking smoke test)
-    root-document.tsx      <html>/<body>, font, ThemeProvider shared by both root layouts
-    api/webhooks/clerk/route.ts  Clerk user.* events → profiles (Svix-verified, service role; E04-T03)
-    api/health/route.ts    public liveness check (Docker HEALTHCHECK, Coolify)
-  components/
-    ui/                    shadcn primitives (themed)
-    common/                app-level shared components (auth/: AuthProvider = ClerkProvider,
-                           useAccount(), useSupabaseBrowserClient(), EnsureProfile,
-                           GoogleSignInButton (E04-T05); preferences/:
-                           saving language/theme to profiles, "Saved" toast, ApplySavedPreferences;
-                           app-shell/, page/, language/, theme/)
-  features/
-    buddies/  sessions/  exercises/  logging/  progress/
-      components/  actions.ts  queries.ts  schemas.ts
-    buddies/               E05-T02–T05: actions.ts (send / accept / decline / cancel a request, remove a buddy, regenerate the invite code), queries.ts (Buddies page, Home count, invite page), search-users.ts, invite-link.ts
-                           (search_users from the browser), schemas.ts, components/ (Add-buddy sheet)
-    settings/components/   settings page sections (E04-T04)
-    landing/               landing page (E04-T05): components/ (benefits, Continue with
-                           Google), open-graph/ (the Open Graph image)
-  lib/
-    auth/   (protected routes, Clerk env check, Clerk localization + appearance; E04-T01)
-    seo/    (getSiteUrl() from NEXT_PUBLIC_SITE_URL, readTokenColors() for server-drawn images; E04-T05)
-    supabase/ (server.ts, client.ts, admin.ts — service role, webhook/admin jobs only)
-    profiles/ (getCurrentProfile(), Clerk → profiles sync, webhook payload schemas; E04-T03;
-               savePreferences() Server Action, E04-T04)
-    i18n/   (locales, next-intl routing + request config + navigation, messages, time zone, format/ presets)
-    tags/   (auto-tag rules)
-    utils/
-  proxy.ts                 Clerk (route protection, signed-in landing → Home) around
-                           next-intl locale routing
-  global.d.ts              next-intl AppConfig: typed locales, message keys and named formats
-  types/database.ts        generated by `supabase gen types`
-messages/en.json, lt.json  UI text per namespace (next-intl, E03); `npm run i18n:check` keeps them in sync
-supabase/migrations/       SQL migrations (source of truth for schema)
-supabase/seed.sql          tags, common machines, sample exercises
+main.go, bootstrap/        app setup (providers, middleware)
+routes/                    web.go (pages, actions, dev pages), api.go (/api/health), channels.go
+handlers/<area>/           HTTP handlers → Inertia pages or JSON results
+actions/                   business rules (buddies)
+models/                    User, BuddyConnection
+events/ listeners/ jobs/   broadcast events and queue wiring
+database/                  migrations, factories, seeders, schema
+services/                  app services and config from env (Reverb client, Sentry, dev pages)
+support/                   localization, pagehead, result, respond
+messages/{lt,en}.json      UI text for client and server; `npm run i18n:check` keeps them in sync
+resources/
+  css/app.css              Tailwind + design tokens
+  js/app.tsx               Inertia entry (providers, Echo, Sentry)
+  js/pages/                one component per Inertia page
+  js/layouts/              root and signed-in layouts
+  js/components/           ui/ (shadcn), common/ (app shell, preferences, language, theme)
+  js/features/<feature>/   components and client logic of a feature
+  js/lib/                  http, i18n, formatting, utilities
+tests/feature/             Go feature tests
+tests/unit/                Vitest tests of scripts
 ```
-
-Each feature folder owns its server actions (mutations), queries (reads) and zod schemas.
 
 ## Conventions
 
-- **Mutations** go through Server Actions wrapped in `withAction()` (`src/lib/actions/with-action.ts`), which validates the input with zod and returns a typed `Result<T>` (`src/lib/result.ts`): `{ ok: true, data }` or `{ ok: false, error: ErrorCode, fields? }`. Error codes (`src/lib/errors.ts`: `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION`, `CONFLICT`, `LOCKED`, `UNKNOWN`) map to translated `errors.*` messages. Expected failures (`AppError`, known Postgres codes) are returned, not reported; anything else becomes `UNKNOWN` and is reported to error tracking.
-- **Reads** happen in Server Components where possible; client components use TanStack Query only for live views. After a mutation the Server Action calls `refresh()` (`next/cache`) so the page re-renders with fresh data; optimistic UI uses `useOptimistic` inside the action's transition (E05-T03).
-- **Database schema** changes only via `supabase/migrations`; types regenerated in the same PR.
-- **No hard-coded UI strings.** All text goes through `next-intl`; CI fails on missing keys.
-- **No hard-coded colors.** Use design tokens only.
-- **Dates** stored as `timestamptz` (UTC), displayed in the user's locale/timezone. Format weights, dates, relative times and durations only with `useFormat()` (client) / `getFormat()` (server) from `src/lib/i18n/format/` (E03-T03), and counts with the ICU plurals in `messages/*.json` (`counts.*`), never by hand. The browser writes its time zone to the `TIME_ZONE` cookie; pages stay statically rendered in `Europe/Vilnius` and client components switch to the browser's zone after hydration, while dynamic (signed-in) pages read the cookie (`getFormat()`, `getRequestTimeZone()`), so server and client agree.
+- **No hard-coded UI strings**: every text is a message key; CI fails on missing ones.
+- **No hard-coded colors**: design tokens only (`npm run check:colors`).
+- **Dates** are stored in UTC and formatted with `useFormat()` (`resources/js/lib/i18n/format`); the browser writes its time zone to the `TIME_ZONE` cookie so server and client agree.
+- **Schema** changes only through new migrations; they run when the app starts, so keep them backwards compatible with the running version.
 - **Accessibility**: WCAG 2.1 AA; every interactive element is keyboard reachable and labeled.
-
-## Realtime
-
-The session logging screen subscribes to Supabase Realtime (Postgres changes on `session_sets`, `session_exercises`, `session_exercise_notes`, filtered by `session_id`) so participants logging on different phones see each other's entries. RLS applies to realtime too.
-
-**Buddy notifications (E05-T06).** `BuddyNotifications` (`src/features/buddies/components/`), mounted once in the `(app)` layout, listens to the signed-in user's `buddy_connections` rows: one channel with two Postgres-changes listeners, `requester_id=eq.<user>` and `addressee_id=eq.<user>` (a filter takes one column; RLS applies on top). Pages stay server-rendered: every change, the tab coming back (`focus` / `visibilitychange`, e.g. a phone waking up) and a re-join after a lost connection call `router.refresh()`, throttled to one per second with a trailing run (`createThrottle()`, `src/lib/utils/`), which updates the request cards, buddy list, Home's pending row and the invite page; `useBuddyConnectionsVersion()` lets client state that isn't server-rendered (the open Add-buddy search) reload too. A new request to the user and an accepted request of theirs also show a toast (`getBuddyNotification()`: payloads are zod-parsed; the user's own actions, declines and deletions show none), once per event (key: row id + status + when it got that status). Rules learnt against the local stack, covered by `tests/db/buddies/buddy-realtime.test.ts`:
-
-- **Join with the user's token.** `subscribeToBuddyConnections()` awaits `realtime.setAuth()` before `channel.subscribe()`: a channel that joins before the Clerk token is set listens as `anon` and receives nothing (or `Error 401` payloads). Afterwards supabase-js asks the `accessToken` callback (Clerk's `getToken()`) on every heartbeat (25 s), so the short-lived Clerk token is renewed on the open socket; the tab coming back also calls `setAuth()` at once.
-- **Deletions need `replica identity full`.** Realtime matches filters on the old row for deletions; with the default identity it only has the primary key, so filtered listeners would never hear of a cancelled request or a removed buddy (and unfiltered ones hear everyone's). With `full` (migration `20261203130000`) a deletion reaches its two users only, still with just the `id` (RLS).
-- **No replay.** Changes made while the socket was down (sleep, offline) are not delivered later; the refresh on return and on re-join covers them, without toasts.
-- **A topic per subscription.** `client.channel(topic)` returns an existing channel with that topic, e.g. one still being removed after a React remount, so every subscription gets its own topic.
 
 ## Environments
 
-| Env | App | DB | Clerk |
+| Env | App | Database | Realtime |
 |---|---|---|---|
-| Local | `next dev` | Supabase CLI (Docker) | Clerk dev instance |
-| Preview | Coolify preview deployment per PR (`pr-{n}.<staging-domain>`) | Supabase staging project | Clerk dev instance |
-| Production | Coolify production app (custom domain) | Supabase production project | Clerk production instance |
+| Local | `go run . serve` + `npm run dev` | local Postgres | `go run . reverb:start` (optional) |
+| Production | Coolify Docker Compose | `db` service in the same stack | `reverb` service behind Coolify's proxy |
 
-Secrets: set per environment in Coolify (runtime and build-time variables; build-time values passed as BuildKit secrets) and in GitHub Actions environments `staging` / `production` (migration and deploy credentials only: Supabase access token, project ref, DB password; Coolify URL, API token, app UUID). App variables: `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `CLERK_WEBHOOK_SIGNING_SECRET`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (server only). Documented in `.env.example`.
-
-## Deployment (self-hosted Coolify)
-
-- The app is built from a multi-stage `Dockerfile` using Next.js `output: 'standalone'` (Node 22 Alpine pinned by digest, `sharp` for image optimization, runs as non-root user `nextjs`, listens on port 3000). The commit SHA is passed as the `APP_VERSION` build argument and reported by `GET /api/health` (public, no DB), which the image's `HEALTHCHECK` and Coolify probe. See README → Docker.
-- `NEXT_PUBLIC_*` variables are inlined at build time, so they're set as **build variables** in Coolify for each environment; server secrets are **runtime variables**. Coolify's *Docker BuildKit secrets* mode passes build variables as secrets (so `SENTRY_AUTH_TOKEN` never lands in the image); the Dockerfile accepts both secrets and build args. Variable table per environment: [deployment.md → Variables](deployment.md#6-variables).
-- Coolify is connected to the GitHub repo through its GitHub App. Automatic deploys on push are **off** for production: after CI passes on `main`, `.github/workflows/deploy.yml` applies Supabase migrations to staging, then production (`supabase db push`), then pins the Coolify app to that commit and triggers the deploy through the Coolify API, and waits until `/api/health` reports the commit. A failed migration stops the deploy. Runbook (setup, rollback, manual migrations, secret rotation): [deployment.md](deployment.md).
-- Migrations are forward-only and must be backward-compatible with the running version (expand/contract), because rollbacks only change the container and old/new containers overlap during a rolling update.
-- Pull requests into `main` get Coolify **preview deployments** (`pr-{n}.<staging-domain>`), wired to the Supabase staging project and the Clerk dev instance, deleted when the PR closes. Stacked PRs (base ≠ `main`) get no preview.
-- Coolify's proxy (Traefik) handles HTTPS certificates (Let's Encrypt) and routing.
-- The server should be in the same region as the Supabase project (e.g. EU Central) to keep database latency low.
-- The Next.js cache lives in the container filesystem; it's fine with one instance. Running more than one instance later needs a shared cache handler.
-- Clerk webhooks need a public URL: production → production domain; the Clerk dev instance → the staging/preview URL.
+Configuration comes from environment variables, documented in `.env.example`.
 
 ## Non-functional requirements
 
 | Area | Target |
 |---|---|
-| Performance | LCP < 2.5 s on mid-range phone (4G); set logging round-trip < 300 ms p95 |
-| Availability | App runs on a single self-hosted Coolify server; the app container is stateless, so recovery = redeploy the last good image. Supabase and Clerk rely on their cloud SLAs. Health check at `/api/health` |
-| Security | RLS on 100% of tables; RLS tests in CI; no service key in client bundle |
-| Privacy | Users see only their own data, buddies' public profile, and shared session data. Account deletion removes personal data (GDPR) |
+| Performance | LCP < 2.5 s on a mid-range phone (4G) |
+| Availability | One server; app containers are stateless, so recovery = redeploy the last good commit. Health checks at `/up` and `/api/health` |
+| Security | Every action authorizes the user; no secrets in the image or the client bundle |
+| Privacy | Users see only their own data and their buddies' public profile; search never shows emails |
 | Accessibility | WCAG 2.1 AA, contrast checked in both themes |
-| Browser support | Last 2 versions of Chrome, Safari (iOS), Firefox, Edge |
-| Observability | Error tracking with Sentry (`@sentry/nextjs`; browser, Node and edge; release = commit SHA, same as `/api/health`; source maps uploaded at build time; PII scrubbed in `beforeSend`; see README → Error tracking), privacy-friendly analytics (e.g. Plausible or Umami, can also run on Coolify), uptime monitoring of `/api/health`, container logs in Coolify |
+| Observability | Sentry (release = commit SHA, same as `/api/health`), container logs in Coolify |

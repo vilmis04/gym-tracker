@@ -1,83 +1,75 @@
 # Data Model
 
-All tables live in the `public` schema with **RLS enabled**. User ids are Clerk ids (`text`). `uid()` is `public.uid()` (E04-T02, `20261123213000_add_uid_function.sql`): `auth.jwt()->>'sub'`, the Clerk user id of the request, `null` when signed out; `stable`, `security invoker`, empty `search_path`. Policies call it as `(select uid())` so Postgres evaluates it once per statement, e.g. `using (owner_id = (select uid()))`, and owner columns default to `uid()`. Never use Supabase's `auth.uid()` (it casts `sub` to uuid and fails on Clerk ids).
+PostgreSQL. The schema is defined by Go migrations in [`database/migrations`](../database/migrations), which run when the app starts. Access rules are enforced by the app (Go `actions/` and handlers), not by row-level security: every query is scoped to the signed-in user. User ids are `bigint`. Tables marked *planned* don't exist yet.
 
 ## Entity relationships
 
 ```
-profiles ─┬─< buddy_connections >─┬─ profiles
-          │
-          ├─< gym_sessions (owner)
-          │        │
-          │        ├─< session_participants >── profiles
-          │        │
-          │        └─< session_exercises >── exercises ──> machines
-          │                  │                   │
-          │                  ├─< session_sets    └─< exercise_tags >── tags
-          │                  └─< session_exercise_notes
-          │
-          └─ (created_by on exercises, machines)
+users ─┬─< buddy_connections >─┬─ users
+       │
+       ├─< gym_sessions (owner)                       planned
+       │        │
+       │        ├─< session_participants >── users
+       │        │
+       │        └─< session_exercises >── exercises ──> machines
+       │                  │                   │
+       │                  ├─< session_sets    └─< exercise_tags >── tags
+       │                  └─< session_exercise_notes
+       │
+       └─ (created_by on exercises, machines)
 ```
 
 ## Tables
 
-### `profiles`
-E04-T03, `20261123213711_add_profiles.sql`. One row per Clerk user; Clerk owns the identity columns.
+### `users`
+
+One row per person, created at their first Google sign-in (`handlers/sociallogin`).
 
 | Column | Type | Notes |
 |---|---|---|
-| id | text PK | Clerk user id (`user_…`), the JWT `sub` = `uid()` |
-| display_name | text not null | from Clerk: "first last", else username, else the email's local part; trimmed, not empty |
-| email | text not null unique | Clerk's primary email, stored trimmed + lowercase (check constraint); used for buddy search (exact match) |
-| avatar_url | text | Clerk `image_url` when the user has a photo (`has_image`), else `null` (initials); `https://` only (check constraint) |
-| locale | text not null default `'lt'` | `en` \| `lt` (check constraint = `LOCALES`) |
-| theme | text not null default `'system'` | `light` \| `dark` \| `system` (check constraint = `THEME_PREFERENCES`) |
-| invite_code | text not null unique | random URL-safe code for buddy invite links `/{locale}/buddies/add/{invite_code}` (E05-T05); default `generate_invite_code()` (E05-T05, same expression as E04-T03's): 96 random bits as 16 base64url characters (`pgcrypto`). Not writable by users; `regenerate_invite_code()` replaces it, so old links stop working. Strangers find a user by code only through `find_user_by_invite_code()`; the column is readable wherever the profile row is (owner, buddies, pending requests: it is meant to be shared anyway) |
-| clerk_updated_at | timestamptz not null | Clerk's `updated_at` of the data last written; an older event never overwrites newer data (webhooks can arrive out of order) |
-| preferences_updated_at | timestamptz | E04-T04, `20261123224500_add_profile_preferences_updated_at.sql`: when the user last saved `locale` / `theme` (also the same value again); `null` = never, the values are the defaults. Set by the `profiles_set_preferences_updated_at` trigger (`before update of locale, theme`, `set_preferences_updated_at()`); not writable by users (no column grant), never touched by the Clerk sync. After a sign-in the app applies saved preferences, or saves the device's own while this is `null` |
-| created_at / updated_at | timestamptz not null default `now()` | `updated_at` is set on every update by the `profiles_set_updated_at` trigger (`set_updated_at()`, reusable) |
+| id | bigint PK | |
+| name | varchar not null | Google display name; not blank (check) |
+| email | varchar not null unique | lowercase, trimmed (check); exact-match buddy search; an existing user with the same **verified** email is linked at sign-in |
+| email_verified_at | timestamp | |
+| password | varchar | unused (Google only); `null` |
+| remember_token | varchar | rotated on sign-out |
+| provider, provider_id | varchar | `google` and the Google account id; unique together |
+| avatar_url | text | Google photo, `https://` only (check); `null` = initials |
+| locale | varchar(2) not null default `lt` | `lt` \| `en` (check) |
+| theme | varchar(6) not null default `system` | `light` \| `dark` \| `system` (check) |
+| invite_code | varchar(16) not null unique | the buddy invite link's code; regenerated on request, the old code then finds nobody |
+| preferences_updated_at | timestamp | when the user last saved `locale` / `theme`; `null` = never (then the device's choice is saved after sign-in) |
+| created_at, updated_at | timestamp | |
 
-Writes: only the service role creates, changes the Clerk columns and deletes rows, through two functions (execute revoked from `public`, `anon`, `authenticated`):
+Search: GIN trigram index `users_name_search_index` on `lower(f_unaccent(name))` (extensions `pg_trgm`, `unaccent`; `f_unaccent()` pins the dictionary so it can be indexed).
 
-- `sync_profile_from_clerk(incoming_id, incoming_display_name, incoming_email, incoming_clerk_updated_at, incoming_avatar_url default null) returns text` — upsert of the Clerk columns (normalizes email and name; never touches `locale`, `theme`, `invite_code`) unless the stored `clerk_updated_at` is the same or newer or the id is in `deleted_users`. Returns `synced`, `ignored_outdated` (also for a replayed event) or `ignored_deleted`. Used by the Clerk webhook and by the first-request fallback (`getCurrentProfile()`).
-- `delete_profile_from_clerk(incoming_id) returns void` — records the id in `deleted_users` and deletes the profile (missing profile = no-op).
-- `generate_invite_code() returns text` (E05-T05, `20261203120000_add_buddy_invite_functions.sql`) — a new random code, the column default; also used by `regenerate_invite_code()`. Not callable by `anon` / `authenticated`.
-
-Users (`authenticated`): `select` of their own row (`id = (select uid())`) and, since E05-T01, of the profiles of their buddies and of users with a `pending` buddy request either way (not after a decline; policy "profiles: users can read own, buddy and requester profiles", a subquery on `buddy_connections` under the caller's own RLS); `update` of their own row, with column privileges `grant update (locale, theme)` only (any other column → `42501`); no insert / delete; `anon` has no privileges. The app writes them with the `savePreferences` Server Action (E04-T04).
-
-### `deleted_users`
-E04-T03. Ids of Clerk users whose profile was deleted (`user.deleted`), so that a `user.created` / `user.updated` retried after the deletion doesn't recreate it (Clerk never reuses ids). `id text PK`, `deleted_at timestamptz not null default now()`. No personal data besides the id. RLS on with no policies and all privileges revoked from `anon` / `authenticated`: service role only. Full GDPR deletion of related data is E10-T05.
+Framework tables: `sessions`, `cache`, `cache_locks`, `jobs`, `failed_jobs` (database drivers for sessions, cache and the queue).
 
 ### `buddy_connections`
-E05-T01, `20261203101500_add_buddy_connections.sql`. Buddy requests and friendships, **one row per pair** of users whatever the direction. Removing a buddy or cancelling a request deletes the row.
+
+Buddy requests and friendships, **one row per pair** of users whatever the direction. Removing a buddy or cancelling a request deletes the row.
 
 | Column | Type | Notes |
 |---|---|---|
-| id | uuid PK | `gen_random_uuid()` |
-| requester_id | text not null FK → profiles, `on delete cascade` | who (last) sent the request; default `uid()` |
-| addressee_id | text not null FK → profiles, `on delete cascade` | who answers it |
-| status | enum `buddy_connection_status`: `pending` \| `accepted` \| `declined` | default `pending` |
-| created_at | timestamptz not null default `now()` | when the request was (last) sent; reset when it is sent again after a decline |
-| responded_at | timestamptz | when the addressee accepted or declined ("Buddies since" for `accepted`); `null` while `pending`. Set by the `buddy_connections_set_responded_at` trigger (`set_buddy_connection_responded_at()`): `now()` when the status changes to `accepted` / `declined`, `null` when it goes back to `pending` |
+| id | uuid PK | |
+| requester_id | bigint not null FK → users, `on delete cascade` | who (last) sent the request |
+| addressee_id | bigint not null FK → users, `on delete cascade` | who answers it |
+| status | enum `pending` \| `accepted` \| `declined` | default `pending` |
+| responded_at | timestamp | when the addressee accepted or declined ("Buddies since"); `null` while `pending` (check) |
+| created_at, updated_at | timestamp | `created_at` is reset when a request is sent again after a decline |
 
-Constraints: `requester_id <> addressee_id` (`buddy_connections_not_self`, `23514`); unique index `buddy_connections_pair_key` on `(least(requester_id, addressee_id), greatest(requester_id, addressee_id))` (second request for a pair in either direction → `23505`); `(status = 'pending') = (responded_at is null)`. Indexes on `requester_id` and `addressee_id`. Deleting a profile deletes its connections. In the `supabase_realtime` publication with `replica identity full` (E05-T06: deleted rows reach the filtered listeners of both users, see [architecture.md → Realtime](architecture.md#realtime)).
+Constraints: `requester_id <> addressee_id`; unique index `buddy_connections_pair_unique` on `(least(requester_id, addressee_id), greatest(requester_id, addressee_id))`. Indexes on `requester_id` and `addressee_id`.
 
-RLS (`authenticated` only; `anon` has no privileges):
+Rules (`actions/buddies.go`, covered by `tests/feature/buddies_test.go`):
 
-- **select:** requester or addressee.
-- **insert:** `requester_id = (select uid())` and `status = 'pending'`; column grant `insert (requester_id, addressee_id, status)` (`created_at` / `responded_at` → `42501`). A plain insert can't replace an existing row for the pair (`23505`), so the app sends requests with `send_buddy_request()` (below).
-- **update:** only `pending` rows, only to `accepted` / `declined`, only by the addressee; column grant `update (status)`. Both parties pass `using` while pending, so the requester trying to answer gets `42501` from `with check` (not a silent no-op); other users and answered rows match nothing.
-- **delete:** either side (cancel a request, refuse it, remove a buddy), except a `declined` row, which only the addressee can delete (the requester could otherwise skip the decline cooldown).
+- **Send** (`SendBuddyRequest`, atomic per pair): a new request; if the target had already asked, theirs is accepted and both become buddies. Sending again or to a buddy reports the current state.
+- **Answer** (`AnswerBuddyRequest`): only the addressee accepts or declines a pending request.
+- **Decline cooldown:** the declined row stays; the requester can send again 30 days after `responded_at` (the same row is re-sent). The user who declined can send their own request at any time.
+- **Cancel / remove:** the requester cancels a pending request; either buddy removes an accepted connection (idempotent).
+- **Search** (`SearchUsers`): exact email (case-insensitive) or a prefix of at least 3 characters of the name or any word in it, ignoring case and accents. Never the caller, never emails, at most 20 rows, email match first.
+- **Invite links:** `/{locale}/buddies/add/{invite_code}` shows the code's owner (the caller's own code shows "This is your link").
 
-**Decline cooldown:** after a decline the declined row stays; the requester can send again 30 days after `responded_at` (`send_buddy_request()` re-sends the same row: requester / addressee set to the new direction, `pending`, new `created_at`). The user who declined can send their own request at any time.
-
-Functions (execute revoked from `public` and `anon`, granted to `authenticated`; `security definer`, empty `search_path`):
-
-- `are_buddies(first_user_id text, second_user_id text) returns boolean` — `stable`; true when the pair has an `accepted` connection, in either direction. For RLS policies (E07: invite only buddies) and server code. A signed-in caller only gets answers about pairs they are part of (else `false`), so it can't map other users' friendships; the service role can ask about any pair.
-- `search_users(query text) returns table (id, display_name, avatar_url, relation buddy_relation)` — see [Key queries / RPCs](#key-queries--rpcs).
-- `send_buddy_request(target_user_id text) returns buddy_relation` — see [Key queries / RPCs](#key-queries--rpcs).
-
-Enum `buddy_relation`: `none` \| `pending_out` (the caller sent a pending request) \| `pending_in` (they sent one to the caller) \| `buddy`. A `declined` row reads as `none` from both sides.
+Every change is broadcast to both users' private channels (see [architecture.md → Realtime](architecture.md#realtime)).
 
 ### `machines`
 | Column | Type | Notes |
@@ -85,7 +77,7 @@ Enum `buddy_relation`: `none` \| `pending_out` (the caller sent a pending reques
 | id | uuid PK | |
 | name | text not null | |
 | name_normalized | text generated | `lower(unaccent(trim(name)))`, unique |
-| created_by | text FK → profiles, nullable | null for seeded rows |
+| created_by | bigint FK → users, nullable | null for seeded rows |
 | created_at | timestamptz | |
 
 ### `exercises`
@@ -96,7 +88,7 @@ Enum `buddy_relation`: `none` \| `pending_out` (the caller sent a pending reques
 | name_normalized | text generated | unique together with `machine_id` (same name allowed on different machines) |
 | description | text | |
 | machine_id | uuid FK → machines, nullable | |
-| created_by | text FK → profiles, nullable | |
+| created_by | bigint FK → users, nullable | |
 | search_vector | tsvector generated | name + description, `simple` config + unaccent |
 | created_at / updated_at | timestamptz | |
 
@@ -130,7 +122,7 @@ Used for seeded content only; user-created entries keep the name they typed (E03
 | Column | Type | Notes |
 |---|---|---|
 | id | uuid PK | |
-| owner_id | text FK → profiles | |
+| owner_id | bigint FK → users | |
 | title | text | optional, default generated ("Tuesday session") |
 | scheduled_at | timestamptz not null | |
 | started_at, completed_at | timestamptz | |
@@ -142,10 +134,10 @@ Used for seeded content only; user-created entries keep the name they typed (E03
 | Column | Type | Notes |
 |---|---|---|
 | session_id | uuid FK | PK (session_id, user_id) |
-| user_id | text FK → profiles | |
+| user_id | bigint FK → users | |
 | role | enum `owner` \| `participant` | |
 | invite_status | enum `invited` \| `accepted` \| `declined` \| `left` \| `removed` | owner inserted as `accepted` |
-| invited_by | text FK | |
+| invited_by | bigint FK | |
 | responded_at | timestamptz | |
 
 Helper: `is_session_member(session uuid, user text)` → accepted participant.
@@ -157,7 +149,7 @@ Helper: `is_session_member(session uuid, user text)` → accepted participant.
 | session_id | uuid FK | |
 | exercise_id | uuid FK | |
 | position | int | order within session |
-| added_by | text FK | |
+| added_by | bigint FK | |
 | created_at | timestamptz | |
 
 ### `session_sets`
@@ -165,12 +157,12 @@ Helper: `is_session_member(session uuid, user text)` → accepted participant.
 |---|---|---|
 | id | uuid PK | |
 | session_exercise_id | uuid FK | |
-| session_id | uuid FK | denormalized for RLS + realtime filter |
-| user_id | text FK | whose set it is |
+| session_id | uuid FK | denormalized for access checks and broadcasts |
+| user_id | bigint FK | whose set it is |
 | set_number | int | 1..n per (session_exercise, user) |
 | weight_kg | numeric(6,2) check ≥ 0 | |
 | reps | int check 1..999 | |
-| recorded_by | text FK | who typed it |
+| recorded_by | bigint FK | who typed it |
 | created_at / updated_at | timestamptz | |
 
 ### `session_exercise_notes`
@@ -178,38 +170,30 @@ Helper: `is_session_member(session uuid, user text)` → accepted participant.
 |---|---|---|
 | session_exercise_id | uuid FK | PK (session_exercise_id, user_id) |
 | session_id | uuid FK | denormalized |
-| user_id | text FK | |
+| user_id | bigint FK | |
 | note | text (≤ 1000 chars) | |
-| updated_by | text FK | |
+| updated_by | bigint FK | |
 | updated_at | timestamptz | |
 
-## RLS summary
+## Access summary
 
-| Table | SELECT | INSERT / UPDATE / DELETE |
+| Table | Read | Write |
 |---|---|---|
-| profiles | self (E04-T03); buddies and users with a pending request to/from self (E05-T01, not after a decline); co-participants later (E07-T01); search via `search_users()` only | self: update of `locale`, `theme` only (column grant); insert / Clerk columns / delete via `sync_profile_from_clerk()` / `delete_profile_from_clerk()` (service role: webhook, first-request fallback) |
-| buddy_connections | where self is requester or addressee | insert as requester (`pending`); update status only as addressee (`pending` → `accepted` \| `declined`); delete by either (a `declined` row by the addressee only) |
-| machines, exercises, tags, exercise_tags | any authenticated user | insert by any authenticated user; update/delete own entries only (tags: seed only) |
-| gym_sessions | session members + invited users | insert as owner; update/cancel by owner |
-| session_participants | session members + invited users | owner invites (only buddies); invitee updates own `invite_status`; participant can leave |
-| session_exercises, session_sets, session_exercise_notes | session members | session members, while session is not `cancelled` and not locked (D7) |
+| users | self; buddies and users with a pending request either way; search results and invite links show only name and photo | self: `locale`, `theme`, `invite_code` |
+| buddy_connections | where self is requester or addressee | see [rules](#buddy_connections) |
+| machines, exercises, tags, exercise_tags | any signed-in user | create; change own entries only (tags: seed only) |
+| gym_sessions | session members + invited users | owner creates, updates, cancels |
+| session_participants | session members + invited users | owner invites (only buddies); invitee answers; participant can leave |
+| session_exercises, session_sets, session_exercise_notes | session members | session members, while the session is not `cancelled` and not locked (D7) |
 
-RLS is covered by SQL tests (pgTAP or Vitest against local Supabase) in CI.
+## Key queries (planned)
 
-## Key queries / RPCs
-
-| RPC | Purpose |
+| Query | Purpose |
 |---|---|
-| `sync_profile_from_clerk(…)`, `delete_profile_from_clerk(id)` | Service role only (E04-T03): Clerk → `profiles` sync, see [`profiles`](#profiles) |
-| `search_users(query text)` | E05-T01. Buddy search for the signed-in user: exact email (trimmed, case-insensitive) **or** a display-name prefix of at least 3 characters — of the name or of any word in it, ignoring case and accents (`f_unaccent`; LIKE wildcards in the query are escaped; GIN trigram index `profiles_display_name_search_idx`). Excludes the caller, never returns emails, at most 20 rows (email match first, then by name). Returns `id, display_name, avatar_url, relation` (`buddy_relation`). Signed-out → `42501`; empty query → no rows |
-| `send_buddy_request(target_user_id text)` | E05-T01. Sends a request from the caller in one transaction (the pair is locked with `pg_advisory_xact_lock`). Returns `pending_out` (new request; re-sent after the cooldown; or the caller had declined the target and now asks themselves) or `buddy` (the target had already requested the caller → accepted). Errors (`message` is a stable key to translate): `42501 not_signed_in`, `23514 buddy_request_to_self`, `P0002 buddy_request_target_not_found`, `23505 buddy_request_already_sent`, `23505 buddy_request_already_buddies`, `P0001 buddy_request_cooldown` (`details` = ISO time from which it can be sent again) |
-| `are_buddies(first_user_id text, second_user_id text)` | E05-T01. True for an `accepted` connection in either direction; see [`buddy_connections`](#buddy_connections) |
-| `find_user_by_invite_code(code text)` | E05-T05. Invite link lookup for the signed-in user (`security definer`, `stable`): `id, display_name, avatar_url, relation` (`buddy_relation`, as `search_users`) of the user with this `invite_code`; no row for an unknown or regenerated code; the caller's own code returns the caller (`relation` `none`; the app shows "This is your link"). Never returns emails. Signed out → `42501` (execute revoked from `anon`) |
-| `regenerate_invite_code()` | E05-T05. Replaces the caller's `invite_code` with `generate_invite_code()` and returns it (`security definer`); the old code finds nobody from then on. Errors: `42501 not_signed_in`, `P0002 profile_not_found`; a collision with another user's code (2^-96) would be `23505`, the user can retry |
-| `search_exercises(query text, limit int)` | Trigram + prefix ranking on name, includes machine name and tags |
-| `last_attempt(exercise uuid, user text, exclude_session uuid)` | Sets of the user's most recent other session for that exercise (D6) |
-| `exercise_progress(exercise uuid, user text, from, to)` | Per session: max weight, best est. 1RM, total volume, total reps |
-| `session_summary(session uuid, user text)` | Per exercise: sets, volume, comparison to last attempt, PR flags |
+| exercise search | Trigram + prefix ranking on name, includes machine name and tags |
+| last attempt | Sets of the user's most recent other session for an exercise (D6) |
+| exercise progress | Per session: max weight, best est. 1RM, total volume, total reps |
+| session summary | Per exercise: sets, volume, comparison to last attempt, PR flags |
 
 ## Seed data
 
@@ -217,10 +201,4 @@ RLS is covered by SQL tests (pgTAP or Vitest against local Supabase) in CI.
 - ~30 common machines/equipment (Barbell, Dumbbells, Cable, Smith machine, Leg press, …)
 - ~60 common exercises linked to machines and tags
 
-## Dev/test fixtures (temporary)
-
-Tables that exist only for foundation tooling. They are **not** part of the product schema and must be dropped (in a new migration) once real tables cover their purpose.
-
-None right now. `sample_notes` (E01-T03, `20261117215612_add_sample_notes_fixture.sql`) was dropped by `20261123213711_add_profiles.sql` (E04-T03) together with its RLS test; the typed-query check (`src/lib/supabase/__typetests__/server-client.typetest.tsx`) and the RLS example (`tests/db/rls/profiles.test.ts`) now use `profiles`.
-
-`uid_fixture_notes` (E04-T02) is not a migration: `tests/db/rls/third-party-auth.test.ts` creates it on the local stack while it runs (owner-only `select` / `insert` with `owner_id = (select uid())`) and drops it afterwards.
+Local development: `go run . migrate --seed` adds sample users (`database/seeders`).

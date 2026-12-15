@@ -1,9 +1,6 @@
-# CI (E01-T05). See docs/ci.md for what each job does, how to read failures
-# and which checks branch protection on `main` requires.
-#
-# All jobs run in parallel (each does its own checkout + `npm ci`, which is
-# cheap with the npm cache), so the run takes as long as the slowest job (e2e).
-# `CI passed` depends on all of them and is the single required check.
+# CI. See docs/ci.md for what each job does and which checks branch
+# protection on `main` requires. All jobs run in parallel; `CI passed`
+# depends on all of them and is the single required check.
 name: CI
 
 on:
@@ -21,9 +18,6 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  NEXT_TELEMETRY_DISABLED: "1"
-
 jobs:
   checks:
     name: Lint, typecheck, format
@@ -40,22 +34,25 @@ jobs:
       - name: Check formatting
         if: ${{ !cancelled() }}
         run: npm run format:check
-      # E02-T01: design tokens meet WCAG AA in both themes, and no raw colors
-      # (hex, rgb(), hsl(), …) appear outside src/app/globals.css.
+      # Design tokens meet WCAG AA in both themes, and no raw colors (hex,
+      # rgb(), hsl(), …) appear outside resources/css/app.css.
       - name: Check token contrast
         if: ${{ !cancelled() }}
         run: npm run check:contrast
       - name: Check for raw colors
         if: ${{ !cancelled() }}
         run: npm run check:colors
-      # E03-T04: messages/*.json have the same keys, no empty values, valid ICU
-      # syntax, every plural category per locale and the same arguments as EN.
+      # messages/*.json have the same keys, no empty values, valid ICU syntax,
+      # every plural category per locale and the same arguments as EN.
       - name: Check translations
         if: ${{ !cancelled() }}
         run: npm run i18n:check
+      - name: Build assets
+        if: ${{ !cancelled() }}
+        run: npm run build
 
   unit:
-    name: Unit tests
+    name: Frontend unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -64,57 +61,54 @@ jobs:
       - name: Run unit tests with coverage
         run: npm run test:coverage
 
-  db:
-    name: Database tests & types
+  go:
+    name: Go vet, format, tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # The tests create numbered copies of this database (gym_tracker_test_N).
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/gym_tracker?sslmode=disable
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup
-
-      # Empty database: `start` applies every migration in supabase/migrations
-      # and supabase/seed.sql, so a broken migration fails this step.
-      # Only Postgres, PostgREST, Kong (API gateway) and GoTrue (needed for
-      # `supabase status` to print the API keys) are started.
-      - name: Start Supabase and apply migrations
-        id: supabase
-        run: >-
-          npx supabase start
-          -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
-
-      - name: Check generated database types are up to date
-        run: |
-          npm run db:types
-          if ! git diff --exit-code -- src/types/database.ts; then
-            echo "::error file=src/types/database.ts::src/types/database.ts is out of date with supabase/migrations. Run 'npm run db:reset && npm run db:types' locally and commit the regenerated file."
-            exit 1
-          fi
-
-      # Settings come from `supabase status -o env` (tests/helpers/local-supabase.ts).
-      - name: Run database tests
-        if: ${{ !cancelled() && steps.supabase.outcome == 'success' }}
-        run: npm run test:db
-
-  build:
-    name: Build
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup
+      - uses: actions/setup-go@v6
         with:
-          next-cache: true
-      # No Sentry variables: proves the build needs no Sentry account/token.
-      - name: Build
-        run: npm run build
+          go-version-file: go.mod
+      - name: Check formatting
+        run: test -z "$(gofmt -l $(git ls-files '*.go'))" || { gofmt -l $(git ls-files '*.go'); exit 1; }
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        run: go test -race ./...
 
-  # Builds the production image (Dockerfile) without pushing it, then starts it
-  # and waits for its HEALTHCHECK, so a broken Dockerfile or an app that can't
-  # boot in the image fails the PR. Coolify builds its own image (E01-T08).
   docker:
     name: Docker image
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gym_tracker
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v7
 
@@ -122,9 +116,6 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      # No NEXT_PUBLIC_* or Sentry build args/secrets: the build doesn't need
-      # them, and the image is only smoke-tested. Layers are cached in the
-      # GitHub Actions cache.
       - name: Build image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -140,16 +131,22 @@ jobs:
       - name: Check image size
         run: docker image ls gym-tracker:ci
 
-      - name: Start container and wait for the health check
+      # As docker-compose.yml starts the app service: migrate, then serve.
+      - name: Migrate, start and wait for the health check
         env:
           APP_VERSION: ${{ github.sha }}
         run: |
-          docker run -d --name app -p 3000:3000 gym-tracker:ci
+          app_key="$(docker run --rm gym-tracker:ci ./app key:generate --show)"
+          docker run -d --name app --network host \
+            -e APP_KEY="$app_key" \
+            -e APP_URL=http://127.0.0.1:8000 \
+            -e DATABASE_URL="postgres://postgres:postgres@127.0.0.1:5432/gym_tracker?sslmode=disable" \
+            -e APP_VERSION="$APP_VERSION" \
+            gym-tracker:ci sh -c "./app migrate --force && exec ./app"
           for _ in $(seq 1 30); do
             status="$(docker inspect --format '{{.State.Health.Status}}' app)"
             echo "Health: $status"
-            if [ "$status" = "healthy" ]; then break; fi
-            if [ "$status" = "unhealthy" ]; then break; fi
+            if [ "$status" = "healthy" ] || [ "$status" = "unhealthy" ]; then break; fi
             sleep 2
           done
           docker logs app
@@ -158,87 +155,15 @@ jobs:
             exit 1
           fi
           test "$(docker exec app id -u)" != "0" || { echo "::error file=Dockerfile::The container runs as root."; exit 1; }
-          body="$(curl -fsS http://127.0.0.1:3000/api/health)"
+          body="$(curl -fsS http://127.0.0.1:8000/api/health)"
           echo "GET /api/health → $body"
           test "$body" = "{\"status\":\"ok\",\"version\":\"$APP_VERSION\"}"
+          curl -fsS -o /dev/null http://127.0.0.1:8000/lt
 
-  e2e:
-    name: E2E tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      # Without both, the specs that need a signed-in user (E04-T01: every
-      # page of the signed-in area) are skipped; set them to run those.
-      # Clerk *dev* instance keys only (clerkSetup() refuses production keys).
-      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
-      CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
-      E2E_CLERK_USER_EMAIL: ${{ vars.E2E_CLERK_USER_EMAIL }}
-      # E01-T07: the build sends error events to a fake Sentry ingest server
-      # that tests/e2e/error-tracking.spec.ts starts on this port (no real
-      # Sentry project or token involved); /debug/error throws test errors.
-      NEXT_PUBLIC_SENTRY_DSN: http://public@127.0.0.1:8999/1
-      ENABLE_TEST_ERROR_PAGE: "1"
-      APP_VERSION: ${{ github.sha }}
-      # E02-T01/T03: serves /dev/tokens and /dev/ui in the production build
-      # for tests/e2e/design-tokens.spec.ts and ui-components.spec.ts (404
-      # without it; ui-components.spec.ts checks that on a second server).
-      ENABLE_DEV_PAGES: "1"
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup
-        with:
-          next-cache: true
-
-      - name: Get Playwright version
-        id: playwright
-        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Playwright browsers
-        id: playwright-cache
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-
-      - name: Install Playwright browsers
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium webkit
-
-      # Browsers come from the cache, but their system libraries don't.
-      - name: Install Playwright system dependencies
-        if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium webkit
-
-      # With CI set, Playwright builds the app and serves it with `next start`
-      # on port 3000 (playwright.config.ts). GitHub sets CI=true already.
-      - name: Run e2e tests
-        run: npm run e2e
-        env:
-          CI: "1"
-
-      - name: Upload Playwright report
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-report
-          path: playwright-report/
-          retention-days: 14
-
-      - name: Upload test results (traces, screenshots)
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-test-results
-          path: test-results/
-          retention-days: 14
-          if-no-files-found: ignore
-
-  # The one check to require on `main`: fails if any job above failed or was
-  # cancelled, so new jobs only need adding to `needs`.
   ci-passed:
     name: CI passed
-    if: ${{ always() }}
-    needs: [checks, unit, db, build, docker, e2e]
+    if: always()
+    needs: [checks, unit, go, docker]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -248,8 +173,8 @@ jobs:
         run: |
           echo "Job results: $RESULTS"
           for result in $RESULTS; do
-            if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
-              echo "::error::At least one CI job failed or was cancelled."
+            if [ "$result" != "success" ]; then
+              echo "::error::A required job did not succeed ($result)."
               exit 1
             fi
           done

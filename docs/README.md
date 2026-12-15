@@ -9,11 +9,11 @@ Gym Tracker is a clean, minimal web app for logging workouts together with frien
 | [requirements.md](requirements.md) | Original raw requirements (kept as the source input) |
 | [product/vision.md](product/vision.md) | Vision, personas, scope, glossary, product decisions |
 | [architecture.md](architecture.md) | Tech stack, system design, auth flow, security model, conventions |
-| [data-model.md](data-model.md) | Database schema, relationships, RLS policies, key queries |
+| [data-model.md](data-model.md) | Database schema, relationships, access rules, key queries |
 | [design-system.md](design-system.md) | Earth-tone pastel palette, typography, components, dark/light |
 | [ui-mockups.md](ui-mockups.md) | UI mock-ups ([design canvas](https://claude.ai/artifact/FsPAXBmTkAVZ3SPNsBWqNS#page-dcb81aee8d83)), screen list and design decisions |
 | [ci.md](ci.md) | CI pipeline: jobs, failures, secrets, branch protection |
-| [deployment.md](deployment.md) | Deployment runbook: Coolify/Supabase/Clerk setup, deploy pipeline, previews, rollback, migrations, secret rotation, go-live checklist |
+| [deployment.md](deployment.md) | Deployment runbook: Coolify Docker Compose setup, Google OAuth, deploy pipeline, rollback, backups, secret rotation |
 | [roadmap.md](roadmap.md) | Milestones, epic order, dependencies |
 | [backlog.md](backlog.md) | Summary table of all tasks, linking to their details in the epic files |
 | [epics/](epics/) | One file per epic with detailed tasks and acceptance criteria |
