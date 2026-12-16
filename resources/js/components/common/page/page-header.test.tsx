@@ -1,0 +1,55 @@
+import { screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { stubInertiaPage } from "@tests/helpers/inertia-page";
+import { renderWithIntl } from "@tests/helpers/render-with-intl";
+
+import { PageHeader } from "./page-header";
+
+describe("PageHeader", () => {
+  beforeEach(() => {
+    stubInertiaPage({ url: "/en/sessions" });
+  });
+
+  it("shows the title as the page heading and the avatar menu button, no back button on top-level pages", () => {
+    renderWithIntl(<PageHeader title="Sessions" />, { locale: "en" });
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Sessions" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Account, language and theme" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("link", { name: "Back" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows a translated back link on detail pages", () => {
+    stubInertiaPage({ url: "/lt/sessions/123" });
+    renderWithIntl(
+      <PageHeader title="Antradienio treniruotė" backHref="/lt/sessions" />,
+      { locale: "lt" },
+    );
+
+    expect(screen.getByRole("link", { name: "Atgal" })).toHaveAttribute(
+      "href",
+      "/lt/sessions",
+    );
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Antradienio treniruotė" }),
+    ).toBeVisible();
+  });
+
+  it("puts the page action before the avatar menu", () => {
+    renderWithIntl(
+      <PageHeader title="Buddies" action={<button>Add buddy</button>} />,
+      { locale: "en" },
+    );
+
+    const buttonNames = screen
+      .getAllByRole("button")
+      .map((button) => button.getAttribute("aria-label") ?? button.textContent);
+    expect(buttonNames).toEqual(["Add buddy", "Account, language and theme"]);
+  });
+});

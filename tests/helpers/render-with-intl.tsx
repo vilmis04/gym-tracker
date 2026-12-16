@@ -1,16 +1,16 @@
 import { render, type RenderOptions } from "@testing-library/react";
-import { NextIntlClientProvider } from "next-intl";
 import { type ReactElement, type ReactNode } from "react";
+import { IntlProvider } from "use-intl";
 
+import { FORMATS } from "@/lib/i18n/format/formats";
 import type { Locale } from "@/lib/i18n/i18n.types";
 import { DEFAULT_LOCALE } from "@/lib/i18n/locales";
 import { MESSAGES } from "@/lib/i18n/messages";
 
 /**
- * Renders a component that uses next-intl (`useTranslations`, `useLocale`)
- * with the real messages of `locale` (default `lt`, like the app), as the
- * `[locale]` layout's `NextIntlClientProvider` does. No mocking of next-intl
- * needed.
+ * Renders a component that uses use-intl (`useTranslations`, `useLocale`)
+ * with the real messages of `locale` (default `lt`, like the app), as
+ * RootLayout's `IntlProvider` does. No mocking of use-intl needed.
  */
 export function renderWithIntl(
   ui: ReactElement,
@@ -27,13 +27,14 @@ export function renderWithIntl(
 
 const createIntlWrapper = (locale: Locale) => {
   const IntlWrapper = ({ children }: { children: ReactNode }) => (
-    <NextIntlClientProvider
+    <IntlProvider
       locale={locale}
       messages={MESSAGES[locale]}
+      formats={FORMATS}
       timeZone={TEST_TIME_ZONE}
     >
       {children}
-    </NextIntlClientProvider>
+    </IntlProvider>
   );
   return IntlWrapper;
 };

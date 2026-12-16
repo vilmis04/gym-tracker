@@ -2,7 +2,7 @@
 /**
  * The pieces of `npm run i18n:check` (E03-T04): comparing the messages files,
  * checking each message, reading the files, and the script's output and exit
- * code. The real messages are checked in src/lib/i18n/messages.test.ts.
+ * code. The real messages are checked in resources/js/lib/i18n/messages.test.ts.
  */
 import { execFile } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";

@@ -1,13 +1,25 @@
+import js from "@eslint/js";
 import { defineConfig, globalIgnores } from "eslint/config";
-import nextVitals from "eslint-config-next/core-web-vitals";
-import nextTs from "eslint-config-next/typescript";
 import prettier from "eslint-config-prettier/flat";
+import importPlugin from "eslint-plugin-import";
+import jsxA11y from "eslint-plugin-jsx-a11y";
+import reactHooks from "eslint-plugin-react-hooks";
+import globals from "globals";
+import tseslint from "typescript-eslint";
 
-const eslintConfig = defineConfig([
-  ...nextVitals,
-  ...nextTs,
+export default defineConfig([
+  js.configs.recommended,
+  tseslint.configs.recommended,
+  reactHooks.configs.flat["recommended-latest"],
+  jsxA11y.flatConfigs.recommended,
   {
+    plugins: { import: importPlugin },
+    languageOptions: {
+      globals: { ...globals.browser, ...globals.node },
+    },
     rules: {
+      // Regex sample comments show the no-break spaces they match.
+      "no-irregular-whitespace": ["error", { skipComments: true }],
       "@typescript-eslint/no-unused-vars": [
         "error",
         {
@@ -36,6 +48,7 @@ const eslintConfig = defineConfig([
           pathGroups: [
             { pattern: "@/**", group: "internal" },
             { pattern: "@tests/**", group: "internal" },
+            { pattern: "@messages/**", group: "internal" },
           ],
           pathGroupsExcludedImportTypes: ["builtin"],
           "newlines-between": "always",
@@ -47,18 +60,10 @@ const eslintConfig = defineConfig([
   // Must stay last: turns off stylistic rules that conflict with Prettier.
   prettier,
   globalIgnores([
-    ".next/**",
-    "out/**",
-    "build/**",
+    "public/build/**",
+    "public/hot",
     "coverage/**",
-    "playwright-report/**",
-    "test-results/**",
-    "blob-report/**",
-    "playwright/.cache/**",
-    "next-env.d.ts",
-    "supabase/.temp/**",
-    "supabase/.branches/**",
+    "storage/**",
+    "vendor/**",
   ]),
 ]);
-
-export default eslintConfig;

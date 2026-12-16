@@ -1,0 +1,24 @@
+/**
+ * Type-level test for type-safe message keys (E03-T01 acceptance criterion:
+ * "using a key that doesn't exist fails typecheck"). Checked by
+ * `npm run typecheck`; never rendered or bundled (nothing imports it and it
+ * is not a page). The `@ts-expect-error` lines lock in that unknown
+ * namespaces and keys are errors: if the `AppConfig` augmentation in
+ * `resources/js/global.d.ts` ever stopped applying, they would stop erroring and
+ * typecheck would fail.
+ */
+import { useLocale, useTranslations } from "use-intl";
+
+import type { Locale } from "../i18n.types";
+
+export function ClientComponentKeys() {
+  const translate = useTranslations("nav");
+  const locale: Locale = useLocale();
+
+  // @ts-expect-error -- "missing" is not a key of the `nav` namespace.
+  translate("missing");
+  // @ts-expect-error -- there is no `nope` namespace.
+  useTranslations("nope");
+
+  return <p lang={locale}>{translate("sessions")}</p>;
+}

@@ -1,0 +1,29 @@
+// Package respond turns the errors of the app's actions into the JSON
+// result contract (support/result) of the endpoints the frontend fetches.
+package respond
+
+import (
+	"errors"
+
+	"go.laravel.com/db"
+	"go.laravel.com/web"
+
+	"app/actions"
+	"app/support/result"
+)
+
+// Error answers with the code for err: a known action error with its own
+// code, anything else as UNKNOWN (reported, as the framework reports
+// failed requests).
+func Error(err error) *web.Response {
+	switch {
+	case errors.Is(err, actions.ErrBuddyRequestToSelf):
+		return result.Fail(result.Validation)
+	case errors.Is(err, actions.ErrUserNotFound),
+		errors.Is(err, actions.ErrConnectionNotFound),
+		db.IsNotFound(err):
+		return result.Fail(result.NotFound)
+	default:
+		return web.Fail(err)
+	}
+}

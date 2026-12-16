@@ -14,7 +14,7 @@ import {
 } from "./i18n/check-message-catalogs.mts";
 import { readMessageCatalogs } from "./i18n/read-message-catalogs.mts";
 
-/** The locale `MESSAGES` (src/lib/i18n/messages.ts) is typed against. */
+/** The locale `MESSAGES` (resources/js/lib/i18n/messages.ts) is typed against. */
 const REFERENCE_LOCALE = "en";
 
 const DEFAULT_MESSAGES_DIRECTORY = fileURLToPath(

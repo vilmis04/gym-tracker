@@ -91,8 +91,6 @@
     "incomingRequests": "Draugystės kvietimai",
     "wantsToBeYourBuddy": "<person>{name}</person> kviečia tapti treniruočių draugais",
     "requestReceivedToast": "{name} kviečia tapti treniruočių draugais",
-    "requestReceivedToastWithoutName": "Gavote naują draugystės kvietimą",
-    "requestAcceptedToastWithoutName": "Jūsų draugystės kvietimas priimtas",
     "viewRequests": "Peržiūrėti",
     "decline": "Atmesti",
     "declineRequestFrom": "Atmesti kvietimą: {name}",

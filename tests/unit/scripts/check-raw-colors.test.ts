@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
  * Runs scripts/check-raw-colors.sh (E02-T01) against throwaway source trees,
- * and against the real src/ (which must stay clean). Needs bash and grep.
+ * and against the real resources/ (which must stay clean). Needs bash and grep.
  */
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -18,7 +18,7 @@ const script = fileURLToPath(
   new URL("../../../scripts/check-raw-colors.sh", import.meta.url),
 );
 const repositorySource = fileURLToPath(
-  new URL("../../../src", import.meta.url),
+  new URL("../../../resources", import.meta.url),
 );
 
 let sourceRoot: string;
@@ -48,7 +48,7 @@ const runCheck = async (root: string) => {
 beforeEach(async () => {
   sourceRoot = await mkdtemp(join(tmpdir(), "raw-colors-"));
   await writeSource(
-    "app/globals.css",
+    "css/app.css",
     ":root { --primary: hsl(96.8 15.9% 38.2%); --ink: #2e2a25; }\n",
   );
 });
@@ -113,7 +113,7 @@ describe("check-raw-colors.sh", () => {
     );
   });
 
-  it("finds no raw colors in the repository's src/", async () => {
+  it("finds no raw colors in the repository's resources/", async () => {
     const { exitCode, output } = await runCheck(repositorySource);
 
     expect(output).toContain("No raw colors");

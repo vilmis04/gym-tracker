@@ -1,13 +1,11 @@
 # Production deploy (E01-T08). See docs/deployment.md for the one-time setup,
 # how a deploy works, rollback and troubleshooting.
 #
-# After CI succeeds on a push to `main`:
-#   migrate-staging    → `supabase db push` to the staging project
-#   migrate-production → `supabase db push` to the production project
-#   deploy-production  → Coolify API deploy of exactly that commit, then wait
-#                        until https://<prod>/api/health reports its SHA.
-# A failing job stops the ones after it, so a failed migration never deploys
-# and production keeps running the previous version.
+# After CI succeeds on a push to `main`, deploy-production asks Coolify to
+# deploy exactly that commit and waits until https://<prod>/api/health
+# reports its SHA. The app container runs pending migrations before it
+# serves; when they fail, it never becomes healthy, the deployment fails and
+# production keeps running the previous version.
 #
 # Until the repository variable DEPLOY_ENABLED is `true` (set it once the
 # environments and secrets exist), every run skips with a notice instead of
@@ -23,7 +21,7 @@ on:
   workflow_dispatch:
 
 # One deploy at a time; a newer one waits instead of cancelling a running one
-# (never interrupt a migration).
+# (never interrupt a deploy).
 concurrency:
   group: deploy-production
   cancel-in-progress: false
@@ -66,62 +64,10 @@ jobs:
             echo "Deploy of \`$DEPLOY_SHA\` skipped: \`DEPLOY_ENABLED\` is not \`true\` (see docs/deployment.md)." >> "$GITHUB_STEP_SUMMARY"
           fi
 
-  migrate-staging:
-    name: Migrate staging
-    needs: preflight
-    if: needs.preflight.outputs.enabled == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment: staging
-    env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
-      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ env.DEPLOY_SHA }}
-      - uses: ./.github/actions/setup
-      - name: Check secrets
-        run: scripts/require-env.sh SUPABASE_ACCESS_TOKEN SUPABASE_PROJECT_REF SUPABASE_DB_PASSWORD
-      # The CLI reads SUPABASE_ACCESS_TOKEN and SUPABASE_DB_PASSWORD from the
-      # environment, so neither appears on a command line.
-      - name: Link the Supabase project
-        run: npx supabase link --project-ref "$SUPABASE_PROJECT_REF" --yes
-      - name: List pending migrations
-        run: npx supabase db push --remote --dry-run
-      # Without --include-all: a migration older than the newest applied one
-      # fails the push instead of being applied out of order.
-      - name: Apply migrations
-        run: npx supabase db push --remote --yes
-
-  migrate-production:
-    name: Migrate production
-    needs: migrate-staging
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment: production
-    env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
-      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ env.DEPLOY_SHA }}
-      - uses: ./.github/actions/setup
-      - name: Check secrets
-        run: scripts/require-env.sh SUPABASE_ACCESS_TOKEN SUPABASE_PROJECT_REF SUPABASE_DB_PASSWORD
-      - name: Link the Supabase project
-        run: npx supabase link --project-ref "$SUPABASE_PROJECT_REF" --yes
-      - name: List pending migrations
-        run: npx supabase db push --remote --dry-run
-      - name: Apply migrations
-        run: npx supabase db push --remote --yes
-
   deploy-production:
     name: Deploy production
-    needs: migrate-production
+    needs: preflight
+    if: needs.preflight.outputs.enabled == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:
@@ -133,7 +79,7 @@ jobs:
       COOLIFY_APP_UUID: ${{ secrets.COOLIFY_APP_UUID }}
       PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
     steps:
-      # Only for the scripts; nothing is built here (Coolify builds the image).
+      # Only for the scripts; nothing is built here (Coolify builds the images).
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.DEPLOY_SHA }}
