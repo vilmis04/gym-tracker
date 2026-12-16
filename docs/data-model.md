@@ -103,6 +103,7 @@ Machines, exercises and tags, shared by every user (migration `2026_12_16_000000
 | name | text not null | canonical |
 | name_normalized | text generated | unique together with the machine: unique index `exercises_name_machine_unique` on `(name_normalized, coalesce(machine_id, '00000000-0000-0000-0000-000000000000'))`, so the same name is allowed on different machines ("Seated row" on the cable machine and the row machine) and once without a machine |
 | description | text | `null` or not blank (check) |
+| description_normalized | text generated | `lower(f_unaccent(btrim(description)))`, stored, trigram-indexed (`exercises_description_search_index`) for search's description match (E06-T02) |
 | machine_id | uuid FK → machines, nullable, `on delete restrict` | a machine that exercises use can't be deleted; indexed |
 | created_by | bigint FK → users, nullable, `on delete set null` | `null` = seeded; indexed |
 | created_at, updated_at | timestamp | |
@@ -115,6 +116,7 @@ Machines, exercises and tags, shared by every user (migration `2026_12_16_000000
 | name | text not null | canonical |
 | name_normalized | text generated | trigram-indexed |
 | description | text | |
+| description_normalized | text generated | as on `exercises`, trigram-indexed |
 
 Translations exist for seeded content only (decision Q2); user-created entries keep the name they typed (E03-T05). Display rule: the translation for the active locale, else `name`.
 
@@ -135,12 +137,18 @@ Tags are seed-only: users attach existing tags but can't create new ones (MVP).
 | tag_id | uuid FK → tags, `on delete cascade` | indexed (filter by tag) |
 | source | enum `auto` \| `manual` default `manual` | `auto` = suggested by auto-tagging (E06-T05); seeded tags are `manual` (chosen by hand) |
 
-Rules (`actions/catalog.go`, covered by `tests/feature/catalog_test.go`):
+Rules (`actions/catalog.go` and `actions/exercise_search.go`, covered by `tests/feature/catalog_test.go` and `exercise_search_test.go`):
 
 - **Read:** the whole catalog, by any signed-in user (`FindExercise`: an exercise with its machine, tags and translations).
 - **Create** (`CreateMachine`, `CreateExercise`): `created_by` is the signed-in user; a duplicate name returns `ErrDuplicateMachine` / `ErrDuplicateExercise`, an unknown machine `ErrMachineNotFound`.
 - **Change / delete** (`RenameMachine`, `DeleteMachine`, `UpdateExercise`, `DeleteExercise`): only the creator (`Machine.IsOwnedBy`, `Exercise.IsOwnedBy`); anyone else, and everyone for seeded rows, gets `ErrNotCatalogOwner`.
+- **Search** (`SearchExercises`, `GET /actions/exercises/search`): every name of an exercise (its own and the EN and LT translations) ignoring case and accents, ranked exact name (4) → name prefix (3.5) → word prefix (3) → trigram, `word_similarity ≥ 0.3` (2 + similarity) → description contains the query (1); ties: the caller's most recent use, then display name. Queries under 2 characters find nothing; trigram and description matching need 3. Each result carries the display name and machine name for the requested locale and the tags, at most 50 rows (default 20).
+- **Recent** (`RecentExercises`, `GET /actions/exercises/recent`): the exercises the caller used, newest first, each once (default 8), from `exercise_usage`.
 - **In use:** a machine that exercises use can't be deleted (`ErrMachineInUse`, FK `restrict`); an exercise used in a session can only be edited (`ErrExerciseInUse`) — `session_exercises.exercise_id` (E08-T01) must reference `exercises` with `on delete restrict`.
+
+#### `exercise_usage` (view)
+
+When a user used an exercise: `user_id bigint`, `exercise_id uuid`, `used_at timestamp`, any number of rows per pair (readers take `max(used_at)`). Empty for now (migration `2026_12_16_000001_add_exercise_search`); E08-T01 replaces it with a view over `session_sets` ⋈ `session_exercises`. Feeds "Recently used" and the search tie-break.
 
 ### `gym_sessions`
 | Column | Type | Notes |
@@ -214,7 +222,6 @@ Helper: `is_session_member(session uuid, user text)` → accepted participant.
 
 | Query | Purpose |
 |---|---|
-| exercise search | Trigram + prefix ranking on name, includes machine name and tags |
 | last attempt | Sets of the user's most recent other session for an exercise (D6) |
 | exercise progress | Per session: max weight, best est. 1RM, total volume, total reps |
 | session summary | Per exercise: sets, volume, comparison to last attempt, PR flags |

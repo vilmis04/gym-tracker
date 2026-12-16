@@ -11,6 +11,7 @@ import (
 	"app/handlers/buddies"
 	"app/handlers/buddyrequests"
 	"app/handlers/devtools"
+	"app/handlers/exercises"
 	"app/handlers/home"
 	"app/handlers/invites"
 	"app/handlers/landing"
@@ -82,6 +83,9 @@ func actions(route *routing.Router) {
 	requests.Delete("/", buddyrequests.Destroy)
 	requests.Post("/accept", buddyrequests.Accept)
 	requests.Post("/decline", buddyrequests.Decline)
+
+	route.Get("/exercises/search", exercises.Search)
+	route.Get("/exercises/recent", exercises.Recent)
 }
 
 func notFound(*web.Request) *web.Response {

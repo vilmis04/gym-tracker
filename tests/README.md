@@ -14,6 +14,7 @@ tests/
   feature/             Go feature tests: auth_test.go (Google sign-in, sign-out, redirects),
                        buddies_test.go (requests, search, invites, broadcasts),
                        catalog_test.go (exercise catalog: seed, uniqueness, owner rules),
+                       exercise_search_test.go (exercise search ranking, recents, 10 000-exercise load test),
                        app_test.go (locales, page head, preferences, channels, health, dev pages)
   helpers/             Vitest helpers: renderWithIntl(), stubInertiaPage() / createPage(), createTestUser()
   setup/unit.ts        Vitest setup: jest-dom, an Inertia mock, browser APIs jsdom lacks
@@ -30,6 +31,8 @@ tests/
 - Broadcasts: `broadcasttest.New(client).AssertBroadcasted(func(e events.X, b broadcasttest.Broadcast) bool { … })`.
 - Time: `client.FreezeSecond()`, `client.Travel(…)`.
 - Seeded data: `client.Seed("catalog")` adds the exercise catalog (tags, machines, exercises) for the test; other tests start with an empty catalog.
+- Tables of later epics: a test may create a stand-in in its own transaction (rolled back with it), e.g. `standInExerciseUsage` behind the `exercise_usage` view until E08 logs sets. A regular table, not a temporary one: Postgres won't let a temporary table reference a permanent one.
+- Load test: `TestExerciseSearchIsFastWithTenThousandExercises` seeds 10 000 exercises and checks the search's p95; `go test -short` skips it. Inside a test's transaction autovacuum can't run, so it flushes the GIN indexes' pending lists and analyzes the tables itself.
 - Actions can be called directly with `client.Context()` (see `catalog_test.go`); their writes run as savepoints, so a rejected write (unique or foreign key violation) doesn't break the test's transaction.
 
 ## Unit and component tests
