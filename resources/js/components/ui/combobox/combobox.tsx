@@ -1,8 +1,9 @@
 import { ChevronDown } from "lucide-react";
-import { useId, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 
 import { cn } from "@/lib/utils/cn";
+import { normalizeSearchText } from "@/lib/utils/normalize-search-text";
 
 import { Chip } from "../chip";
 import { FOCUS_RING_CLASS_NAME } from "../focus-ring";
@@ -57,11 +58,14 @@ export function Combobox<T>({
   getLabel,
   renderItem = renderHighlightedLabel,
   initialItems = NO_INITIAL_ITEMS,
+  initialItemsHeading,
+  minQueryLength = 1,
   placeholder,
   searchPlaceholder,
   emptyText,
   errorText,
   disabled = false,
+  onOpenChange,
   className,
   id,
   "aria-describedby": describedBy,
@@ -69,14 +73,25 @@ export function Combobox<T>({
   multiple,
   value,
   onChange,
+  trigger,
   allowCreate,
   onCreate,
   createLabel,
+  isExactMatch,
 }: ComboboxProps<T>) {
   const translate = useTranslations("ui");
   const createDefaultLabel = (query: string) =>
     translate("comboboxCreate", { query });
   const [isOpen, setIsOpen] = useState(false);
+  const changeOpen = (shouldOpen: boolean) => {
+    setIsOpen(shouldOpen);
+    onOpenChange?.(shouldOpen);
+  };
+  const isLabelExactMatch = useCallback(
+    (item: T, normalizedQuery: string) =>
+      normalizeSearchText(getLabel(item)) === normalizedQuery,
+    [getLabel],
+  );
   const isDesktop = useMediaQuery(DESKTOP_MEDIA_QUERY);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const chipListRef = useRef<HTMLUListElement>(null);
@@ -95,7 +110,7 @@ export function Combobox<T>({
   const selectItem = (item: T) => {
     if (!multiple) {
       onChange(item);
-      setIsOpen(false);
+      changeOpen(false);
       return;
     }
     const key = getKey(item);
@@ -108,7 +123,7 @@ export function Combobox<T>({
 
   const createItem = (query: string) => {
     onCreate?.(query);
-    if (!multiple) setIsOpen(false);
+    if (!multiple) changeOpen(false);
   };
 
   const removeItem = (index: number) => {
@@ -173,7 +188,7 @@ export function Combobox<T>({
     </Trigger>
   );
 
-  const field = multiple ? (
+  const defaultField = multiple ? (
     <div
       className={cn(
         "flex min-h-14 w-full flex-wrap items-center gap-2 rounded-lg bg-surface p-2",
@@ -203,6 +218,7 @@ export function Combobox<T>({
   ) : (
     triggerButton
   );
+  const field = trigger ? <Trigger asChild>{trigger}</Trigger> : defaultField;
 
   const panel = (
     <ComboboxPanel
@@ -212,23 +228,30 @@ export function Combobox<T>({
       getLabel={getLabel}
       renderItem={renderItem}
       initialItems={initialItems}
+      initialItemsHeading={initialItemsHeading}
+      minQueryLength={minQueryLength}
       selectedKeys={selectedKeys}
       searchPlaceholder={searchPlaceholder}
       emptyText={emptyText ?? translate("comboboxNoResults")}
       errorText={errorText ?? translate("comboboxSearchFailed")}
       onCreate={allowCreate ? createItem : null}
       createLabel={createLabel ?? createDefaultLabel}
+      isExactMatch={isExactMatch ?? isLabelExactMatch}
       onSelect={selectItem}
     />
   );
 
   if (isDesktop) {
     return (
-      <Popover open={isOpen} onOpenChange={setIsOpen}>
+      <Popover open={isOpen} onOpenChange={changeOpen}>
         {multiple ? <PopoverAnchor asChild>{field}</PopoverAnchor> : field}
         <PopoverContent
           align="start"
-          className="flex max-h-[min(26rem,var(--radix-popper-available-height))] w-(--radix-popover-trigger-width) min-w-72 flex-col overflow-hidden p-2"
+          className={cn(
+            "flex max-h-[min(26rem,var(--radix-popper-available-height))] min-w-72 flex-col overflow-hidden p-2",
+            // A custom trigger (a button) is narrower than a field.
+            trigger ? "w-96" : "w-(--radix-popover-trigger-width)",
+          )}
         >
           {panel}
         </PopoverContent>
@@ -237,7 +260,7 @@ export function Combobox<T>({
   }
 
   return (
-    <Sheet open={isOpen} onOpenChange={setIsOpen}>
+    <Sheet open={isOpen} onOpenChange={changeOpen}>
       {field}
       <SheetContent
         size="full"

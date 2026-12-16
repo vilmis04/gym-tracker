@@ -14,7 +14,7 @@ tests/
   feature/             Go feature tests: auth_test.go (Google sign-in, sign-out, redirects),
                        buddies_test.go (requests, search, invites, broadcasts),
                        catalog_test.go (exercise catalog: seed, uniqueness, owner rules),
-                       exercise_search_test.go (exercise search ranking, recents, 10 000-exercise load test),
+                       exercise_search_test.go (exercise search ranking, recents, picker suggestions, 10 000-exercise load test),
                        app_test.go (locales, page head, preferences, channels, health, dev pages)
   helpers/             Vitest helpers: renderWithIntl(), stubInertiaPage() / createPage(), createTestUser()
   setup/unit.ts        Vitest setup: jest-dom, an Inertia mock, browser APIs jsdom lacks

@@ -1,4 +1,18 @@
 {
+  "popular": [
+    "barbell_bench_press",
+    "back_squat",
+    "deadlift",
+    "lat_pulldown",
+    "overhead_press",
+    "leg_press",
+    "cable_seated_row",
+    "dumbbell_curl",
+    "triceps_pushdown",
+    "pull_up",
+    "romanian_deadlift",
+    "lateral_raise"
+  ],
   "tags": [
     {
       "slug": "chest",

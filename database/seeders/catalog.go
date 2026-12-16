@@ -26,6 +26,9 @@ import (
 var catalogContent []byte
 
 type seededCatalog struct {
+	// Popular lists exercise keys, most popular first: what the exercise
+	// picker suggests to users who haven't logged any exercise yet.
+	Popular   []string         `json:"popular"`
 	Tags      []seededTag      `json:"tags"`
 	Machines  []seededMachine  `json:"machines"`
 	Exercises []seededExercise `json:"exercises"`
@@ -78,13 +81,37 @@ func catalog(ctx context.Context) error {
 		return err
 	}
 
+	popularRanks, err := rankPopularExercises(content)
+	if err != nil {
+		return err
+	}
+
 	for _, exercise := range content.Exercises {
-		if err := seedExercise(ctx, exercise, machineIDs, tagIDs); err != nil {
+		if err := seedExercise(ctx, exercise, popularRanks[exercise.Key], machineIDs, tagIDs); err != nil {
 			return fmt.Errorf("seed exercise %s: %w", exercise.Key, err)
 		}
 	}
 
 	return nil
+}
+
+// rankPopularExercises numbers the popular exercises from 1, by their key.
+func rankPopularExercises(content seededCatalog) (map[string]*int, error) {
+	keys := make(map[string]bool, len(content.Exercises))
+	for _, exercise := range content.Exercises {
+		keys[exercise.Key] = true
+	}
+
+	ranks := make(map[string]*int, len(content.Popular))
+	for index, key := range content.Popular {
+		if !keys[key] {
+			return nil, fmt.Errorf("popular exercise %q is not in the catalog", key)
+		}
+		rank := index + 1
+		ranks[key] = &rank
+	}
+
+	return ranks, nil
 }
 
 func seedTags(ctx context.Context, tags []seededTag) (map[string]uuid.UUID, error) {
@@ -157,7 +184,7 @@ func seedMachines(ctx context.Context, machines []seededMachine) (map[string]uui
 	return machineIDs, nil
 }
 
-func seedExercise(ctx context.Context, exercise seededExercise, machineIDs, tagIDs map[string]uuid.UUID) error {
+func seedExercise(ctx context.Context, exercise seededExercise, popularRank *int, machineIDs, tagIDs map[string]uuid.UUID) error {
 	id := seededID("exercise", exercise.Key)
 
 	var machineID *uuid.UUID
@@ -170,9 +197,10 @@ func seedExercise(ctx context.Context, exercise seededExercise, machineIDs, tagI
 	}
 
 	isSeeded, err := upsertSeededRow(ctx, "exercises", id, db.Values{
-		"name":        exercise.En.Name,
-		"description": exercise.En.Description,
-		"machine_id":  machineID,
+		"name":         exercise.En.Name,
+		"description":  exercise.En.Description,
+		"machine_id":   machineID,
+		"popular_rank": popularRank,
 	}, date.Now(ctx))
 	if err != nil {
 		return err

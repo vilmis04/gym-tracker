@@ -51,6 +51,20 @@ func recentExercises(t *testing.T, client *laraveltest.Client, user models.User)
 	return client.ActingAs(&user).GetJSON("/actions/exercises/recent?locale=en").AssertOK().JSON[exerciseListResult]().Data
 }
 
+type exerciseSuggestionsResult struct {
+	OK   bool `json:"ok"`
+	Data struct {
+		Source    string        `json:"source"`
+		Exercises []exerciseRow `json:"exercises"`
+	} `json:"data"`
+}
+
+func exerciseSuggestions(t *testing.T, client *laraveltest.Client, user models.User, query string) exerciseSuggestionsResult {
+	t.Helper()
+
+	return client.ActingAs(&user).GetJSON("/actions/exercises/suggestions?" + query).AssertOK().JSON[exerciseSuggestionsResult]()
+}
+
 func displayNames(rows []exerciseRow) []string {
 	names := make([]string, 0, len(rows))
 	for _, row := range rows {
@@ -312,6 +326,7 @@ func TestExerciseSearchNeedsASignedInUser(t *testing.T) {
 
 	client.GetJSON("/actions/exercises/search?q=bench").AssertStatus(401)
 	client.GetJSON("/actions/exercises/recent").AssertStatus(401)
+	client.GetJSON("/actions/exercises/suggestions").AssertStatus(401)
 }
 
 // The picker searches on every keystroke, so with 10 000 exercises (and as
@@ -399,5 +414,48 @@ func seedManyExercises(t *testing.T, client *laraveltest.Client, owner models.Us
 
 	if got := countRows(t, client, "select count(*) from exercises where created_by = ?", owner.ID); got != int64(count) {
 		t.Fatalf("seeded %d exercises, want %d", got, count)
+	}
+}
+
+func TestNewUsersAreSuggestedPopularSeededExercises(t *testing.T) {
+	client := tests.New(t).Seed("catalog")
+	ruta := createUser(client, "Rūta")
+	// A user's own exercise is never "popular", whatever its name.
+	createExercise(t, client, ruta, "Bench press", nil)
+
+	suggestions := exerciseSuggestions(t, client, ruta, "locale=en").Data
+
+	want := []string{"Bench press", "Squat", "Deadlift", "Lat pulldown", "Overhead press", "Leg press", "Seated row", "Dumbbell curl"}
+	if suggestions.Source != "popular" || !slices.Equal(displayNames(suggestions.Exercises), want) {
+		t.Fatalf("got %s %q, want popular %q", suggestions.Source, displayNames(suggestions.Exercises), want)
+	}
+	first := suggestions.Exercises[0]
+	if first.ID != seededExerciseID(t, client, "Bench press", "Barbell") || first.MachineName == nil || *first.MachineName != "Barbell" || len(first.Tags) == 0 {
+		t.Errorf("the first suggestion is %+v, want the seeded barbell bench press with its tags", first)
+	}
+
+	lithuanian := exerciseSuggestions(t, client, ruta, "locale=lt&limit=3").Data
+	if got := displayNames(lithuanian.Exercises); !slices.Equal(got, []string{"Spaudimas gulint", "Pritūpimai su štanga", "Mirties trauka"}) {
+		t.Errorf("got %q in Lithuanian", got)
+	}
+}
+
+func TestUsersWhoLoggedExercisesAreSuggestedTheirRecentOnes(t *testing.T) {
+	client := tests.New(t).Seed("catalog")
+	ruta, jonas := createUser(client, "Rūta"), createUser(client, "Jonas")
+	standInExerciseUsage(t, client)
+	curl := seededExerciseID(t, client, "Hammer curl", "Dumbbells")
+	plank := createExercise(t, client, ruta, "Side plank", nil)
+	now := time.Now()
+	recordExerciseUse(t, client, ruta, curl, now.Add(-time.Hour))
+	recordExerciseUse(t, client, ruta, plank.ID, now)
+
+	suggestions := exerciseSuggestions(t, client, ruta, "locale=en").Data
+
+	if suggestions.Source != "recent" || !slices.Equal(displayNames(suggestions.Exercises), []string{"Side plank", "Hammer curl"}) {
+		t.Errorf("got %s %q, want recent Side plank, Hammer curl", suggestions.Source, displayNames(suggestions.Exercises))
+	}
+	if other := exerciseSuggestions(t, client, jonas, "locale=en").Data; other.Source != "popular" {
+		t.Errorf("Jonas, who logged nothing, gets %s suggestions", other.Source)
 	}
 }

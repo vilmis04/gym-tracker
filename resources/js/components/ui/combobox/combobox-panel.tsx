@@ -27,12 +27,15 @@ export function ComboboxPanel<T>({
   getLabel,
   renderItem,
   initialItems,
+  initialItemsHeading,
+  minQueryLength,
   selectedKeys,
   searchPlaceholder,
   emptyText,
   errorText,
   onCreate,
   createLabel,
+  isExactMatch,
   onSelect,
   className,
 }: ComboboxPanelProps<T>) {
@@ -41,21 +44,23 @@ export function ComboboxPanel<T>({
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   useActiveDescendantFix(inputRef, listRef);
+  // A query too short to search counts as none.
+  const trimmedQuery = query.trim();
+  const searchQuery = trimmedQuery.length < minQueryLength ? "" : trimmedQuery;
   const { items, status } = useComboboxSearch({
-    query,
+    query: searchQuery,
     onSearch,
     initialItems,
   });
-  const trimmedQuery = query.trim();
-  const normalizedQuery = useMemo(() => normalizeSearchText(query), [query]);
+  const normalizedQuery = useMemo(
+    () => normalizeSearchText(searchQuery),
+    [searchQuery],
+  );
   const isLoading = status === "loading";
 
   const hasExactMatch = useMemo(
-    () =>
-      items.some(
-        (item) => normalizeSearchText(getLabel(item)) === normalizedQuery,
-      ),
-    [items, getLabel, normalizedQuery],
+    () => items.some((item) => isExactMatch(item, normalizedQuery)),
+    [items, isExactMatch, normalizedQuery],
   );
   const isCreateVisible =
     onCreate !== null && normalizedQuery !== "" && !isLoading && !hasExactMatch;
@@ -69,9 +74,45 @@ export function ComboboxPanel<T>({
   }, [isLoading, status, items.length, errorText, emptyText, translate]);
 
   const createItem = () => {
-    onCreate?.(trimmedQuery);
+    onCreate?.(searchQuery);
     setQuery("");
   };
+
+  const options = items.map((item) => {
+    const key = getKey(item);
+    const isSelected = selectedKeys.has(key);
+    return (
+      <Command.Item
+        key={key}
+        value={`${OPTION_VALUE_PREFIX}${key}`}
+        onSelect={() => onSelect(item)}
+        aria-checked={isSelected}
+        className="flex min-h-16 cursor-pointer items-center gap-3 border-b border-border px-3 py-2 text-base text-foreground transition-colors duration-150 ease-out data-[selected=true]:bg-primary-soft"
+      >
+        <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
+          {renderItem(item, {
+            highlightedLabel: (
+              <HighlightedText
+                text={getLabel(item)}
+                normalizedQuery={normalizedQuery}
+              />
+            ),
+            isSelected,
+          })}
+        </div>
+        {isSelected && (
+          <Check
+            aria-hidden="true"
+            size={20}
+            strokeWidth={1.5}
+            className="shrink-0 text-primary"
+          />
+        )}
+      </Command.Item>
+    );
+  });
+  const isHeadingVisible =
+    initialItemsHeading !== undefined && status === "idle" && items.length > 0;
 
   return (
     <Command
@@ -104,39 +145,16 @@ export function ComboboxPanel<T>({
         label={label}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
       >
-        {items.map((item) => {
-          const key = getKey(item);
-          const isSelected = selectedKeys.has(key);
-          return (
-            <Command.Item
-              key={key}
-              value={`${OPTION_VALUE_PREFIX}${key}`}
-              onSelect={() => onSelect(item)}
-              aria-checked={isSelected}
-              className="flex min-h-16 cursor-pointer items-center gap-3 border-b border-border px-3 py-2 text-base text-foreground transition-colors duration-150 ease-out data-[selected=true]:bg-primary-soft"
-            >
-              <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
-                {renderItem(item, {
-                  highlightedLabel: (
-                    <HighlightedText
-                      text={getLabel(item)}
-                      normalizedQuery={normalizedQuery}
-                    />
-                  ),
-                  isSelected,
-                })}
-              </div>
-              {isSelected && (
-                <Check
-                  aria-hidden="true"
-                  size={20}
-                  strokeWidth={1.5}
-                  className="shrink-0 text-primary"
-                />
-              )}
-            </Command.Item>
-          );
-        })}
+        {isHeadingVisible ? (
+          <Command.Group
+            heading={initialItemsHeading}
+            className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pt-1 [&_[cmdk-group-heading]]:pb-2 [&_[cmdk-group-heading]]:text-sm [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground"
+          >
+            {options}
+          </Command.Group>
+        ) : (
+          options
+        )}
 
         {isEmpty && (
           <p className="px-3 py-6 text-center text-sm text-muted-foreground">
@@ -159,7 +177,7 @@ export function ComboboxPanel<T>({
           >
             <span className="flex h-13 items-center justify-center gap-2 rounded-lg border border-dashed border-input px-4 text-base font-medium text-foreground transition-colors duration-150 ease-out group-data-[selected=true]:border-solid group-data-[selected=true]:bg-primary-soft">
               <Plus aria-hidden="true" size={20} strokeWidth={1.5} />
-              <span className="truncate">{createLabel(trimmedQuery)}</span>
+              <span className="truncate">{createLabel(searchQuery)}</span>
             </span>
           </Command.Item>
         )}

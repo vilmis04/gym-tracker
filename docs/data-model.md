@@ -105,6 +105,7 @@ Machines, exercises and tags, shared by every user (migration `2026_12_16_000000
 | description | text | `null` or not blank (check) |
 | description_normalized | text generated | `lower(f_unaccent(btrim(description)))`, stored, trigram-indexed (`exercises_description_search_index`) for search's description match (E06-T02) |
 | machine_id | uuid FK → machines, nullable, `on delete restrict` | a machine that exercises use can't be deleted; indexed |
+| popular_rank | smallint, nullable | 1, 2, … for the seeded exercises suggested to users who logged none yet (catalog.json `popular`, written by the catalog seeder); `null` for every other row, users' included. Partial index `exercises_popular_rank_index` (E06-T03, migration `2026_12_16_000002_add_exercise_popular_rank`) |
 | created_by | bigint FK → users, nullable, `on delete set null` | `null` = seeded; indexed |
 | created_at, updated_at | timestamp | |
 
@@ -144,11 +145,12 @@ Rules (`actions/catalog.go` and `actions/exercise_search.go`, covered by `tests/
 - **Change / delete** (`RenameMachine`, `DeleteMachine`, `UpdateExercise`, `DeleteExercise`): only the creator (`Machine.IsOwnedBy`, `Exercise.IsOwnedBy`); anyone else, and everyone for seeded rows, gets `ErrNotCatalogOwner`.
 - **Search** (`SearchExercises`, `GET /actions/exercises/search`): every name of an exercise (its own and the EN and LT translations) ignoring case and accents, ranked exact name (4) → name prefix (3.5) → word prefix (3) → trigram, `word_similarity ≥ 0.3` (2 + similarity) → description contains the query (1); ties: the caller's most recent use, then display name. Queries under 2 characters find nothing; trigram and description matching need 3. Each result carries the display name and machine name for the requested locale and the tags, at most 50 rows (default 20).
 - **Recent** (`RecentExercises`, `GET /actions/exercises/recent`): the exercises the caller used, newest first, each once (default 8), from `exercise_usage`.
+- **Suggestions** (`SuggestExercises`, `GET /actions/exercises/suggestions`, E06-T03): what the exercise picker shows before typing, `{source, exercises}`: the caller's recent exercises (`source: "recent"`), or, while they have none, the seeded exercises with a `popular_rank` in that order (`source: "popular"`); default 8.
 - **In use:** a machine that exercises use can't be deleted (`ErrMachineInUse`, FK `restrict`); an exercise used in a session can only be edited (`ErrExerciseInUse`) — `session_exercises.exercise_id` (E08-T01) must reference `exercises` with `on delete restrict`.
 
 #### `exercise_usage` (view)
 
-When a user used an exercise: `user_id bigint`, `exercise_id uuid`, `used_at timestamp`, any number of rows per pair (readers take `max(used_at)`). Empty for now (migration `2026_12_16_000001_add_exercise_search`); E08-T01 replaces it with a view over `session_sets` ⋈ `session_exercises`. Feeds "Recently used" and the search tie-break.
+When a user used an exercise: `user_id bigint`, `exercise_id uuid`, `used_at timestamp`, any number of rows per pair (readers take `max(used_at)`). Empty for now (migration `2026_12_16_000001_add_exercise_search`); E08-T01 replaces it with a view over `session_sets` ⋈ `session_exercises`. Feeds "Recently used" (the picker's suggestions) and the search tie-break.
 
 ### `gym_sessions`
 | Column | Type | Notes |
@@ -233,6 +235,7 @@ The `catalog` seeder (`database/seeders/catalog.go`) writes [`catalog.json`](../
 - 41 tags (21 muscle groups, 9 movements, 11 equipment) with EN + LT labels
 - 33 machines/equipment (Barbell, Dumbbells / Hanteliai, Cable machine, Smith machine / Smito treniruoklis, Leg press machine, …) with EN + LT names
 - 71 common exercises with machine, EN + LT names and descriptions, and at least one tag each
+- `popular`: 12 exercise keys, most popular first (bench press, squat, deadlift, lat pulldown, overhead press, leg press, seated row, dumbbell curl, triceps pushdown, pull-up, Romanian deadlift, lateral raise), stored as `exercises.popular_rank`; an unknown key fails the seed
 
 It is idempotent (fixed ids, upserts; run it any number of times) and runs on every deploy after the migrations (`./app db:seed catalog --force`, [deployment.md](deployment.md#catalog-seed)).
 

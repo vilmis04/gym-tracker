@@ -1,6 +1,10 @@
 import type { Locale } from "@/lib/i18n/i18n.types";
 
-import type { exerciseMatchSchema, exerciseSummarySchema } from "./schemas";
+import type {
+  exerciseMatchSchema,
+  exerciseSuggestionsSchema,
+  exerciseSummarySchema,
+} from "./schemas";
 import type { z } from "zod";
 
 /**
@@ -15,9 +19,12 @@ export type ExerciseSummary = z.infer<typeof exerciseSummarySchema>;
  */
 export type ExerciseMatch = z.infer<typeof exerciseMatchSchema>;
 
+/** The exercises the picker shows before typing, and where they come from. */
+export type ExerciseSuggestions = z.infer<typeof exerciseSuggestionsSchema>;
+
 export interface ExerciseListOptions {
   locale: Locale;
-  /** Defaults to 20 for search and 8 for recent exercises; at most 50. */
+  /** Defaults to 20 for search and 8 for suggestions; at most 50. */
   limit?: number;
   signal?: AbortSignal;
 }

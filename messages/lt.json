@@ -54,7 +54,14 @@
     "emptyState": "Čia matysite suplanuotas ir praėjusias treniruotes."
   },
   "exercises": {
-    "emptyState": "Čia matysite savo pratimus ir treniruoklius."
+    "emptyState": "Čia matysite savo pratimus ir treniruoklius.",
+    "pickerLabel": "Pridėti pratimą",
+    "pickerPlaceholder": "Raskite pratimą",
+    "pickerSearchPlaceholder": "Ieškoti pratimų",
+    "pickerRecentlyUsed": "Neseniai atlikti",
+    "pickerPopular": "Populiarūs pratimai",
+    "pickerNoResults": "Pratimų nerasta",
+    "pickerAlreadyAdded": "Jau pridėtas"
   },
   "logging": {
     "addSet": "Pridėti seriją"

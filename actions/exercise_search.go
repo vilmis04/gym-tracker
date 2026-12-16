@@ -10,6 +10,9 @@ import (
 const (
 	ExerciseSearchDefaultLimit  = 20
 	RecentExercisesDefaultLimit = 8
+	// ExerciseSuggestionsDefaultLimit is how many exercises the picker shows
+	// before anything is typed.
+	ExerciseSuggestionsDefaultLimit = 8
 	// ExerciseListMaxLimit caps how many rows one search or recents request
 	// returns.
 	ExerciseListMaxLimit = 50
@@ -17,7 +20,7 @@ const (
 
 // exerciseSearchMinQueryLength: shorter queries match too much to rank
 // usefully, so they find nothing and the picker shows recent exercises
-// instead. The frontend mirrors it (EXERCISE_SEARCH_MIN_QUERY_LENGTH).
+// instead (the suggestions). The frontend mirrors it (EXERCISE_SEARCH_MIN_QUERY_LENGTH).
 const exerciseSearchMinQueryLength = 2
 
 // exerciseTrigramThreshold is the least word similarity of a typo match:
@@ -59,6 +62,22 @@ type ExerciseMatch struct {
 	IsExactMatch bool `json:"isExactMatch"`
 }
 
+// ExerciseSuggestionSource says what the suggestions are: the user's recent
+// exercises, or popular seeded ones for a user who has logged none.
+type ExerciseSuggestionSource string
+
+const (
+	ExerciseSuggestionsRecent  ExerciseSuggestionSource = "recent"
+	ExerciseSuggestionsPopular ExerciseSuggestionSource = "popular"
+)
+
+// ExerciseSuggestions are the exercises the picker offers before anything is
+// typed, with where they come from (the picker's heading names it).
+type ExerciseSuggestions struct {
+	Source    ExerciseSuggestionSource `json:"source"`
+	Exercises []ExerciseSummary        `json:"exercises"`
+}
+
 // SearchExercises finds catalog exercises by any of their names (the one
 // they were created with and every translation) ignoring case and accents,
 // ranked: an exact name, then a name that starts with the query, then a word
@@ -98,6 +117,20 @@ func SearchExercises(ctx context.Context, userID int64, locale, query string, li
 // once.
 func RecentExercises(ctx context.Context, userID int64, locale string, limit int) ([]ExerciseSummary, error) {
 	return db.Select[ExerciseSummary](ctx, recentExercisesSQL, userID, limit, locale)
+}
+
+// SuggestExercises is what the exercise picker shows before typing: the
+// exercises userID used most recently, or, when they have used none, the
+// popular seeded exercises in the catalog's order (catalog.json "popular").
+func SuggestExercises(ctx context.Context, userID int64, locale string, limit int) (ExerciseSuggestions, error) {
+	recent, err := RecentExercises(ctx, userID, locale, limit)
+	if err != nil || len(recent) > 0 {
+		return ExerciseSuggestions{Source: ExerciseSuggestionsRecent, Exercises: recent}, err
+	}
+
+	popular, err := db.Select[ExerciseSummary](ctx, popularExercisesSQL, limit, locale)
+
+	return ExerciseSuggestions{Source: ExerciseSuggestionsPopular, Exercises: popular}, err
 }
 
 // Scores: exact name 4, name prefix 3.5, word prefix 3, trigram 2 + the
@@ -199,6 +232,25 @@ const recentExercisesSQL = `
 	select page.*, ` + exerciseTagsColumn + `
 	from page
 	order by page.last_used_at desc, page.id`
+
+// Seeded exercises only (created_by is null): popular_rank is the catalog
+// seed's. Bindings: limit, locale.
+const popularExercisesSQL = `
+	with popular as (
+		select id as exercise_id, popular_rank
+		from exercises
+		where popular_rank is not null and created_by is null
+		order by popular_rank, id
+		limit ?
+	),
+	page as (
+		select ` + exerciseSummaryColumns + `, popular.popular_rank
+		from popular
+		` + exerciseSummaryJoins + `
+	)
+	select page.*, ` + exerciseTagsColumn + `
+	from page
+	order by page.popular_rank, page.id`
 
 // lastUsedSQL is when the bound user last used each exercise, from the
 // exercise_usage view (any number of rows per use). Bindings: user id.

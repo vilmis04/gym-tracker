@@ -37,6 +37,7 @@
 
 **Scope**
 - **Add exercise** button (sticky at the bottom of the session page) opens the ExercisePicker (E06-T03) including "Create new".
+  - *Handoff (E06-T03):* `<ExercisePicker trigger={<Button …>Add exercise</Button>} excludeIds={sessionExerciseIds} onSelect={(exercise, { isAlreadyAdded }) => …} onCreate={openCreateForm} />` (`resources/js/features/exercises/components/exercise-picker.tsx`). `onSelect` with `isAlreadyAdded: true` should scroll to and open that exercise instead of adding it again; `onCreate(name)` opens E06-T04's form. Once `exercise_usage` reads logged sets (E08-T01), "Recently used" replaces the popular list automatically.
 - The selected exercise becomes a new card at the end, opened for logging; the page scrolls to it.
 - Card menu: **Move up/down** (mobile), drag handle (desktop), **Remove** (confirmation if any sets exist; deletes its sets and notes).
 - Choosing an exercise that is already in the session scrolls to and opens the existing card.

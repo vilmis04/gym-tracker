@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { type ReactElement, type ReactNode } from "react";
 
 export interface ComboboxSearchOptions {
   /** Aborted when a newer query replaces this one or the list closes. */
@@ -33,6 +33,14 @@ interface ComboboxBaseProps<T> {
   renderItem?: (item: T, context: ComboboxItemRenderContext) => ReactNode;
   /** Shown before anything is typed (e.g. recently used). */
   initialItems?: readonly T[];
+  /** Heading of `initialItems` in the list (e.g. "Recently used"). */
+  initialItemsHeading?: string;
+  /**
+   * Trimmed queries shorter than this aren't searched: `initialItems` stay
+   * in the list, nothing is highlighted and no create option is offered.
+   * Defaults to 1.
+   */
+  minQueryLength?: number;
   /** Trigger text while nothing is selected. */
   placeholder?: string;
   /** Placeholder of the search input. */
@@ -42,6 +50,8 @@ interface ComboboxBaseProps<T> {
   /** Shown (and announced) when `onSearch` rejects. */
   errorText?: string;
   disabled?: boolean;
+  /** Called when the popover or sheet opens or closes. */
+  onOpenChange?: (isOpen: boolean) => void;
   className?: string;
   /** Set by FormField: the trigger button's id, description and error state. */
   id?: string;
@@ -53,6 +63,12 @@ interface ComboboxSingleProps<T> {
   multiple?: false;
   value: T | null;
   onChange: (value: T | null) => void;
+  /**
+   * Replaces the field-like trigger, e.g. an "Add exercise" button that
+   * picks without holding a value. A single element that takes a ref and
+   * props (it is rendered `asChild`); it names itself.
+   */
+  trigger?: ReactElement;
 }
 
 interface ComboboxMultipleProps<T> {
@@ -60,9 +76,10 @@ interface ComboboxMultipleProps<T> {
   multiple: true;
   value: readonly T[];
   onChange: (value: readonly T[]) => void;
+  trigger?: never;
 }
 
-interface ComboboxWithCreateProps {
+interface ComboboxWithCreateProps<T> {
   /**
    * Adds a "Create “{query}”" option at the bottom while no result's
    * normalized label equals the normalized query.
@@ -72,17 +89,24 @@ interface ComboboxWithCreateProps {
   onCreate: (query: string) => void;
   /** Text of the create option; defaults to `Create “{query}”`. */
   createLabel?: (query: string) => string;
+  /**
+   * Whether a result already is the query, which hides the create option.
+   * Defaults to comparing `normalizeSearchText(getLabel(item))`; override it
+   * when items match by more than their label (e.g. another language's name).
+   */
+  isExactMatch?: (item: T, normalizedQuery: string) => boolean;
 }
 
 interface ComboboxWithoutCreateProps {
   allowCreate?: false;
   onCreate?: never;
   createLabel?: never;
+  isExactMatch?: never;
 }
 
 export type ComboboxProps<T> = ComboboxBaseProps<T> &
   (ComboboxSingleProps<T> | ComboboxMultipleProps<T>) &
-  (ComboboxWithCreateProps | ComboboxWithoutCreateProps);
+  (ComboboxWithCreateProps<T> | ComboboxWithoutCreateProps);
 
 export interface ComboboxPanelProps<T> {
   label: string;
@@ -91,6 +115,8 @@ export interface ComboboxPanelProps<T> {
   getLabel: (item: T) => string;
   renderItem: (item: T, context: ComboboxItemRenderContext) => ReactNode;
   initialItems: readonly T[];
+  initialItemsHeading?: string;
+  minQueryLength: number;
   selectedKeys: ReadonlySet<string>;
   searchPlaceholder?: string;
   emptyText: string;
@@ -98,6 +124,7 @@ export interface ComboboxPanelProps<T> {
   /** Present when creating is allowed. */
   onCreate: ((query: string) => void) | null;
   createLabel: (query: string) => string;
+  isExactMatch: (item: T, normalizedQuery: string) => boolean;
   onSelect: (item: T) => void;
   className?: string;
 }
@@ -117,6 +144,7 @@ export interface ComboboxSearchResponse<T> {
 }
 
 export interface UseComboboxSearchOptions<T> {
+  /** Trimmed; empty while too short to search. */
   query: string;
   onSearch: ComboboxSearch<T>;
   initialItems: readonly T[];

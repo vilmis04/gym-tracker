@@ -395,6 +395,107 @@ describe("Combobox", () => {
     expect(screen.getByRole("listbox", { name: "Exercise" })).toBeVisible();
   });
 
+  it("heads the initial items, keeps them for queries too short to search, then searches", async () => {
+    const onSearch = createSearch();
+    const onCreate = vi.fn();
+    renderWithIntl(
+      <Combobox
+        label="Exercise"
+        onSearch={onSearch}
+        getKey={getKey}
+        getLabel={getLabel}
+        initialItems={RECENT}
+        initialItemsHeading="Recently used"
+        minQueryLength={2}
+        value={null}
+        onChange={() => {}}
+        allowCreate
+        onCreate={onCreate}
+      />,
+      { locale: "en" },
+    );
+    await openCombobox();
+
+    const recent = screen.getByRole("group", { name: "Recently used" });
+    expect(
+      within(recent)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["Squat", "Pritūpimai"]);
+
+    await user.keyboard(" s");
+    await waitForDebounce();
+    expect(onSearch).not.toHaveBeenCalled();
+    expect(getOptionNames()).toEqual(["Squat", "Pritūpimai"]);
+    expect(screen.getByRole("listbox").querySelector("mark")).toBeNull();
+
+    await user.keyboard("q");
+    await waitForDebounce();
+    expect(onSearch).toHaveBeenCalledWith("sq", expect.anything());
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+    expect(getOptionNames()).toEqual(["Squat", "Create “sq”"]);
+  });
+
+  it("asks isExactMatch whether a result is the query, and reports opening and closing", async () => {
+    const onOpenChange = vi.fn();
+    renderWithIntl(
+      <Combobox
+        label="Exercise"
+        onSearch={createSearch()}
+        getKey={getKey}
+        getLabel={getLabel}
+        value={null}
+        onChange={() => {}}
+        onOpenChange={onOpenChange}
+        allowCreate
+        onCreate={() => {}}
+        // As if "Squat" were also called "squ" in another language.
+        isExactMatch={(exercise, normalizedQuery) =>
+          exercise === SQUAT && normalizedQuery === "squ"
+        }
+      />,
+      { locale: "en" },
+    );
+    await openCombobox();
+    expect(onOpenChange).toHaveBeenLastCalledWith(true);
+
+    await user.keyboard("squ");
+    await waitForDebounce();
+    expect(getOptionNames()).toEqual(["Squat"]);
+
+    await user.keyboard("{Backspace}");
+    await waitForDebounce();
+    expect(getOptionNames()).toEqual(["Squat", "Create “sq”"]);
+
+    await user.keyboard("{Escape}");
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it("opens from a custom trigger and returns focus to it", async () => {
+    const onChange = vi.fn();
+    renderWithIntl(
+      <Combobox
+        label="Exercise"
+        onSearch={createSearch()}
+        getKey={getKey}
+        getLabel={getLabel}
+        initialItems={RECENT}
+        value={null}
+        onChange={onChange}
+        trigger={<button type="button">Add exercise</button>}
+      />,
+      { locale: "en" },
+    );
+
+    const trigger = screen.getByRole("button", { name: "Add exercise" });
+    await user.click(trigger);
+    await user.keyboard("{Enter}");
+
+    expect(onChange).toHaveBeenCalledWith(SQUAT);
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
   describe("multiple", () => {
     it("toggles items, keeps the list open and shows them as chips", async () => {
       renderWithIntl(<MultipleCombobox initialValue={[]} />, { locale: "en" });

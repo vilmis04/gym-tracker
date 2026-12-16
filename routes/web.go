@@ -86,6 +86,7 @@ func actions(route *routing.Router) {
 
 	route.Get("/exercises/search", exercises.Search)
 	route.Get("/exercises/recent", exercises.Recent)
+	route.Get("/exercises/suggestions", exercises.Suggestions)
 }
 
 func notFound(*web.Request) *web.Response {
