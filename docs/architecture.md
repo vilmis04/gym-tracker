@@ -40,14 +40,14 @@
 
 - **Pages.** Every page lives under `/lt/…` or `/en/…` (`routes/web.go`: one route group per locale with `localization.Localized`, which keeps the `locale` cookie in step). A path without a locale redirects to the visitor's language: the cookie, then `Accept-Language`, then Lithuanian (`support/localization`). Handlers in `handlers/*` render an Inertia page from `resources/js/pages/*` with typed props; the page head (title, description, Open Graph) comes from `support/pagehead`.
 - **Actions.** Interactive changes (`/actions/…`, signed in only) answer JSON in one contract, `support/result`: `{"ok": true, "data": …}` or `{"ok": false, "error": CODE}` with codes `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION`, `CONFLICT`, `UNKNOWN` that the UI translates. The browser calls them with `requestJson()` (`resources/js/lib/http`), which parses every response with a zod schema, and then reloads the page's props with Inertia.
-- **Business rules** live in `actions/` (e.g. `SendBuddyRequest`, `AnswerBuddyRequest`, `SearchUsers`), called by handlers and covered by feature tests.
+- **Business rules** live in `actions/` (e.g. `SendBuddyRequest`, `AnswerBuddyRequest`, `SearchUsers`, `CreateExercise`), called by handlers and covered by feature tests.
 
 ## Authentication & authorization
 
 1. "Continue with Google" goes to `/auth/google/redirect`; the callback (`handlers/sociallogin`) finds the user by Google id, or links an existing user by **verified** email, or creates one with the page's language. An unverified email or a denied consent returns to sign-in with an error.
 2. `auth.Authenticate` protects the signed-in pages and every `/actions/…` endpoint; guests go to `/{locale}/sign-in`. `auth.RedirectIfAuthenticated` sends signed-in users from the landing and sign-in pages to Home.
 3. Signing out (`POST /sign-out`) ends the session and rotates the remember token.
-4. Authorization is in the actions: a user only answers requests sent to them, only removes their own connections, and search never returns emails or the user themselves.
+4. Authorization is in the actions: a user only answers requests sent to them, only removes their own connections, and search never returns emails or the user themselves. The exercise catalog is readable by every signed-in user; only an entry's creator changes or deletes it, and seeded entries nobody does.
 5. **Preferences.** Language and theme apply on the device first (locale in the URL and cookie, theme in local storage), then `PATCH /actions/preferences` saves them on the user. The first page after a sign-in gets a `signedIn` flash with the saved preferences, which `ApplySavedPreferences` applies on that device, or saves the device's choice when the user never chose.
 
 ## Realtime
@@ -60,10 +60,10 @@ Buddy connection changes dispatch an event (`events/buddies.go`) that is broadca
 main.go, bootstrap/        app setup (providers, middleware)
 routes/                    web.go (pages, actions, dev pages), api.go (/api/health), channels.go
 handlers/<area>/           HTTP handlers → Inertia pages or JSON results
-actions/                   business rules (buddies)
-models/                    User, BuddyConnection
+actions/                   business rules (buddies, exercise catalog)
+models/                    User, BuddyConnection, Machine, Exercise, Tag
 events/ listeners/ jobs/   broadcast events and queue wiring
-database/                  migrations, factories, seeders, schema
+database/                  migrations, factories, seeders (catalog.json: the seeded exercise catalog), schema
 services/                  app services and config from env (Reverb client, Sentry, dev pages)
 support/                   localization, pagehead, result, respond
 messages/{lt,en}.json      UI text for client and server; `npm run i18n:check` keeps them in sync

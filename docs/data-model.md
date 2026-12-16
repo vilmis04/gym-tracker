@@ -17,6 +17,8 @@ users ─┬─< buddy_connections >─┬─ users
        │                  └─< session_exercise_notes
        │
        └─ (created_by on exercises, machines)
+
+exercises ─< exercise_translations        machines ─< machine_translations
 ```
 
 ## Tables
@@ -71,52 +73,74 @@ Rules (`actions/buddies.go`, covered by `tests/feature/buddies_test.go`):
 
 Every change is broadcast to both users' private channels (see [architecture.md → Realtime](architecture.md#realtime)).
 
-### `machines`
-| Column | Type | Notes |
-|---|---|---|
-| id | uuid PK | |
-| name | text not null | |
-| name_normalized | text generated | `lower(unaccent(trim(name)))`, unique |
-| created_by | bigint FK → users, nullable | null for seeded rows |
-| created_at | timestamptz | |
+### Exercise catalog
 
-### `exercises`
+Machines, exercises and tags, shared by every user (migration `2026_12_16_000000_create_catalog_tables`, models `Machine`, `Exercise`, `Tag` in `models/`). Seeded rows have `created_by = null` ("Gym Tracker") and come from [`database/seeders/catalog.json`](../database/seeders/catalog.json) (see [Seed data](#seed-data)).
+
+`name_normalized` columns are generated: `lower(f_unaccent(btrim(name)))` (stored), so names compare ignoring case, accents and surrounding spaces; every name is stored trimmed with single spaces (`actions.canonicalName`; check `name <> '' and name = btrim(name)`). Each `name_normalized` has a GIN trigram index (`*_name_search_index`) for search (E06-T02, E06-T06).
+
+#### `machines`
 | Column | Type | Notes |
 |---|---|---|
-| id | uuid PK | |
-| name | text not null | |
-| name_normalized | text generated | unique together with `machine_id` (same name allowed on different machines) |
+| id | uuid PK | v7 for user rows; fixed (v5 from the seed key) for seeded rows |
+| name | text not null | canonical: trimmed, single spaces |
+| name_normalized | text generated | **unique** (`machines_name_normalized_unique`) |
+| created_by | bigint FK → users, nullable, `on delete set null` | `null` = seeded; indexed |
+| created_at, updated_at | timestamp | |
+
+#### `machine_translations`
+| Column | Type | Notes |
+|---|---|---|
+| machine_id | uuid FK → machines, `on delete cascade` | PK (machine_id, locale) |
+| locale | varchar(2) | `lt` \| `en` (check) |
+| name | text not null | canonical |
+| name_normalized | text generated | trigram-indexed |
+
+#### `exercises`
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | as machines |
+| name | text not null | canonical |
+| name_normalized | text generated | unique together with the machine: unique index `exercises_name_machine_unique` on `(name_normalized, coalesce(machine_id, '00000000-0000-0000-0000-000000000000'))`, so the same name is allowed on different machines ("Seated row" on the cable machine and the row machine) and once without a machine |
+| description | text | `null` or not blank (check) |
+| machine_id | uuid FK → machines, nullable, `on delete restrict` | a machine that exercises use can't be deleted; indexed |
+| created_by | bigint FK → users, nullable, `on delete set null` | `null` = seeded; indexed |
+| created_at, updated_at | timestamp | |
+
+#### `exercise_translations`
+| Column | Type | Notes |
+|---|---|---|
+| exercise_id | uuid FK → exercises, `on delete cascade` | PK (exercise_id, locale) |
+| locale | varchar(2) | `lt` \| `en` (check) |
+| name | text not null | canonical |
+| name_normalized | text generated | trigram-indexed |
 | description | text | |
-| machine_id | uuid FK → machines, nullable | |
-| created_by | bigint FK → users, nullable | |
-| search_vector | tsvector generated | name + description, `simple` config + unaccent |
-| created_at / updated_at | timestamptz | |
 
-Indexes: `pg_trgm` GIN on `name_normalized` for fuzzy autocomplete.
+Translations exist for seeded content only (decision Q2); user-created entries keep the name they typed (E03-T05). Display rule: the translation for the active locale, else `name`.
 
-### `exercise_translations` / `machine_translations`
+#### `tags`
 | Column | Type | Notes |
 |---|---|---|
-| exercise_id / machine_id | uuid FK | PK (id, locale) |
-| locale | text | `en` \| `lt` |
-| name | text | trigram-indexed for search |
-| description | text | exercises only |
+| id | uuid PK | fixed (v5 from the slug) |
+| slug | varchar(40) unique | snake_case (check `^[a-z][a-z0-9_]*$`), e.g. `chest`, `lower_back`, `push` |
+| label_en, label_lt | text not null | |
+| category | enum `muscle_group` \| `movement` \| `equipment` | varchar + check, like every enum here |
 
-Used for seeded content only; user-created entries keep the name they typed (E03-T05).
+Tags are seed-only: users attach existing tags but can't create new ones (MVP).
 
-### `tags`
+#### `exercise_tags`
 | Column | Type | Notes |
 |---|---|---|
-| id | uuid PK | |
-| slug | text unique | e.g. `chest`, `legs`, `push` |
-| label_en, label_lt | text | |
-| category | enum `muscle_group` \| `movement` \| `equipment` \| `custom` | |
+| exercise_id | uuid FK → exercises, `on delete cascade` | PK (exercise_id, tag_id) |
+| tag_id | uuid FK → tags, `on delete cascade` | indexed (filter by tag) |
+| source | enum `auto` \| `manual` default `manual` | `auto` = suggested by auto-tagging (E06-T05); seeded tags are `manual` (chosen by hand) |
 
-### `exercise_tags`
-| exercise_id | uuid FK | |
-|---|---|---|
-| tag_id | uuid FK | PK (exercise_id, tag_id) |
-| source | enum `auto` \| `manual` | |
+Rules (`actions/catalog.go`, covered by `tests/feature/catalog_test.go`):
+
+- **Read:** the whole catalog, by any signed-in user (`FindExercise`: an exercise with its machine, tags and translations).
+- **Create** (`CreateMachine`, `CreateExercise`): `created_by` is the signed-in user; a duplicate name returns `ErrDuplicateMachine` / `ErrDuplicateExercise`, an unknown machine `ErrMachineNotFound`.
+- **Change / delete** (`RenameMachine`, `DeleteMachine`, `UpdateExercise`, `DeleteExercise`): only the creator (`Machine.IsOwnedBy`, `Exercise.IsOwnedBy`); anyone else, and everyone for seeded rows, gets `ErrNotCatalogOwner`.
+- **In use:** a machine that exercises use can't be deleted (`ErrMachineInUse`, FK `restrict`); an exercise used in a session can only be edited (`ErrExerciseInUse`) — `session_exercises.exercise_id` (E08-T01) must reference `exercises` with `on delete restrict`.
 
 ### `gym_sessions`
 | Column | Type | Notes |
@@ -147,7 +171,7 @@ Helper: `is_session_member(session uuid, user text)` → accepted participant.
 |---|---|---|
 | id | uuid PK | |
 | session_id | uuid FK | |
-| exercise_id | uuid FK | |
+| exercise_id | uuid FK → exercises, `on delete restrict` | an exercise used in a session can't be deleted (E06-T01 relies on it) |
 | position | int | order within session |
 | added_by | bigint FK | |
 | created_at | timestamptz | |
@@ -181,7 +205,7 @@ Helper: `is_session_member(session uuid, user text)` → accepted participant.
 |---|---|---|
 | users | self; buddies and users with a pending request either way; search results and invite links show only name and photo | self: `locale`, `theme`, `invite_code` |
 | buddy_connections | where self is requester or addressee | see [rules](#buddy_connections) |
-| machines, exercises, tags, exercise_tags | any signed-in user | create; change own entries only (tags: seed only) |
+| machines, exercises, tags, exercise_tags, translations | any signed-in user | create; change own entries only (tags and translations: seed only) |
 | gym_sessions | session members + invited users | owner creates, updates, cancels |
 | session_participants | session members + invited users | owner invites (only buddies); invitee answers; participant can leave |
 | session_exercises, session_sets, session_exercise_notes | session members | session members, while the session is not `cancelled` and not locked (D7) |
@@ -197,8 +221,12 @@ Helper: `is_session_member(session uuid, user text)` → accepted participant.
 
 ## Seed data
 
-- ~40 tags (muscle groups, movement patterns, equipment) with EN + LT labels
-- ~30 common machines/equipment (Barbell, Dumbbells, Cable, Smith machine, Leg press, …)
-- ~60 common exercises linked to machines and tags
+The `catalog` seeder (`database/seeders/catalog.go`) writes [`catalog.json`](../database/seeders/catalog.json):
 
-Local development: `go run . migrate --seed` adds sample users (`database/seeders`).
+- 41 tags (21 muscle groups, 9 movements, 11 equipment) with EN + LT labels
+- 33 machines/equipment (Barbell, Dumbbells / Hanteliai, Cable machine, Smith machine / Smito treniruoklis, Leg press machine, …) with EN + LT names
+- 71 common exercises with machine, EN + LT names and descriptions, and at least one tag each
+
+It is idempotent (fixed ids, upserts; run it any number of times) and runs on every deploy after the migrations (`./app db:seed catalog --force`, [deployment.md](deployment.md#catalog-seed)).
+
+Local development: `go run . migrate --seed` runs `catalog` and `database` (sample users with buddies); `go run . migrate:fresh --seed` rebuilds and reseeds (the "db:reset"); `go run . db:seed catalog` refreshes only the catalog.

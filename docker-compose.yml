@@ -1,6 +1,6 @@
 # The production stack, deployed by Coolify as a "Docker Compose" resource
 # (docs/deployment.md). One image runs three services:
-#   app     the web server; runs pending migrations first
+#   app     the web server; runs pending migrations and the catalog seed first
 #   queue   delivers broadcasts (live buddy updates) and other queued jobs
 #   reverb  the WebSocket server browsers connect to
 # plus Postgres. Coolify shows every ${VARIABLE} below in the resource's
@@ -50,7 +50,12 @@ x-app: &app
 services:
   app:
     <<: *app
-    command: ["sh", "-c", "./app migrate --force && exec ./app"]
+    command:
+      [
+        "sh",
+        "-c",
+        "./app migrate --force && ./app db:seed catalog --force && exec ./app",
+      ]
     expose:
       - "8000"
 

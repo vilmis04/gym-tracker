@@ -1,6 +1,11 @@
 package migrations
 
-import "go.laravel.com/db"
+import (
+	"context"
+
+	"go.laravel.com/db"
+	"go.laravel.com/schema"
+)
 
 var All = []db.Migration{
 	{Name: "0001_01_01_000000_create_users_table", Run: createUsersTable},
@@ -9,4 +14,24 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000003_create_jobs_table", Run: createJobsTable},
 	{Name: "2026_12_14_000000_create_buddy_connections_table", Run: createBuddyConnectionsTable},
 	{Name: "2026_12_14_000001_add_user_search", Run: addUserSearch},
+	{Name: "2026_12_16_000000_create_catalog_tables", Run: createCatalogTables},
+}
+
+func createTableIfMissing(ctx context.Context, name string, define func(*schema.Blueprint)) error {
+	exists, err := schema.HasTable(ctx, name)
+	if err != nil || exists {
+		return err
+	}
+
+	return schema.Create(ctx, name, define)
+}
+
+func execAll(ctx context.Context, statements []string) error {
+	for _, statement := range statements {
+		if _, err := db.Exec(ctx, statement); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }

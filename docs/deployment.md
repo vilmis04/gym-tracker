@@ -4,7 +4,7 @@ Production runs as one **Docker Compose** resource on a self-hosted [Coolify v4]
 
 | Service | Command | Port | Public |
 |---|---|---|---|
-| `app` | `./app migrate --force && exec ./app` | 8000 | `https://<prod-domain>` |
+| `app` | `./app migrate --force && ./app db:seed catalog --force && exec ./app` | 8000 | `https://<prod-domain>` |
 | `reverb` | `./app reverb:start` (WebSocket server) | 8080 | `https://<ws-domain>` |
 | `queue` | `./app queue:work` (sends broadcasts) | — | no |
 | `db` | `postgres:16-alpine`, volume `postgres-data` | 5432 | no |
@@ -113,13 +113,19 @@ The first is `APP_KEY` (encrypts sessions and cookies: changing it signs everyon
 | **Preflight** | Skips everything with a notice unless `DEPLOY_ENABLED` is `true`. |
 | **Deploy production** | [`scripts/coolify-deploy.sh`](../scripts/coolify-deploy.sh) pins the resource to the tested commit (`git_commit_sha`), queues a deployment and polls it until `finished` (fails on `failed`/`cancelled` or after 20 min). [`scripts/wait-for-health.sh`](../scripts/wait-for-health.sh) then polls `https://<prod-domain>/api/health` until `version` is that commit (5 min). |
 
-Coolify builds the image, starts the new containers, and switches traffic once `app` is healthy. Because `app` migrates before it serves, a failing migration keeps it unhealthy: the deployment fails and the old containers keep serving.
+Coolify builds the image, starts the new containers, and switches traffic once `app` is healthy. Because `app` migrates and seeds the catalog before it serves, a failing migration or seed keeps it unhealthy: the deployment fails and the old containers keep serving.
 
 ### Migrations
 
 - Migrations live in [`database/migrations`](../database/migrations) and run on every `app` start (`migrate --force`; already-applied ones are skipped).
 - Old and new code run side by side for a moment during a deploy, so keep schema changes backwards compatible (add a column in one deploy, start using it in the next; drop it only when no running code reads it).
 - There is no automatic down-migration on rollback. Fix forward with a new migration.
+
+### Catalog seed
+
+- The exercise catalog (tags, machines, exercises in EN and LT) is [`database/seeders/catalog.json`](../database/seeders/catalog.json). `app` runs `db:seed catalog --force` after migrating, on every start, so a change to the JSON reaches production with the next deploy.
+- The seed is idempotent: seeded rows have fixed ids derived from their keys (tags: their slug) and are inserted or brought in line with the JSON; seeded rows have no creator, so users can't have changed them. Removing an entry from the JSON doesn't delete its row.
+- A seeded name that a user's own machine or exercise already holds is skipped with a warning in the log (exercises then use the user's machine of that name). Renaming a seeded entry to a name a user already holds fails the seed, and with it the deploy: pick another name.
 
 ### Smoke test after a deploy
 

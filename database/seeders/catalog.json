@@ -1,0 +1,1321 @@
+{
+  "tags": [
+    {
+      "slug": "chest",
+      "category": "muscle_group",
+      "en": "Chest",
+      "lt": "Krūtinė"
+    },
+    {
+      "slug": "back",
+      "category": "muscle_group",
+      "en": "Back",
+      "lt": "Nugara"
+    },
+    {
+      "slug": "lats",
+      "category": "muscle_group",
+      "en": "Lats",
+      "lt": "Plačiausieji nugaros raumenys"
+    },
+    {
+      "slug": "traps",
+      "category": "muscle_group",
+      "en": "Traps",
+      "lt": "Trapeciniai raumenys"
+    },
+    {
+      "slug": "lower_back",
+      "category": "muscle_group",
+      "en": "Lower back",
+      "lt": "Apatinė nugaros dalis"
+    },
+    {
+      "slug": "shoulders",
+      "category": "muscle_group",
+      "en": "Shoulders",
+      "lt": "Pečiai"
+    },
+    {
+      "slug": "rear_delts",
+      "category": "muscle_group",
+      "en": "Rear delts",
+      "lt": "Užpakaliniai deltiniai raumenys"
+    },
+    {
+      "slug": "biceps",
+      "category": "muscle_group",
+      "en": "Biceps",
+      "lt": "Bicepsas"
+    },
+    {
+      "slug": "triceps",
+      "category": "muscle_group",
+      "en": "Triceps",
+      "lt": "Tricepsas"
+    },
+    {
+      "slug": "forearms",
+      "category": "muscle_group",
+      "en": "Forearms",
+      "lt": "Dilbiai"
+    },
+    {
+      "slug": "core",
+      "category": "muscle_group",
+      "en": "Core",
+      "lt": "Liemuo"
+    },
+    {
+      "slug": "abs",
+      "category": "muscle_group",
+      "en": "Abs",
+      "lt": "Pilvo presas"
+    },
+    {
+      "slug": "obliques",
+      "category": "muscle_group",
+      "en": "Obliques",
+      "lt": "Įstrižiniai pilvo raumenys"
+    },
+    { "slug": "legs", "category": "muscle_group", "en": "Legs", "lt": "Kojos" },
+    {
+      "slug": "quads",
+      "category": "muscle_group",
+      "en": "Quads",
+      "lt": "Keturgalviai šlaunies raumenys"
+    },
+    {
+      "slug": "hamstrings",
+      "category": "muscle_group",
+      "en": "Hamstrings",
+      "lt": "Šlaunies dvigalviai raumenys"
+    },
+    {
+      "slug": "glutes",
+      "category": "muscle_group",
+      "en": "Glutes",
+      "lt": "Sėdmenys"
+    },
+    {
+      "slug": "calves",
+      "category": "muscle_group",
+      "en": "Calves",
+      "lt": "Blauzdos"
+    },
+    {
+      "slug": "adductors",
+      "category": "muscle_group",
+      "en": "Adductors",
+      "lt": "Pritraukiamieji raumenys"
+    },
+    {
+      "slug": "abductors",
+      "category": "muscle_group",
+      "en": "Abductors",
+      "lt": "Atitraukiamieji raumenys"
+    },
+    {
+      "slug": "full_body",
+      "category": "muscle_group",
+      "en": "Full body",
+      "lt": "Visas kūnas"
+    },
+    { "slug": "push", "category": "movement", "en": "Push", "lt": "Stūmimas" },
+    { "slug": "pull", "category": "movement", "en": "Pull", "lt": "Trauka" },
+    {
+      "slug": "squat",
+      "category": "movement",
+      "en": "Squat",
+      "lt": "Pritūpimas"
+    },
+    {
+      "slug": "hinge",
+      "category": "movement",
+      "en": "Hip hinge",
+      "lt": "Lenkimasis per klubus"
+    },
+    {
+      "slug": "lunge",
+      "category": "movement",
+      "en": "Lunge",
+      "lt": "Įtūpstas"
+    },
+    { "slug": "carry", "category": "movement", "en": "Carry", "lt": "Nešimas" },
+    {
+      "slug": "compound",
+      "category": "movement",
+      "en": "Compound",
+      "lt": "Bazinis"
+    },
+    {
+      "slug": "isolation",
+      "category": "movement",
+      "en": "Isolation",
+      "lt": "Izoliuojantis"
+    },
+    {
+      "slug": "cardio",
+      "category": "movement",
+      "en": "Cardio",
+      "lt": "Kardio"
+    },
+    {
+      "slug": "barbell",
+      "category": "equipment",
+      "en": "Barbell",
+      "lt": "Štanga"
+    },
+    {
+      "slug": "dumbbell",
+      "category": "equipment",
+      "en": "Dumbbell",
+      "lt": "Hantelis"
+    },
+    {
+      "slug": "ez_bar",
+      "category": "equipment",
+      "en": "EZ bar",
+      "lt": "EZ štanga"
+    },
+    {
+      "slug": "kettlebell",
+      "category": "equipment",
+      "en": "Kettlebell",
+      "lt": "Svarstis"
+    },
+    { "slug": "cable", "category": "equipment", "en": "Cable", "lt": "Lynas" },
+    {
+      "slug": "machine",
+      "category": "equipment",
+      "en": "Machine",
+      "lt": "Treniruoklis"
+    },
+    {
+      "slug": "smith_machine",
+      "category": "equipment",
+      "en": "Smith machine",
+      "lt": "Smito treniruoklis"
+    },
+    {
+      "slug": "bodyweight",
+      "category": "equipment",
+      "en": "Bodyweight",
+      "lt": "Savo svoris"
+    },
+    {
+      "slug": "bench",
+      "category": "equipment",
+      "en": "Bench",
+      "lt": "Suoliukas"
+    },
+    {
+      "slug": "pull_up_bar",
+      "category": "equipment",
+      "en": "Pull-up bar",
+      "lt": "Skersinis"
+    },
+    {
+      "slug": "resistance_band",
+      "category": "equipment",
+      "en": "Resistance band",
+      "lt": "Pasipriešinimo guma"
+    }
+  ],
+  "machines": [
+    { "key": "barbell", "en": "Barbell", "lt": "Štanga" },
+    { "key": "dumbbells", "en": "Dumbbells", "lt": "Hanteliai" },
+    { "key": "ez_bar", "en": "EZ bar", "lt": "EZ štanga" },
+    { "key": "kettlebell", "en": "Kettlebell", "lt": "Svarstis" },
+    {
+      "key": "smith_machine",
+      "en": "Smith machine",
+      "lt": "Smito treniruoklis"
+    },
+    {
+      "key": "cable_machine",
+      "en": "Cable machine",
+      "lt": "Lyninis treniruoklis"
+    },
+    {
+      "key": "cable_crossover",
+      "en": "Cable crossover",
+      "lt": "Kryžminis lyninis treniruoklis"
+    },
+    {
+      "key": "lat_pulldown_machine",
+      "en": "Lat pulldown machine",
+      "lt": "Viršutinės traukos treniruoklis"
+    },
+    {
+      "key": "seated_row_machine",
+      "en": "Seated row machine",
+      "lt": "Traukos sėdint treniruoklis"
+    },
+    {
+      "key": "t_bar_row_machine",
+      "en": "T-bar row machine",
+      "lt": "T štangos traukos treniruoklis"
+    },
+    {
+      "key": "leg_press_machine",
+      "en": "Leg press machine",
+      "lt": "Kojų spaudimo treniruoklis"
+    },
+    {
+      "key": "hack_squat_machine",
+      "en": "Hack squat machine",
+      "lt": "Įstrižų pritūpimų treniruoklis"
+    },
+    {
+      "key": "leg_extension_machine",
+      "en": "Leg extension machine",
+      "lt": "Kojų tiesimo treniruoklis"
+    },
+    {
+      "key": "lying_leg_curl_machine",
+      "en": "Lying leg curl machine",
+      "lt": "Kojų lenkimo gulint treniruoklis"
+    },
+    {
+      "key": "seated_leg_curl_machine",
+      "en": "Seated leg curl machine",
+      "lt": "Kojų lenkimo sėdint treniruoklis"
+    },
+    {
+      "key": "calf_raise_machine",
+      "en": "Calf raise machine",
+      "lt": "Blauzdų kėlimo treniruoklis"
+    },
+    {
+      "key": "hip_abduction_machine",
+      "en": "Hip abduction machine",
+      "lt": "Kojų atitraukimo treniruoklis"
+    },
+    {
+      "key": "hip_adduction_machine",
+      "en": "Hip adduction machine",
+      "lt": "Kojų pritraukimo treniruoklis"
+    },
+    {
+      "key": "chest_press_machine",
+      "en": "Chest press machine",
+      "lt": "Krūtinės spaudimo treniruoklis"
+    },
+    { "key": "pec_deck", "en": "Pec deck", "lt": "Drugelio treniruoklis" },
+    {
+      "key": "shoulder_press_machine",
+      "en": "Shoulder press machine",
+      "lt": "Pečių spaudimo treniruoklis"
+    },
+    {
+      "key": "ab_crunch_machine",
+      "en": "Ab crunch machine",
+      "lt": "Pilvo preso treniruoklis"
+    },
+    {
+      "key": "assisted_pull_up_machine",
+      "en": "Assisted pull-up machine",
+      "lt": "Prisitraukimų su atsvara treniruoklis"
+    },
+    { "key": "pull_up_bar", "en": "Pull-up bar", "lt": "Skersinis" },
+    { "key": "dip_station", "en": "Dip station", "lt": "Lygiagretės" },
+    { "key": "flat_bench", "en": "Flat bench", "lt": "Horizontalus suoliukas" },
+    {
+      "key": "adjustable_bench",
+      "en": "Adjustable bench",
+      "lt": "Reguliuojamas suoliukas"
+    },
+    {
+      "key": "preacher_bench",
+      "en": "Preacher curl bench",
+      "lt": "Skoto suoliukas"
+    },
+    {
+      "key": "hyperextension_bench",
+      "en": "Hyperextension bench",
+      "lt": "Hiperekstenzijos suoliukas"
+    },
+    { "key": "treadmill", "en": "Treadmill", "lt": "Bėgimo takelis" },
+    {
+      "key": "rowing_machine",
+      "en": "Rowing machine",
+      "lt": "Irklavimo treniruoklis"
+    },
+    {
+      "key": "exercise_bike",
+      "en": "Exercise bike",
+      "lt": "Dviratis treniruoklis"
+    },
+    {
+      "key": "resistance_band",
+      "en": "Resistance band",
+      "lt": "Pasipriešinimo guma"
+    }
+  ],
+  "exercises": [
+    {
+      "key": "barbell_bench_press",
+      "machine": "barbell",
+      "tags": ["chest", "triceps", "push", "compound", "barbell", "bench"],
+      "en": {
+        "name": "Bench press",
+        "description": "Lie on a flat bench and press the barbell from your chest until your arms are straight."
+      },
+      "lt": {
+        "name": "Spaudimas gulint",
+        "description": "Gulėdami ant horizontalaus suoliuko, spauskite štangą nuo krūtinės, kol rankos ištiesės."
+      }
+    },
+    {
+      "key": "smith_bench_press",
+      "machine": "smith_machine",
+      "tags": [
+        "chest",
+        "triceps",
+        "push",
+        "compound",
+        "smith_machine",
+        "bench"
+      ],
+      "en": {
+        "name": "Bench press",
+        "description": "Bench press in the Smith machine, which guides the bar on a fixed path."
+      },
+      "lt": {
+        "name": "Spaudimas gulint",
+        "description": "Spaudimas gulint Smito treniruoklyje, kuriame štanga juda fiksuota trajektorija."
+      }
+    },
+    {
+      "key": "incline_bench_press",
+      "machine": "barbell",
+      "tags": ["chest", "shoulders", "push", "compound", "barbell", "bench"],
+      "en": {
+        "name": "Incline bench press",
+        "description": "Press the barbell from your upper chest on a bench set to 30–45 degrees."
+      },
+      "lt": {
+        "name": "Spaudimas gulint ant pasvirusio suoliuko",
+        "description": "Spauskite štangą nuo viršutinės krūtinės dalies, suoliuką pakėlę 30–45 laipsnių kampu."
+      }
+    },
+    {
+      "key": "close_grip_bench_press",
+      "machine": "barbell",
+      "tags": ["triceps", "chest", "push", "compound", "barbell", "bench"],
+      "en": {
+        "name": "Close-grip bench press",
+        "description": "A bench press with the hands shoulder-width apart to work the triceps harder."
+      },
+      "lt": {
+        "name": "Spaudimas gulint siauru suėmimu",
+        "description": "Spaudimas gulint, rankas laikant pečių plotyje, kad daugiau dirbtų tricepsai."
+      }
+    },
+    {
+      "key": "dumbbell_bench_press",
+      "machine": "dumbbells",
+      "tags": ["chest", "triceps", "push", "compound", "dumbbell", "bench"],
+      "en": {
+        "name": "Dumbbell bench press",
+        "description": "Lie on a flat bench and press two dumbbells up from chest level."
+      },
+      "lt": {
+        "name": "Hantelių spaudimas gulint",
+        "description": "Gulėdami ant suoliuko, spauskite du hantelius aukštyn nuo krūtinės lygio."
+      }
+    },
+    {
+      "key": "incline_dumbbell_press",
+      "machine": "dumbbells",
+      "tags": ["chest", "shoulders", "push", "compound", "dumbbell", "bench"],
+      "en": {
+        "name": "Incline dumbbell press",
+        "description": "Press two dumbbells from your upper chest on an inclined bench."
+      },
+      "lt": {
+        "name": "Hantelių spaudimas ant pasvirusio suoliuko",
+        "description": "Spauskite du hantelius nuo viršutinės krūtinės dalies, gulėdami ant pasvirusio suoliuko."
+      }
+    },
+    {
+      "key": "dumbbell_fly",
+      "machine": "dumbbells",
+      "tags": ["chest", "isolation", "dumbbell", "bench"],
+      "en": {
+        "name": "Dumbbell fly",
+        "description": "With slightly bent elbows, lower the dumbbells out to the sides and bring them back together above your chest."
+      },
+      "lt": {
+        "name": "Hantelių skėtimas gulint",
+        "description": "Šiek tiek sulenktomis alkūnėmis nuleiskite hantelius į šonus ir vėl suveskite juos virš krūtinės."
+      }
+    },
+    {
+      "key": "cable_crossover",
+      "machine": "cable_crossover",
+      "tags": ["chest", "isolation", "cable"],
+      "en": {
+        "name": "Cable fly",
+        "description": "Pull the handles from high pulleys down and together in front of your chest."
+      },
+      "lt": {
+        "name": "Rankų suvedimas su lynais",
+        "description": "Traukite rankenas nuo viršutinių skridinių žemyn ir suveskite jas priešais krūtinę."
+      }
+    },
+    {
+      "key": "machine_chest_press",
+      "machine": "chest_press_machine",
+      "tags": ["chest", "triceps", "push", "compound", "machine"],
+      "en": {
+        "name": "Chest press",
+        "description": "Sit with your back against the pad and press the handles forward until your arms are straight."
+      },
+      "lt": {
+        "name": "Krūtinės spaudimas",
+        "description": "Atsirėmę nugara į atlošą, stumkite rankenas į priekį, kol ištiesite rankas."
+      }
+    },
+    {
+      "key": "pec_deck_fly",
+      "machine": "pec_deck",
+      "tags": ["chest", "isolation", "machine"],
+      "en": {
+        "name": "Pec deck fly",
+        "description": "Bring the pads or handles together in front of your chest, keeping your elbows slightly bent."
+      },
+      "lt": {
+        "name": "Rankų suvedimas treniruoklyje",
+        "description": "Suveskite rankenas priešais krūtinę, alkūnes laikydami šiek tiek sulenktas."
+      }
+    },
+    {
+      "key": "push_up",
+      "machine": null,
+      "tags": ["chest", "triceps", "push", "compound", "bodyweight"],
+      "en": {
+        "name": "Push-up",
+        "description": "From a plank on your hands, lower your chest to the floor and push back up."
+      },
+      "lt": {
+        "name": "Atsispaudimai",
+        "description": "Iš atramos gulint ant ištiestų rankų nusileiskite krūtine iki grindų ir vėl atsispauskite."
+      }
+    },
+    {
+      "key": "dip",
+      "machine": "dip_station",
+      "tags": ["chest", "triceps", "push", "compound", "bodyweight"],
+      "en": {
+        "name": "Dip",
+        "description": "Support yourself on the parallel bars, lower your body by bending the elbows and push back up."
+      },
+      "lt": {
+        "name": "Atsispaudimai ant lygiagrečių",
+        "description": "Įsirėmę į lygiagretes, nusileiskite lenkdami alkūnes ir vėl pakilkite."
+      }
+    },
+    {
+      "key": "deadlift",
+      "machine": "barbell",
+      "tags": [
+        "back",
+        "lower_back",
+        "hamstrings",
+        "glutes",
+        "hinge",
+        "pull",
+        "compound",
+        "barbell"
+      ],
+      "en": {
+        "name": "Deadlift",
+        "description": "Lift the barbell from the floor to standing by driving through your legs and hips with a straight back."
+      },
+      "lt": {
+        "name": "Mirties trauka",
+        "description": "Tiesia nugara pakelkite štangą nuo grindų iki stovėsenos, dirbdami kojomis ir klubais."
+      }
+    },
+    {
+      "key": "romanian_deadlift",
+      "machine": "barbell",
+      "tags": [
+        "legs",
+        "hamstrings",
+        "glutes",
+        "lower_back",
+        "hinge",
+        "compound",
+        "barbell"
+      ],
+      "en": {
+        "name": "Romanian deadlift",
+        "description": "With nearly straight legs, lower the barbell along your thighs by pushing your hips back, then stand up."
+      },
+      "lt": {
+        "name": "Rumuniška mirties trauka",
+        "description": "Beveik tiesiomis kojomis nuleiskite štangą palei šlaunis, stumdami klubus atgal, ir vėl išsitieskite."
+      }
+    },
+    {
+      "key": "barbell_row",
+      "machine": "barbell",
+      "tags": ["back", "lats", "pull", "compound", "barbell"],
+      "en": {
+        "name": "Bent-over row",
+        "description": "Lean forward with a straight back and pull the barbell to your lower chest."
+      },
+      "lt": {
+        "name": "Štangos trauka pasilenkus",
+        "description": "Pasilenkę tiesia nugara, traukite štangą prie apatinės krūtinės dalies."
+      }
+    },
+    {
+      "key": "dumbbell_row",
+      "machine": "dumbbells",
+      "tags": ["back", "lats", "pull", "dumbbell", "bench"],
+      "en": {
+        "name": "One-arm dumbbell row",
+        "description": "With one knee and hand on a bench, pull the dumbbell to your hip."
+      },
+      "lt": {
+        "name": "Hantelio trauka viena ranka",
+        "description": "Atsirėmę keliu ir ranka į suoliuką, traukite hantelį prie klubo."
+      }
+    },
+    {
+      "key": "pull_up",
+      "machine": "pull_up_bar",
+      "tags": [
+        "back",
+        "lats",
+        "biceps",
+        "pull",
+        "compound",
+        "bodyweight",
+        "pull_up_bar"
+      ],
+      "en": {
+        "name": "Pull-up",
+        "description": "Hang from the bar with an overhand grip and pull your chin above it."
+      },
+      "lt": {
+        "name": "Prisitraukimai",
+        "description": "Kybodami ant skersinio, suėmę iš viršaus, prisitraukite, kol smakras bus virš skersinio."
+      }
+    },
+    {
+      "key": "chin_up",
+      "machine": "pull_up_bar",
+      "tags": [
+        "back",
+        "lats",
+        "biceps",
+        "pull",
+        "compound",
+        "bodyweight",
+        "pull_up_bar"
+      ],
+      "en": {
+        "name": "Chin-up",
+        "description": "A pull-up with an underhand grip, palms facing you."
+      },
+      "lt": {
+        "name": "Prisitraukimai apatiniu suėmimu",
+        "description": "Prisitraukimai, skersinį suėmus iš apačios, delnais į save."
+      }
+    },
+    {
+      "key": "assisted_pull_up",
+      "machine": "assisted_pull_up_machine",
+      "tags": ["back", "lats", "biceps", "pull", "machine"],
+      "en": {
+        "name": "Assisted pull-up",
+        "description": "Pull-ups with a counterweight that lifts part of your body weight."
+      },
+      "lt": {
+        "name": "Prisitraukimai su atsvara",
+        "description": "Prisitraukimai treniruoklyje, kurio atsvara palengvina dalį kūno svorio."
+      }
+    },
+    {
+      "key": "lat_pulldown",
+      "machine": "lat_pulldown_machine",
+      "tags": ["back", "lats", "biceps", "pull", "compound", "machine"],
+      "en": {
+        "name": "Lat pulldown",
+        "description": "Pull the wide bar down to your upper chest, leaning back slightly."
+      },
+      "lt": {
+        "name": "Viršutinė trauka",
+        "description": "Šiek tiek atsilošę, traukite plačią rankeną žemyn iki viršutinės krūtinės dalies."
+      }
+    },
+    {
+      "key": "cable_seated_row",
+      "machine": "cable_machine",
+      "tags": ["back", "lats", "pull", "compound", "cable"],
+      "en": {
+        "name": "Seated row",
+        "description": "Sit upright and pull the cable handle to your stomach, squeezing your shoulder blades together."
+      },
+      "lt": {
+        "name": "Trauka sėdint",
+        "description": "Sėdėdami tiesiai traukite lyno rankeną prie pilvo, suspausdami mentes."
+      }
+    },
+    {
+      "key": "machine_seated_row",
+      "machine": "seated_row_machine",
+      "tags": ["back", "lats", "pull", "compound", "machine"],
+      "en": {
+        "name": "Seated row",
+        "description": "With your chest against the pad, pull the handles back until your elbows pass your torso."
+      },
+      "lt": {
+        "name": "Trauka sėdint",
+        "description": "Atsirėmę krūtine į atramą, traukite rankenas atgal, kol alkūnės bus už liemens."
+      }
+    },
+    {
+      "key": "t_bar_row",
+      "machine": "t_bar_row_machine",
+      "tags": ["back", "lats", "pull", "compound", "machine"],
+      "en": {
+        "name": "T-bar row",
+        "description": "Lean forward over the bar and pull the handles to your chest."
+      },
+      "lt": {
+        "name": "T štangos trauka",
+        "description": "Pasilenkę virš štangos, traukite rankenas prie krūtinės."
+      }
+    },
+    {
+      "key": "straight_arm_pulldown",
+      "machine": "cable_machine",
+      "tags": ["back", "lats", "pull", "isolation", "cable"],
+      "en": {
+        "name": "Straight-arm pulldown",
+        "description": "With straight arms, pull the cable bar from head height down to your thighs."
+      },
+      "lt": {
+        "name": "Trauka žemyn tiesiomis rankomis",
+        "description": "Tiesiomis rankomis traukite lyno rankeną nuo galvos aukščio žemyn iki šlaunų."
+      }
+    },
+    {
+      "key": "back_extension",
+      "machine": "hyperextension_bench",
+      "tags": ["lower_back", "glutes", "hamstrings", "hinge", "bodyweight"],
+      "en": {
+        "name": "Back extension",
+        "description": "With your hips on the pad, lower your upper body and raise it back in line with your legs."
+      },
+      "lt": {
+        "name": "Nugaros tiesimas",
+        "description": "Atsirėmę klubais į atramą, nuleiskite liemenį ir vėl pakelkite jį iki vienos linijos su kojomis."
+      }
+    },
+    {
+      "key": "face_pull",
+      "machine": "cable_machine",
+      "tags": ["rear_delts", "shoulders", "back", "pull", "isolation", "cable"],
+      "en": {
+        "name": "Face pull",
+        "description": "Pull a rope from a high pulley towards your face, spreading the ends apart."
+      },
+      "lt": {
+        "name": "Trauka prie veido",
+        "description": "Traukite virvę nuo viršutinio skridinio link veido, skėsdami jos galus į šonus."
+      }
+    },
+    {
+      "key": "dumbbell_shrug",
+      "machine": "dumbbells",
+      "tags": ["traps", "isolation", "dumbbell"],
+      "en": {
+        "name": "Shrug",
+        "description": "Holding dumbbells at your sides, raise your shoulders towards your ears."
+      },
+      "lt": {
+        "name": "Pečių kėlimas",
+        "description": "Laikydami hantelius prie šonų, kelkite pečius link ausų."
+      }
+    },
+    {
+      "key": "overhead_press",
+      "machine": "barbell",
+      "tags": ["shoulders", "triceps", "push", "compound", "barbell"],
+      "en": {
+        "name": "Overhead press",
+        "description": "Standing, press the barbell from your shoulders to straight arms overhead."
+      },
+      "lt": {
+        "name": "Štangos spaudimas stovint",
+        "description": "Stovėdami spauskite štangą nuo pečių virš galvos, kol rankos ištiesės."
+      }
+    },
+    {
+      "key": "dumbbell_shoulder_press",
+      "machine": "dumbbells",
+      "tags": ["shoulders", "triceps", "push", "compound", "dumbbell", "bench"],
+      "en": {
+        "name": "Dumbbell shoulder press",
+        "description": "Seated with back support, press two dumbbells from shoulder height overhead."
+      },
+      "lt": {
+        "name": "Hantelių spaudimas sėdint",
+        "description": "Sėdėdami su atrama nugarai, spauskite du hantelius nuo pečių virš galvos."
+      }
+    },
+    {
+      "key": "machine_shoulder_press",
+      "machine": "shoulder_press_machine",
+      "tags": ["shoulders", "triceps", "push", "compound", "machine"],
+      "en": {
+        "name": "Shoulder press",
+        "description": "Press the machine handles from shoulder height overhead."
+      },
+      "lt": {
+        "name": "Pečių spaudimas",
+        "description": "Spauskite treniruoklio rankenas nuo pečių aukščio virš galvos."
+      }
+    },
+    {
+      "key": "lateral_raise",
+      "machine": "dumbbells",
+      "tags": ["shoulders", "isolation", "dumbbell"],
+      "en": {
+        "name": "Lateral raise",
+        "description": "Raise the dumbbells out to the sides up to shoulder height."
+      },
+      "lt": {
+        "name": "Hantelių kėlimas į šonus",
+        "description": "Kelkite hantelius per šonus iki pečių aukščio."
+      }
+    },
+    {
+      "key": "cable_lateral_raise",
+      "machine": "cable_machine",
+      "tags": ["shoulders", "isolation", "cable"],
+      "en": {
+        "name": "Lateral raise",
+        "description": "Raise a low cable handle out to the side up to shoulder height, one arm at a time."
+      },
+      "lt": {
+        "name": "Rankos kėlimas į šoną su lynu",
+        "description": "Po vieną ranką kelkite apatinio lyno rankeną per šoną iki pečių aukščio."
+      }
+    },
+    {
+      "key": "front_raise",
+      "machine": "dumbbells",
+      "tags": ["shoulders", "isolation", "dumbbell"],
+      "en": {
+        "name": "Front raise",
+        "description": "Raise the dumbbells in front of you up to shoulder height."
+      },
+      "lt": {
+        "name": "Hantelių kėlimas į priekį",
+        "description": "Kelkite hantelius priešais save iki pečių aukščio."
+      }
+    },
+    {
+      "key": "reverse_fly",
+      "machine": "pec_deck",
+      "tags": ["rear_delts", "shoulders", "pull", "isolation", "machine"],
+      "en": {
+        "name": "Reverse fly",
+        "description": "Facing the pec deck, move the handles back and out with straight arms."
+      },
+      "lt": {
+        "name": "Rankų skėtimas atgal",
+        "description": "Atsisukę į drugelio treniruoklį, tiesiomis rankomis skėskite rankenas atgal."
+      }
+    },
+    {
+      "key": "barbell_curl",
+      "machine": "barbell",
+      "tags": ["biceps", "forearms", "isolation", "barbell"],
+      "en": {
+        "name": "Barbell curl",
+        "description": "Standing, curl the barbell from your thighs to your shoulders, keeping your elbows still."
+      },
+      "lt": {
+        "name": "Rankų lenkimas su štanga",
+        "description": "Stovėdami lenkite rankas ir kelkite štangą nuo šlaunų iki pečių, alkūnių nejudindami."
+      }
+    },
+    {
+      "key": "ez_bar_curl",
+      "machine": "ez_bar",
+      "tags": ["biceps", "forearms", "isolation", "ez_bar"],
+      "en": {
+        "name": "EZ bar curl",
+        "description": "A biceps curl with the angled EZ bar, easier on the wrists."
+      },
+      "lt": {
+        "name": "Rankų lenkimas su EZ štanga",
+        "description": "Rankų lenkimas bicepsams su lenkta EZ štanga, kuri mažiau apkrauna riešus."
+      }
+    },
+    {
+      "key": "dumbbell_curl",
+      "machine": "dumbbells",
+      "tags": ["biceps", "isolation", "dumbbell"],
+      "en": {
+        "name": "Dumbbell curl",
+        "description": "Curl the dumbbells up, turning your palms up as you lift."
+      },
+      "lt": {
+        "name": "Rankų lenkimas su hanteliais",
+        "description": "Lenkite rankas su hanteliais, keldami sukite delnus į viršų."
+      }
+    },
+    {
+      "key": "hammer_curl",
+      "machine": "dumbbells",
+      "tags": ["biceps", "forearms", "isolation", "dumbbell"],
+      "en": {
+        "name": "Hammer curl",
+        "description": "Curl the dumbbells with your palms facing each other."
+      },
+      "lt": {
+        "name": "Plaktuko lenkimai",
+        "description": "Lenkite rankas su hanteliais, delnus laikydami atsuktus vienas į kitą."
+      }
+    },
+    {
+      "key": "preacher_curl",
+      "machine": "preacher_bench",
+      "tags": ["biceps", "isolation", "ez_bar"],
+      "en": {
+        "name": "Preacher curl",
+        "description": "With your upper arms on the preacher pad, curl the EZ bar up."
+      },
+      "lt": {
+        "name": "Rankų lenkimas ant Skoto suoliuko",
+        "description": "Atrėmę žastus į Skoto suoliuko atramą, lenkite rankas su EZ štanga."
+      }
+    },
+    {
+      "key": "cable_curl",
+      "machine": "cable_machine",
+      "tags": ["biceps", "isolation", "cable"],
+      "en": {
+        "name": "Cable curl",
+        "description": "Curl the bar of a low cable pulley up to your shoulders."
+      },
+      "lt": {
+        "name": "Rankų lenkimas su lynu",
+        "description": "Lenkite rankas ir kelkite apatinio lyno rankeną iki pečių."
+      }
+    },
+    {
+      "key": "triceps_pushdown",
+      "machine": "cable_machine",
+      "tags": ["triceps", "push", "isolation", "cable"],
+      "en": {
+        "name": "Triceps pushdown",
+        "description": "Push the bar or rope of a high pulley down until your arms are straight, elbows at your sides."
+      },
+      "lt": {
+        "name": "Rankų tiesimas su lynu žemyn",
+        "description": "Spauskite viršutinio lyno rankeną ar virvę žemyn, kol ištiesite rankas, alkūnes laikydami prie šonų."
+      }
+    },
+    {
+      "key": "overhead_triceps_extension",
+      "machine": "dumbbells",
+      "tags": ["triceps", "isolation", "dumbbell"],
+      "en": {
+        "name": "Overhead triceps extension",
+        "description": "Hold one dumbbell with both hands behind your head and straighten your arms overhead."
+      },
+      "lt": {
+        "name": "Rankų tiesimas už galvos",
+        "description": "Abiem rankomis laikydami hantelį už galvos, tieskite rankas virš galvos."
+      }
+    },
+    {
+      "key": "skull_crusher",
+      "machine": "ez_bar",
+      "tags": ["triceps", "isolation", "ez_bar", "bench"],
+      "en": {
+        "name": "Skull crusher",
+        "description": "Lying on a bench, lower the EZ bar towards your forehead by bending the elbows and straighten back up."
+      },
+      "lt": {
+        "name": "Prancūziškas spaudimas gulint",
+        "description": "Gulėdami ant suoliuko, lenkdami alkūnes nuleiskite EZ štangą link kaktos ir vėl ištieskite rankas."
+      }
+    },
+    {
+      "key": "bench_dip",
+      "machine": "flat_bench",
+      "tags": ["triceps", "push", "bodyweight", "bench"],
+      "en": {
+        "name": "Bench dip",
+        "description": "With your hands on a bench behind you, lower your body by bending the elbows and push back up."
+      },
+      "lt": {
+        "name": "Atsispaudimai nuo suoliuko",
+        "description": "Rankomis įsirėmę į suoliuką už nugaros, nusileiskite lenkdami alkūnes ir vėl pakilkite."
+      }
+    },
+    {
+      "key": "back_squat",
+      "machine": "barbell",
+      "tags": ["legs", "quads", "glutes", "squat", "compound", "barbell"],
+      "en": {
+        "name": "Squat",
+        "description": "With the barbell on your upper back, squat down until your thighs are at least parallel and stand up."
+      },
+      "lt": {
+        "name": "Pritūpimai su štanga",
+        "description": "Su štanga ant viršutinės nugaros dalies pritūpkite, kol šlaunys bus bent lygiagrečios grindims, ir atsistokite."
+      }
+    },
+    {
+      "key": "smith_squat",
+      "machine": "smith_machine",
+      "tags": ["legs", "quads", "glutes", "squat", "compound", "smith_machine"],
+      "en": {
+        "name": "Squat",
+        "description": "Squats in the Smith machine, which guides the bar on a fixed path."
+      },
+      "lt": {
+        "name": "Pritūpimai",
+        "description": "Pritūpimai Smito treniruoklyje, kuriame štanga juda fiksuota trajektorija."
+      }
+    },
+    {
+      "key": "front_squat",
+      "machine": "barbell",
+      "tags": ["legs", "quads", "core", "squat", "compound", "barbell"],
+      "en": {
+        "name": "Front squat",
+        "description": "A squat with the barbell resting on the front of your shoulders."
+      },
+      "lt": {
+        "name": "Pritūpimai su štanga priekyje",
+        "description": "Pritūpimai, štangą laikant ant priekinės pečių dalies."
+      }
+    },
+    {
+      "key": "goblet_squat",
+      "machine": "dumbbells",
+      "tags": ["legs", "quads", "glutes", "squat", "dumbbell"],
+      "en": {
+        "name": "Goblet squat",
+        "description": "Hold one dumbbell upright at your chest and squat down between your knees."
+      },
+      "lt": {
+        "name": "Pritūpimai su hanteliu prie krūtinės",
+        "description": "Laikydami vieną hantelį vertikaliai prie krūtinės, pritūpkite tarp kelių."
+      }
+    },
+    {
+      "key": "leg_press",
+      "machine": "leg_press_machine",
+      "tags": ["legs", "quads", "glutes", "squat", "compound", "machine"],
+      "en": {
+        "name": "Leg press",
+        "description": "Push the platform away with your feet until your legs are almost straight, then lower it with control."
+      },
+      "lt": {
+        "name": "Kojų spaudimas",
+        "description": "Kojomis stumkite platformą, kol kojos beveik ištiesės, ir kontroliuodami ją nuleiskite."
+      }
+    },
+    {
+      "key": "hack_squat",
+      "machine": "hack_squat_machine",
+      "tags": ["legs", "quads", "squat", "compound", "machine"],
+      "en": {
+        "name": "Hack squat",
+        "description": "With your back against the angled pad, squat down and push back up."
+      },
+      "lt": {
+        "name": "Įstriži pritūpimai",
+        "description": "Atsirėmę nugara į pasvirusią atramą, pritūpkite ir vėl atsistokite."
+      }
+    },
+    {
+      "key": "leg_extension",
+      "machine": "leg_extension_machine",
+      "tags": ["legs", "quads", "isolation", "machine"],
+      "en": {
+        "name": "Leg extension",
+        "description": "Seated, straighten your knees to lift the pad in front of your shins."
+      },
+      "lt": {
+        "name": "Kojų tiesimas",
+        "description": "Sėdėdami tieskite kelius ir kelkite atramą, esančią priešais blauzdas."
+      }
+    },
+    {
+      "key": "lying_leg_curl",
+      "machine": "lying_leg_curl_machine",
+      "tags": ["legs", "hamstrings", "isolation", "machine"],
+      "en": {
+        "name": "Lying leg curl",
+        "description": "Lying face down, bend your knees to bring the pad towards your glutes."
+      },
+      "lt": {
+        "name": "Kojų lenkimas gulint",
+        "description": "Gulėdami ant pilvo, lenkite kelius ir traukite atramą link sėdmenų."
+      }
+    },
+    {
+      "key": "seated_leg_curl",
+      "machine": "seated_leg_curl_machine",
+      "tags": ["legs", "hamstrings", "isolation", "machine"],
+      "en": {
+        "name": "Seated leg curl",
+        "description": "Seated, bend your knees to push the pad down and back under the seat."
+      },
+      "lt": {
+        "name": "Kojų lenkimas sėdint",
+        "description": "Sėdėdami lenkite kelius ir stumkite atramą žemyn po sėdyne."
+      }
+    },
+    {
+      "key": "walking_lunge",
+      "machine": "dumbbells",
+      "tags": ["legs", "quads", "glutes", "lunge", "dumbbell"],
+      "en": {
+        "name": "Walking lunge",
+        "description": "Holding dumbbells, step forward into a lunge and bring the back leg through into the next step."
+      },
+      "lt": {
+        "name": "Įtūpstai einant",
+        "description": "Laikydami hantelius, ženkite į priekį į įtūpstą ir galinę koją perkelkite į kitą žingsnį."
+      }
+    },
+    {
+      "key": "bulgarian_split_squat",
+      "machine": "dumbbells",
+      "tags": ["legs", "quads", "glutes", "lunge", "dumbbell", "bench"],
+      "en": {
+        "name": "Bulgarian split squat",
+        "description": "With your back foot on a bench, squat down on the front leg and stand back up."
+      },
+      "lt": {
+        "name": "Bulgariški įtūpstai",
+        "description": "Galinę koją uždėję ant suoliuko, pritūpkite ant priekinės kojos ir vėl atsistokite."
+      }
+    },
+    {
+      "key": "hip_thrust",
+      "machine": "barbell",
+      "tags": ["legs", "glutes", "hamstrings", "hinge", "barbell", "bench"],
+      "en": {
+        "name": "Hip thrust",
+        "description": "With your upper back on a bench and the barbell on your hips, drive your hips up until your body is straight."
+      },
+      "lt": {
+        "name": "Klubų kėlimas su štanga",
+        "description": "Atrėmę viršutinę nugaros dalį į suoliuką ir uždėję štangą ant klubų, kelkite klubus, kol kūnas išsities."
+      }
+    },
+    {
+      "key": "standing_calf_raise",
+      "machine": "calf_raise_machine",
+      "tags": ["legs", "calves", "isolation", "machine"],
+      "en": {
+        "name": "Standing calf raise",
+        "description": "With the balls of your feet on the edge, rise onto your toes and lower your heels below the step."
+      },
+      "lt": {
+        "name": "Blauzdų kėlimas stovint",
+        "description": "Pėdų priekiu stovėdami ant krašto, pakilkite ant pirštų galiukų ir nuleiskite kulnus žemiau pakopos."
+      }
+    },
+    {
+      "key": "hip_abduction",
+      "machine": "hip_abduction_machine",
+      "tags": ["legs", "glutes", "abductors", "isolation", "machine"],
+      "en": {
+        "name": "Hip abduction",
+        "description": "Seated, push your knees apart against the pads."
+      },
+      "lt": {
+        "name": "Kojų atitraukimas",
+        "description": "Sėdėdami skėskite kelius į šonus, įveikdami atramų pasipriešinimą."
+      }
+    },
+    {
+      "key": "hip_adduction",
+      "machine": "hip_adduction_machine",
+      "tags": ["legs", "adductors", "isolation", "machine"],
+      "en": {
+        "name": "Hip adduction",
+        "description": "Seated, squeeze your knees together against the pads."
+      },
+      "lt": {
+        "name": "Kojų pritraukimas",
+        "description": "Sėdėdami suveskite kelius, įveikdami atramų pasipriešinimą."
+      }
+    },
+    {
+      "key": "kettlebell_swing",
+      "machine": "kettlebell",
+      "tags": ["glutes", "hamstrings", "full_body", "hinge", "kettlebell"],
+      "en": {
+        "name": "Kettlebell swing",
+        "description": "Swing the kettlebell between your legs and up to chest height by snapping your hips forward."
+      },
+      "lt": {
+        "name": "Svarsčio mostai",
+        "description": "Mostelėkite svarstį tarp kojų ir, staigiai stumdami klubus į priekį, iškelkite jį iki krūtinės aukščio."
+      }
+    },
+    {
+      "key": "plank",
+      "machine": null,
+      "tags": ["core", "abs", "bodyweight"],
+      "en": {
+        "name": "Plank",
+        "description": "Hold your body in a straight line, supported on your forearms and toes."
+      },
+      "lt": {
+        "name": "Lenta",
+        "description": "Išlaikykite kūną tiesią liniją, atsirėmę dilbiais ir kojų pirštais."
+      }
+    },
+    {
+      "key": "crunch",
+      "machine": null,
+      "tags": ["core", "abs", "isolation", "bodyweight"],
+      "en": {
+        "name": "Crunch",
+        "description": "Lying on your back with bent knees, curl your shoulders off the floor."
+      },
+      "lt": {
+        "name": "Pilvo preso riestiniai",
+        "description": "Gulėdami ant nugaros sulenktomis kojomis, riestis kelkite pečius nuo grindų."
+      }
+    },
+    {
+      "key": "machine_crunch",
+      "machine": "ab_crunch_machine",
+      "tags": ["core", "abs", "isolation", "machine"],
+      "en": {
+        "name": "Crunch",
+        "description": "Seated in the machine, curl your torso forward against the resistance."
+      },
+      "lt": {
+        "name": "Pilvo preso riestiniai",
+        "description": "Sėdėdami treniruoklyje riestis lenkite liemenį į priekį, įveikdami pasipriešinimą."
+      }
+    },
+    {
+      "key": "cable_crunch",
+      "machine": "cable_machine",
+      "tags": ["core", "abs", "isolation", "cable"],
+      "en": {
+        "name": "Cable crunch",
+        "description": "Kneeling below a high pulley, hold the rope by your head and curl your torso down."
+      },
+      "lt": {
+        "name": "Riestiniai su lynu klūpint",
+        "description": "Klūpodami po viršutiniu skridiniu, laikykite virvę prie galvos ir riestis lenkite liemenį žemyn."
+      }
+    },
+    {
+      "key": "hanging_leg_raise",
+      "machine": "pull_up_bar",
+      "tags": ["core", "abs", "bodyweight", "pull_up_bar"],
+      "en": {
+        "name": "Hanging leg raise",
+        "description": "Hanging from the bar, raise your legs until they are at least parallel to the floor."
+      },
+      "lt": {
+        "name": "Kojų kėlimas kybant",
+        "description": "Kybodami ant skersinio, kelkite kojas, kol jos bus bent lygiagrečios grindims."
+      }
+    },
+    {
+      "key": "russian_twist",
+      "machine": null,
+      "tags": ["core", "obliques", "bodyweight"],
+      "en": {
+        "name": "Russian twist",
+        "description": "Seated with your feet off the floor, rotate your torso from side to side."
+      },
+      "lt": {
+        "name": "Rusiški posūkiai",
+        "description": "Sėdėdami pakeltomis kojomis, sukite liemenį į vieną ir į kitą pusę."
+      }
+    },
+    {
+      "key": "pallof_press",
+      "machine": "resistance_band",
+      "tags": ["core", "obliques", "resistance_band"],
+      "en": {
+        "name": "Pallof press",
+        "description": "Standing side-on to the anchor, press the band straight out from your chest without letting it turn you."
+      },
+      "lt": {
+        "name": "Pallofo spaudimas",
+        "description": "Stovėdami šonu į tvirtinimo tašką, spauskite gumą tiesiai nuo krūtinės, neleisdami jai jūsų pasukti."
+      }
+    },
+    {
+      "key": "farmers_walk",
+      "machine": "dumbbells",
+      "tags": ["forearms", "traps", "core", "full_body", "carry", "dumbbell"],
+      "en": {
+        "name": "Farmer's walk",
+        "description": "Walk with a heavy dumbbell in each hand, standing tall."
+      },
+      "lt": {
+        "name": "Ūkininko ėjimas",
+        "description": "Eikite tiesiai stovėdami, kiekvienoje rankoje laikydami po sunkų hantelį."
+      }
+    },
+    {
+      "key": "treadmill_run",
+      "machine": "treadmill",
+      "tags": ["cardio", "legs", "machine"],
+      "en": {
+        "name": "Treadmill run",
+        "description": "Run or walk on the treadmill at a steady pace or in intervals."
+      },
+      "lt": {
+        "name": "Bėgimas takeliu",
+        "description": "Bėkite ar eikite bėgimo takeliu tolygiu tempu arba intervalais."
+      }
+    },
+    {
+      "key": "rowing",
+      "machine": "rowing_machine",
+      "tags": ["cardio", "full_body", "back", "pull", "machine"],
+      "en": {
+        "name": "Rowing",
+        "description": "Drive with your legs, then pull the handle to your lower ribs; return in reverse order."
+      },
+      "lt": {
+        "name": "Irklavimas",
+        "description": "Atsispirkite kojomis, tada traukite rankeną prie apatinių šonkaulių; grįžkite atvirkščia tvarka."
+      }
+    },
+    {
+      "key": "cycling",
+      "machine": "exercise_bike",
+      "tags": ["cardio", "legs", "machine"],
+      "en": {
+        "name": "Cycling",
+        "description": "Pedal on the exercise bike at a steady pace or in intervals."
+      },
+      "lt": {
+        "name": "Minimas dviračiu treniruokliu",
+        "description": "Minkite dviratį treniruoklį tolygiu tempu arba intervalais."
+      }
+    }
+  ]
+}
