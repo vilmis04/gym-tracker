@@ -15,6 +15,7 @@ import (
 	"app/handlers/home"
 	"app/handlers/invites"
 	"app/handlers/landing"
+	"app/handlers/machines"
 	"app/handlers/preferences"
 	"app/handlers/sections"
 	"app/handlers/settings"
@@ -87,6 +88,11 @@ func actions(route *routing.Router) {
 	route.Get("/exercises/search", exercises.Search)
 	route.Get("/exercises/recent", exercises.Recent)
 	route.Get("/exercises/suggestions", exercises.Suggestions)
+
+	route.Get("/machines/search", machines.Search)
+	route.Get("/machines/suggestions", machines.Suggestions)
+	route.Post("/machines", machines.Store)
+	route.Patch("/machines/{machine}", machines.Update).Where("machine", routing.UUID)
 }
 
 func notFound(*web.Request) *web.Response {

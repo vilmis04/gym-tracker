@@ -61,7 +61,23 @@
     "pickerRecentlyUsed": "Neseniai atlikti",
     "pickerPopular": "Populiarūs pratimai",
     "pickerNoResults": "Pratimų nerasta",
-    "pickerAlreadyAdded": "Jau pridėtas"
+    "pickerAlreadyAdded": "Jau pridėtas",
+    "machinePickerLabel": "Treniruoklis",
+    "machinePickerPlaceholder": "Pasirinkite treniruoklį",
+    "machinePickerSearchPlaceholder": "Ieškoti treniruoklių",
+    "machinePickerCommon": "Dažni treniruokliai",
+    "machinePickerNoResults": "Treniruoklių nerasta",
+    "machineSelectedExisting": "„{name}“ jau yra, todėl jis pasirinktas",
+    "machineCreateFailed": "Nepavyko pridėti treniruoklio. Bandykite dar kartą.",
+    "machineNameLength": "Naudokite nuo 2 iki 60 simbolių.",
+    "renameMachineTitle": "Pervadinti treniruoklį",
+    "machineNameLabel": "Pavadinimas",
+    "machineNameTaken": "Treniruoklis tokiu pavadinimu jau yra.",
+    "machineRenameForbidden": "Pervadinti galite tik savo pridėtus treniruoklius.",
+    "machineRenameFailed": "Nepavyko pervadinti treniruoklio. Bandykite dar kartą.",
+    "machineRenamed": "Pervadinta į „{name}“",
+    "cancel": "Atšaukti",
+    "save": "Išsaugoti"
   },
   "logging": {
     "addSet": "Pridėti seriją"

@@ -5,11 +5,9 @@ import { Badge } from "@/components/ui/badge";
 import { Combobox } from "@/components/ui/combobox/combobox";
 import type { ComboboxSearchOptions } from "@/components/ui/combobox/combobox.types";
 
-import {
-  EXERCISE_SEARCH_MIN_QUERY_LENGTH,
-  searchExercises,
-} from "../search-exercises";
-import { useExerciseSuggestions } from "./use-exercise-suggestions";
+import { CATALOG_SEARCH_MIN_QUERY_LENGTH } from "../catalog-query";
+import { fetchExerciseSuggestions, searchExercises } from "../search-exercises";
+import { useCatalogSuggestions } from "./use-catalog-suggestions";
 
 import type {
   ExercisePickerItemProps,
@@ -36,7 +34,9 @@ export function ExercisePicker({
 }: ExercisePickerProps) {
   const translate = useTranslations("exercises");
   const locale = useLocale();
-  const { suggestions, refresh } = useExerciseSuggestions();
+  const { suggestions, refresh } = useCatalogSuggestions(
+    fetchExerciseSuggestions,
+  );
   const excludedIdSet = useMemo(() => new Set(excludeIds), [excludeIds]);
 
   const search = useCallback(
@@ -66,7 +66,7 @@ export function ExercisePicker({
       searchPlaceholder={translate("pickerSearchPlaceholder")}
       emptyText={translate("pickerNoResults")}
       onSearch={search}
-      minQueryLength={EXERCISE_SEARCH_MIN_QUERY_LENGTH}
+      minQueryLength={CATALOG_SEARCH_MIN_QUERY_LENGTH}
       getKey={getExerciseId}
       getLabel={getExerciseName}
       renderItem={(exercise, { highlightedLabel }) => (

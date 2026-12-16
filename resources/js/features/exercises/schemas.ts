@@ -32,3 +32,45 @@ export const exerciseSuggestionsSchema = z.object({
   source: z.enum(["recent", "popular"]),
   exercises: z.array(exerciseSummarySchema),
 });
+
+const MACHINE_NAME_MIN_LENGTH = 2;
+const MACHINE_NAME_MAX_LENGTH = 60;
+
+/**
+ * A machine's name as the user typed it, trimmed: 2–60 characters (counted
+ * like the server, by code point), the rules of nameInput in
+ * handlers/machines. The server also collapses inner spaces.
+ */
+export const machineNameSchema = z
+  .string()
+  .trim()
+  .refine((name) => {
+    const length = [...name].length;
+    return (
+      length >= MACHINE_NAME_MIN_LENGTH && length <= MACHINE_NAME_MAX_LENGTH
+    );
+  });
+
+/** A machine with its name for the locale (actions.MachineSummary in Go). */
+export const machineSummarySchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  displayName: z.string(),
+});
+
+/** A machine search result (actions.MachineMatch in Go). */
+export const machineMatchSchema = machineSummarySchema.extend({
+  score: z.number(),
+  isExactMatch: z.boolean(),
+});
+
+/**
+ * The machine "Create" picked (actions.MachineChoice in Go): a new one, or
+ * the one that already had the name (`isCreated: false`).
+ */
+export const machineChoiceSchema = z.object({
+  machine: machineSummarySchema,
+  isCreated: z.boolean(),
+});
+
+export const machineIdSchema = z.uuid();

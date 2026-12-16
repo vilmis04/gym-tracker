@@ -16,6 +16,7 @@ tests/
                        catalog_test.go (exercise catalog: seed, uniqueness, owner rules),
                        exercise_search_test.go (exercise search ranking, recents, picker suggestions, 10 000-exercise load test),
                        exercise_tags_test.go (saving an exercise's tags with their source),
+                       machines_test.go (machine search, suggestions, create-or-select, rename by the creator only),
                        app_test.go (locales, page head, preferences, channels, health, dev pages)
   helpers/             Vitest helpers: renderWithIntl(), stubInertiaPage() / createPage(), createTestUser()
   setup/unit.ts        Vitest setup: jest-dom, an Inertia mock, browser APIs jsdom lacks

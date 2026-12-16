@@ -58,6 +58,9 @@ import type {
   ExercisePickerSelectDetails,
   PickerExercise,
 } from "@/features/exercises/components/exercise-picker.types";
+import { MachinePicker } from "@/features/exercises/components/machine-picker";
+import { RenameMachineDialog } from "@/features/exercises/components/rename-machine-dialog";
+import type { MachineSummary } from "@/features/exercises/machines.types";
 import { normalizeSearchText } from "@/lib/utils/normalize-search-text";
 
 import {
@@ -464,6 +467,46 @@ export function ExercisePickerDemo() {
           </li>
         ))}
       </ol>
+    </div>
+  );
+}
+
+/**
+ * The real MachinePicker against the live endpoints (sign in first with
+ * /dev/sign-in), as the exercise form (E06-T04) will hold it, with the
+ * rename dialog the library page (E06-T07) will open for one's own machines.
+ */
+export function MachinePickerDemo() {
+  const [machine, setMachine] = useState<MachineSummary | null>(null);
+  const [isRenameOpen, setIsRenameOpen] = useState(false);
+
+  return (
+    <div className="flex max-w-md flex-col gap-4">
+      <FormField label="Machine" help="Optional. Create one if it’s missing.">
+        <MachinePicker value={machine} onChange={setMachine} />
+      </FormField>
+      <p className="text-muted-foreground">
+        Selected:{" "}
+        {machine === null ? "none" : `${machine.displayName} (${machine.id})`}
+      </p>
+      {machine !== null && (
+        <>
+          <Button
+            variant="secondary"
+            className="self-start"
+            onClick={() => setIsRenameOpen(true)}
+          >
+            <Pencil aria-hidden="true" size={20} strokeWidth={1.5} />
+            Rename machine
+          </Button>
+          <RenameMachineDialog
+            machine={machine}
+            isOpen={isRenameOpen}
+            onOpenChange={setIsRenameOpen}
+            onRenamed={setMachine}
+          />
+        </>
+      )}
     </div>
   );
 }

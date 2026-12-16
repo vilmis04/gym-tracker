@@ -44,6 +44,13 @@ type ExerciseTagChoice struct {
 	Source models.TagSource `json:"source"`
 }
 
+// MachineChoice is the machine FindOrCreateMachine picked, in the reader's
+// language; IsCreated is false when it already existed.
+type MachineChoice struct {
+	Machine   MachineSummary `json:"machine"`
+	IsCreated bool           `json:"isCreated"`
+}
+
 // ExerciseDetails is an exercise as every signed-in user reads it: with its
 // machine, tags and, for seeded exercises, the EN and LT translations.
 type ExerciseDetails struct {
@@ -59,11 +66,16 @@ type ExerciseTranslation struct {
 
 // CreateMachine adds a machine created by userID. Names are unique ignoring
 // case, accents and spacing, so "smith  machine" is a duplicate of "Smith
-// machine"...
+// machine", and a machine's translation counts as its name too ("hanteliai"
+// is the seeded "Dumbbells" in Lithuanian): both are ErrDuplicateMachine.
 func CreateMachine(ctx context.Context, userID int64, name string) (models.Machine, error) {
 	machine := models.Machine{Name: canonicalName(name), CreatedBy: &userID}
 
 	err := db.Transaction(ctx, func(ctx context.Context) error {
+		if err := ensureNoMachineTranslationNamed(ctx, machine.Name, uuid.Nil()); err != nil {
+			return err
+		}
+
 		return model.Create(ctx, &machine)
 	})
 	if err != nil {
@@ -71,6 +83,31 @@ func CreateMachine(ctx context.Context, userID int64, name string) (models.Machi
 	}
 
 	return machine, nil
+}
+
+// FindOrCreateMachine is "Create “{name}”" in the machine picker: it adds a
+// machine created by userID, or, when one already has that name in any
+// language (ignoring case, accents and spacing), picks that one instead of
+// failing, so the picker selects it.
+func FindOrCreateMachine(ctx context.Context, userID int64, locale, name string) (MachineChoice, error) {
+	machine, err := CreateMachine(ctx, userID, name)
+	if errors.Is(err, ErrDuplicateMachine) {
+		existingID, err := findMachineIDByName(ctx, name)
+		if err != nil {
+			return MachineChoice{}, err
+		}
+
+		existing, err := FindMachine(ctx, locale, existingID)
+
+		return MachineChoice{Machine: existing}, err
+	}
+	if err != nil {
+		return MachineChoice{}, err
+	}
+
+	created, err := FindMachine(ctx, locale, machine.ID)
+
+	return MachineChoice{Machine: created, IsCreated: true}, err
 }
 
 // RenameMachine renames a machine; only its creator may, and seeded machines
@@ -82,7 +119,12 @@ func RenameMachine(ctx context.Context, userID int64, machineID uuid.UUID, name 
 			return models.Machine{}, err
 		}
 
-		return machine, model.Update(ctx, &machine, db.Values{"name": canonicalName(name)})
+		name := canonicalName(name)
+		if err := ensureNoMachineTranslationNamed(ctx, name, machine.ID); err != nil {
+			return models.Machine{}, err
+		}
+
+		return machine, model.Update(ctx, &machine, db.Values{"name": name})
 	})
 	if err != nil {
 		return models.Machine{}, machineWriteError(err)
@@ -210,6 +252,45 @@ func findOwnMachine(ctx context.Context, userID int64, machineID uuid.UUID) (mod
 	}
 
 	return machine, nil
+}
+
+// ensureNoMachineTranslationNamed fails with ErrDuplicateMachine when a
+// machine other than exceptID is called name in another language. Machines'
+// own names are unique by index; translations are only seeded, so this check
+// (not a constraint) covers them.
+func ensureNoMachineTranslationNamed(ctx context.Context, name string, exceptID uuid.UUID) error {
+	isTaken, err := db.SelectOne[bool](ctx, `select exists (
+		select 1 from machine_translations
+		where name_normalized = lower(f_unaccent(?)) and machine_id <> ?)`, name, exceptID)
+	if err != nil {
+		return err
+	}
+	if isTaken {
+		return ErrDuplicateMachine
+	}
+
+	return nil
+}
+
+// findMachineIDByName finds the machine called name in any language: its
+// own name first, else a translation.
+func findMachineIDByName(ctx context.Context, name string) (uuid.UUID, error) {
+	machineID, err := db.SelectOne[uuid.UUID](ctx, `
+		with term as (select lower(f_unaccent(?)) as name_normalized)
+		select machine_id from (
+			select machines.id as machine_id, 1 as priority from machines, term
+			where machines.name_normalized = term.name_normalized
+			union all
+			select machine_translations.machine_id, 2 from machine_translations, term
+			where machine_translations.name_normalized = term.name_normalized
+		) as named
+		order by priority, machine_id
+		limit 1`, canonicalName(name))
+	if db.IsNotFound(err) {
+		return uuid.UUID{}, ErrMachineNotFound
+	}
+
+	return machineID, err
 }
 
 func findOwnExercise(ctx context.Context, userID int64, exerciseID uuid.UUID) (models.Exercise, error) {

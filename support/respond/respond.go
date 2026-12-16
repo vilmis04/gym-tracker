@@ -21,8 +21,13 @@ func Error(err error) *web.Response {
 		return result.Fail(result.Validation)
 	case errors.Is(err, actions.ErrUserNotFound),
 		errors.Is(err, actions.ErrConnectionNotFound),
+		errors.Is(err, actions.ErrMachineNotFound),
 		db.IsNotFound(err):
 		return result.Fail(result.NotFound)
+	case errors.Is(err, actions.ErrNotCatalogOwner):
+		return result.Fail(result.Forbidden)
+	case errors.Is(err, actions.ErrDuplicateMachine):
+		return result.Fail(result.Conflict)
 	default:
 		return web.Fail(err)
 	}

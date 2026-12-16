@@ -2,20 +2,14 @@ import { z } from "zod";
 
 import { requestJson } from "@/lib/http/request-json";
 
+import { buildCatalogListQuery, isSearchableQuery } from "./catalog-query";
 import { exerciseMatchSchema, exerciseSuggestionsSchema } from "./schemas";
 
 import type {
-  ExerciseListOptions,
-  ExerciseListQuery,
+  CatalogListOptions,
   ExerciseMatch,
   ExerciseSuggestions,
 } from "./exercises.types";
-
-/**
- * Mirrors the server (exerciseSearchMinQueryLength in actions): shorter
- * queries find nothing, so they aren't sent; show the suggestions instead.
- */
-export const EXERCISE_SEARCH_MIN_QUERY_LENGTH = 2;
 
 /**
  * Ranks catalog exercises for `query` by any of their names, in EN or LT,
@@ -27,13 +21,13 @@ export const EXERCISE_SEARCH_MIN_QUERY_LENGTH = 2;
  */
 export async function searchExercises(
   query: string,
-  { locale, limit, signal }: ExerciseListOptions,
+  { locale, limit, signal }: CatalogListOptions,
 ): Promise<ExerciseMatch[]> {
-  if (query.trim().length < EXERCISE_SEARCH_MIN_QUERY_LENGTH) return [];
+  if (!isSearchableQuery(query)) return [];
 
   const result = await requestJson({
     method: "GET",
-    url: `/actions/exercises/search?${buildQuery({ query, locale, limit })}`,
+    url: `/actions/exercises/search?${buildCatalogListQuery({ query, locale, limit })}`,
     schema: z.array(exerciseMatchSchema),
     signal,
   });
@@ -52,10 +46,10 @@ export async function fetchExerciseSuggestions({
   locale,
   limit,
   signal,
-}: ExerciseListOptions): Promise<ExerciseSuggestions> {
+}: CatalogListOptions): Promise<ExerciseSuggestions> {
   const result = await requestJson({
     method: "GET",
-    url: `/actions/exercises/suggestions?${buildQuery({ locale, limit })}`,
+    url: `/actions/exercises/suggestions?${buildCatalogListQuery({ locale, limit })}`,
     schema: exerciseSuggestionsSchema,
     signal,
   });
@@ -64,15 +58,3 @@ export async function fetchExerciseSuggestions({
   }
   return result.data;
 }
-
-const buildQuery = ({
-  query,
-  locale,
-  limit,
-}: ExerciseListQuery): URLSearchParams => {
-  const params = new URLSearchParams();
-  if (query !== undefined) params.set("q", query);
-  params.set("locale", locale);
-  if (limit !== undefined) params.set("limit", String(limit));
-  return params;
-};
