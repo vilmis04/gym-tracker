@@ -28,6 +28,10 @@ const (
 	TagSourceManual TagSource = "manual"
 )
 
+func (source TagSource) IsValid() bool {
+	return source == TagSourceAuto || source == TagSourceManual
+}
+
 // ExerciseTag is one of an exercise's tags with its exercise_tags row.
 type ExerciseTag struct {
 	Tag

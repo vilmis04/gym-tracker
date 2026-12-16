@@ -15,6 +15,7 @@ tests/
                        buddies_test.go (requests, search, invites, broadcasts),
                        catalog_test.go (exercise catalog: seed, uniqueness, owner rules),
                        exercise_search_test.go (exercise search ranking, recents, picker suggestions, 10 000-exercise load test),
+                       exercise_tags_test.go (saving an exercise's tags with their source),
                        app_test.go (locales, page head, preferences, channels, health, dev pages)
   helpers/             Vitest helpers: renderWithIntl(), stubInertiaPage() / createPage(), createTestUser()
   setup/unit.ts        Vitest setup: jest-dom, an Inertia mock, browser APIs jsdom lacks
@@ -42,6 +43,7 @@ tests/
 - No network, no server. `@inertiajs/react` is mocked in `tests/setup/unit.ts`: `usePage()` returns a guest page; set the page, user, props or flash with `stubInertiaPage({ url, user, props, flash })`, which also returns the `visit`, `reload` and `post` spies.
 - Translations: render with `renderWithIntl(ui, { locale: "en" })` (`@tests/helpers/render-with-intl`, default `lt`) to assert on the real texts.
 - Live updates: pass a fake Echo to the component (see `buddy-notifications.test.tsx`).
+- Code that must also run outside the browser: put `// @vitest-environment node` first (see `lib/tags/auto-tag.test.ts`, which also uses `database/seeders/catalog.json` as its fixture, parsed with zod).
 - Fake timers with user-event: `vi.useFakeTimers()`, `userEvent.setup({ advanceTimers: vi.advanceTimersByTime })` and `vi.stubGlobal("jest", { advanceTimersByTime: vi.advanceTimersByTime })`.
 - Shell scripts are tested by running them with `bash` against a local fake HTTP server (needs `bash`, `curl`, `jq`).
 
