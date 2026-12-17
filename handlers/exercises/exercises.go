@@ -1,7 +1,8 @@
 // Package exercises serves the exercise catalog's JSON endpoints: for the
 // exercise picker search, the signed-in user's recent exercises and the
 // suggestions shown before typing; for the exercise form reading, creating
-// and editing an exercise, and the tags it offers.
+// and editing an exercise, and the tags it offers; and the exercise library's
+// pages (library.go) with deleting an exercise.
 package exercises
 
 import (

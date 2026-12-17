@@ -69,11 +69,12 @@ describe("AccountMenu", () => {
       "Light",
       "Dark",
       "System",
+      "Exercises",
       "Settings",
       "Sign out",
     ]);
     const visitedItems: string[] = [];
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 8; i++) {
       visitedItems.push(document.activeElement?.textContent?.trim() ?? "");
       await user.keyboard("{ArrowDown}");
     }
@@ -155,7 +156,7 @@ describe("AccountMenu", () => {
     expect(visit).not.toHaveBeenCalled();
   });
 
-  it("links to the settings page in the current language", async () => {
+  it("links to the exercise library and settings in the current language", async () => {
     const user = userEvent.setup();
     renderMenu("lt");
     await user.click(
@@ -165,12 +166,17 @@ describe("AccountMenu", () => {
     expect(
       screen.getByRole("menuitem", { name: "Nustatymai" }),
     ).toHaveAttribute("href", "/lt/settings");
+    expect(screen.getByRole("menuitem", { name: "Pratimai" })).toHaveAttribute(
+      "href",
+      "/lt/exercises",
+    );
     expect(getMenuItemNames()).toEqual([
       "Lietuvių",
       "English",
       "Šviesi",
       "Tamsi",
       "Kaip sistemoje",
+      "Pratimai",
       "Nustatymai",
       "Atsijungti",
     ]);

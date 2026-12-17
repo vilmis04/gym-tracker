@@ -1,5 +1,5 @@
 import { Link } from "@inertiajs/react";
-import { LogOut, Settings, UserRound } from "lucide-react";
+import { Dumbbell, LogOut, Settings, UserRound } from "lucide-react";
 import { useId, useMemo } from "react";
 import { useTranslations } from "use-intl";
 
@@ -34,7 +34,7 @@ import { getAppPath } from "./nav-items";
 
 /**
  * The avatar menu in the page header (E02-T06): the signed-in user's avatar
- * on the button, their name and email, language, theme, settings and sign
+ * on the button, their name and email, language, theme, the exercise library (E06-T07), settings and sign
  * out (E04-T01). A Radix menu, so Enter / Space / ↓ open it, the arrow keys move
  * through every item (the language and theme choices are menu radio items),
  * Esc closes it and focus returns to the button.
@@ -153,6 +153,12 @@ export function AccountMenu() {
           ))}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link href={getAppPath(locale, "exercises")}>
+            <Dumbbell aria-hidden="true" size={20} strokeWidth={1.5} />
+            {translateNav("exercises")}
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href={getAppPath(locale, "settings")}>
             <Settings aria-hidden="true" size={20} strokeWidth={1.5} />

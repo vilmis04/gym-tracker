@@ -21,7 +21,8 @@
     "sessions": "Treniruotės",
     "progress": "Pažanga",
     "buddies": "Draugai",
-    "settings": "Nustatymai"
+    "settings": "Nustatymai",
+    "exercises": "Pratimai"
   },
   "landing": {
     "metaTitle": "Gym Tracker: treniruokitės kartu, matykite pažangą",
@@ -116,13 +117,39 @@
     "detailsAddedByApp": "Gym Tracker katalogo pratimas",
     "detailsEdit": "Redaguoti",
     "detailsLoadFailed": "Nepavyko įkelti pratimo. Bandykite dar kartą.",
-    "detailsTitle": "Pratimas"
+    "detailsTitle": "Pratimas",
+    "libraryMachineFilter": "Treniruoklis",
+    "libraryOnlyDone": "Tik mano atlikti pratimai",
+    "libraryActiveFilters": "Taikomi filtrai",
+    "libraryRemoveTagFilter": "Pašalinti žymos filtrą {name}",
+    "libraryRemoveMachineFilter": "Pašalinti treniruoklio filtrą {name}",
+    "librarySearchLabel": "Ieškoti pratimų",
+    "libraryListLabel": "Pratimai",
+    "libraryShownCount": "{count, plural, =0 {Pratimų nerasta} one {Rodomas # pratimas} few {Rodomi # pratimai} many {Rodoma # pratimo} other {Rodoma # pratimų}}",
+    "libraryEmptyFiltered": "Tokių pratimų nėra. Pabandykite kitą paiešką arba mažiau filtrų.",
+    "libraryEmptyDone": "Čia matysite pratimus, kuriuos užrašysite treniruotėse.",
+    "libraryClearFilters": "Išvalyti filtrus",
+    "libraryLoadMore": "Rodyti daugiau",
+    "libraryLoading": "Įkeliama",
+    "detailsRenameMachine": "Pervadinti",
+    "detailsDelete": "Ištrinti",
+    "detailsDeleting": "Trinama",
+    "detailsCantDeleteUsed": "Negalima ištrinti: naudojamas treniruotėse",
+    "deleteExerciseTitle": "Ištrinti pratimą?",
+    "deleteExerciseDescription": "„{name}“ bus pašalintas iš katalogo visiems. Šio veiksmo atšaukti negalėsite.",
+    "deleteExerciseConfirm": "Ištrinti",
+    "exerciseDeleted": "Pratimas „{name}“ ištrintas",
+    "exerciseDeleteFailed": "Nepavyko ištrinti pratimo. Bandykite dar kartą.",
+    "lastAttemptTitle": "Mano paskutinis kartas",
+    "lastAttemptNone": "Šio pratimo dar nedarėte.",
+    "lastAttemptOn": "Paskutinį kartą darėte {date}"
   },
   "logging": {
     "addSet": "Pridėti seriją"
   },
   "progress": {
-    "emptyState": "Čia matysite kiekvieno pratimo pažangą."
+    "emptyState": "Čia matysite kiekvieno pratimo pažangą.",
+    "libraryLink": "Peržiūrėti pratimus"
   },
   "buddies": {
     "emptyState": "Čia matysite savo treniruočių draugus ir draugystės kvietimus.",

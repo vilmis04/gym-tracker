@@ -68,6 +68,10 @@ export interface FetchExerciseInput {
   signal?: AbortSignal;
 }
 
+export interface DeleteExerciseInput {
+  exerciseId: string;
+}
+
 export interface FetchTagOptionsInput {
   locale: Locale;
   signal?: AbortSignal;

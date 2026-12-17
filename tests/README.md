@@ -43,7 +43,7 @@ tests/
 
 - Put `*.test.ts(x)` next to the code. Import `describe`/`it`/`expect`/`vi` from `vitest` (no globals).
 - Query the DOM like a user: `getByRole` first, `getByText` next, test ids last; interact with `@testing-library/user-event`.
-- No network, no server. `@inertiajs/react` is mocked in `tests/setup/unit.ts`: `usePage()` returns a guest page; set the page, user, props or flash with `stubInertiaPage({ url, user, props, flash })`, which also returns the `visit`, `reload` and `post` spies.
+- No network, no server. `@inertiajs/react` is mocked in `tests/setup/unit.ts`: `usePage()` returns a guest page; set the page, user, props or flash with `stubInertiaPage({ url, user, props, flash })`, which also returns the `visit`, `get`, `reload` and `post` spies. `<InfiniteScroll>` is replaced by its markup (the items element and the `next` slot, with `hasMore` from the stubbed page's `scrollProps`), since the real one reads Inertia's own page.
 - Translations: render with `renderWithIntl(ui, { locale: "en" })` (`@tests/helpers/render-with-intl`, default `lt`) to assert on the real texts.
 - Live updates: pass a fake Echo to the component (see `buddy-notifications.test.tsx`).
 - Code that must also run outside the browser: put `// @vitest-environment node` first (see `lib/tags/auto-tag.test.ts`, which also uses `database/seeders/catalog.json` as its fixture, parsed with zod).

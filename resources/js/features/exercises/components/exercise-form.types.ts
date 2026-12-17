@@ -60,6 +60,8 @@ export interface ExerciseDetailsProps {
   onEdit?: () => void;
   /** The Edit button, to focus it again when the edit ends. */
   editButtonRef?: Ref<HTMLButtonElement>;
+  /** Shown as **Rename** by the machine, for a machine the reader created. */
+  onRenameMachine?: () => void;
 }
 
 export interface ExerciseDialogProps {

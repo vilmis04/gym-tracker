@@ -7,6 +7,11 @@ export interface NavItem {
   section: NavSection;
   /** First path segment after the locale, e.g. `sessions` → `/lt/sessions`. */
   segment: string;
+  /**
+   * Other first segments whose pages belong to the section, e.g. the
+   * exercise library (`exercises`) under Progress.
+   */
+  relatedSegments?: readonly string[];
   /** Bottom navigation only; the sidebar is text only. */
   icon: LucideIcon;
 }

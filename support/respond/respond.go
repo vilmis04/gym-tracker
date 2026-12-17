@@ -30,7 +30,8 @@ func Error(err error) *web.Response {
 	case errors.Is(err, actions.ErrNotCatalogOwner):
 		return result.Fail(result.Forbidden)
 	case errors.Is(err, actions.ErrDuplicateMachine),
-		errors.Is(err, actions.ErrDuplicateExercise):
+		errors.Is(err, actions.ErrDuplicateExercise),
+		errors.Is(err, actions.ErrExerciseInUse):
 		return result.Fail(result.Conflict)
 	default:
 		return web.Fail(err)

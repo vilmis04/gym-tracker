@@ -1,0 +1,232 @@
+import { act, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { showToast } from "@/components/ui/toast";
+import { TagSource } from "@/lib/tags/tag-source";
+import { stubInertiaPage } from "@tests/helpers/inertia-page";
+import { renderWithIntl } from "@tests/helpers/render-with-intl";
+
+import {
+  deleteExercise,
+  fetchTagOptions,
+  updateExercise,
+} from "../exercise-actions";
+import { searchExercises } from "../search-exercises";
+import { fetchMachineSuggestions } from "../search-machines";
+import { ExerciseDetailContent } from "./exercise-detail-content";
+
+import type { ExerciseView } from "../exercises.types";
+import type { ExerciseDetailPageProps } from "../library.types";
+import type { MachineSummary } from "../machines.types";
+
+vi.mock(import("../exercise-actions"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  deleteExercise: vi.fn(),
+  fetchTagOptions: vi.fn(),
+  updateExercise: vi.fn(),
+}));
+vi.mock(import("../search-exercises"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  searchExercises: vi.fn(),
+}));
+vi.mock(import("../search-machines"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchMachineSuggestions: vi.fn(),
+}));
+vi.mock(import("@/components/ui/toast"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  showToast: vi.fn(),
+}));
+
+const BELT_SQUAT_MACHINE: MachineSummary = {
+  id: "0f1e2d3c-4b5a-5968-8776-5a4b3c2d1e0f",
+  name: "Belt squat machine",
+  displayName: "Belt squat machine",
+};
+
+const BELT_SQUAT: ExerciseView = {
+  id: "2c3d4e5f-6a7b-5c8d-9e0f-1a2b3c4d5e6f",
+  name: "Belt squat",
+  displayName: "Belt squat",
+  description: null,
+  displayDescription: null,
+  machineId: BELT_SQUAT_MACHINE.id,
+  machineName: BELT_SQUAT_MACHINE.displayName,
+  tags: [{ slug: "legs", label: "Legs", source: TagSource.AUTO }],
+  isOwn: true,
+  creatorName: "Rūta",
+};
+
+const SEEDED_SQUAT: ExerciseView = {
+  id: "63e51b41-0791-5c76-b0d7-c2b9a74f0ec8",
+  name: "Squat",
+  displayName: "Pritūpimai su štanga",
+  description: "With the barbell on your upper back…",
+  displayDescription: "Su štanga ant viršutinės nugaros dalies…",
+  machineId: "4c1f7f1e-8b3a-5d2c-9e1f-0a2b3c4d5e6f",
+  machineName: "Štanga",
+  tags: [{ slug: "legs", label: "Kojos", source: TagSource.MANUAL }],
+  isOwn: false,
+  creatorName: null,
+};
+
+describe("ExerciseDetailContent", () => {
+  let user: ReturnType<typeof userEvent.setup>;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal("jest", { advanceTimersByTime: vi.advanceTimersByTime });
+    user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    vi.mocked(fetchTagOptions).mockResolvedValue({ ok: true, data: [] });
+    vi.mocked(searchExercises).mockResolvedValue([]);
+    vi.mocked(fetchMachineSuggestions).mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.resetAllMocks();
+  });
+
+  const renderContent = (
+    props: Partial<ExerciseDetailPageProps> & { exercise: ExerciseView },
+    locale: "en" | "lt" = "en",
+  ) => {
+    const router = stubInertiaPage({ url: `/${locale}/exercises/x` });
+    renderWithIntl(
+      <ExerciseDetailContent
+        ownMachine={null}
+        isUsed={false}
+        lastAttempt={null}
+        libraryHref={`/${locale}/exercises`}
+        {...props}
+      />,
+      { locale },
+    );
+    return router;
+  };
+
+  const confirmButton = () =>
+    within(screen.getByRole("alertdialog")).getByRole("button", {
+      name: "Delete",
+    });
+
+  const settled = () => act(() => vi.advanceTimersByTimeAsync(0));
+
+  it("shows a seeded exercise read-only, by Gym Tracker, without a last attempt", () => {
+    renderContent({ exercise: SEEDED_SQUAT }, "lt");
+
+    expect(screen.getByText("Štanga")).toBeVisible();
+    expect(screen.getByText("Kojos")).toBeVisible();
+    expect(
+      screen.getByText("Su štanga ant viršutinės nugaros dalies…"),
+    ).toBeVisible();
+    expect(screen.getByText("Gym Tracker katalogo pratimas")).toBeVisible();
+    expect(
+      screen.getByRole("region", { name: "Mano paskutinis kartas" }),
+    ).toHaveTextContent("Šio pratimo dar nedarėte.");
+    expect(screen.queryByRole("button", { name: "Redaguoti" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ištrinti" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Pervadinti" })).toBeNull();
+  });
+
+  it("shows the user's last attempt", () => {
+    renderContent({
+      exercise: SEEDED_SQUAT,
+      lastAttempt: { usedAt: "2026-12-10T18:30:00Z" },
+    });
+
+    expect(
+      screen.getByRole("region", { name: "My last attempt" }),
+    ).toHaveTextContent("Last done on December 10, 2026");
+  });
+
+  it("lets the creator delete an unused exercise after confirming", async () => {
+    vi.mocked(deleteExercise).mockResolvedValue({ ok: true, data: undefined });
+    const { visit } = renderContent({ exercise: BELT_SQUAT });
+
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    const dialog = screen.getByRole("alertdialog", {
+      name: "Delete exercise?",
+    });
+    expect(dialog).toHaveTextContent(
+      "“Belt squat” will be removed from the catalog for everyone.",
+    );
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(deleteExercise).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(confirmButton());
+    await settled();
+
+    expect(deleteExercise).toHaveBeenCalledWith({ exerciseId: BELT_SQUAT.id });
+    expect(showToast).toHaveBeenCalledWith("“Belt squat” deleted");
+    expect(visit).toHaveBeenCalledWith("/en/exercises", { replace: true });
+  });
+
+  it("says a used exercise can't be deleted", () => {
+    renderContent({ exercise: BELT_SQUAT, isUsed: true });
+
+    const deleteButton = screen.getByRole("button", { name: "Delete" });
+    expect(deleteButton).toBeDisabled();
+    expect(deleteButton).toHaveAccessibleDescription(
+      "Can’t delete: used in sessions",
+    );
+    expect(screen.getByRole("button", { name: "Edit" })).toBeEnabled();
+  });
+
+  it("says so when the server refuses: a session uses it now", async () => {
+    vi.mocked(deleteExercise).mockResolvedValue({
+      ok: false,
+      error: "CONFLICT",
+    });
+    const { reload, visit } = renderContent({ exercise: BELT_SQUAT });
+
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(confirmButton());
+    await settled();
+
+    expect(screen.getByText("Can’t delete: used in sessions")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
+    expect(reload).toHaveBeenCalled();
+    expect(visit).not.toHaveBeenCalled();
+  });
+
+  it("opens the exercise form for the creator and reloads after saving", async () => {
+    vi.mocked(updateExercise).mockResolvedValue({
+      ok: true,
+      data: { ...BELT_SQUAT, tags: [] },
+    });
+    const { reload } = renderContent({ exercise: BELT_SQUAT });
+
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByRole("dialog", { name: "Edit exercise" })).toBeVisible();
+    await user.type(screen.getByRole("textbox", { name: "Name" }), " heavy");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await settled();
+
+    expect(updateExercise).toHaveBeenCalledWith(
+      expect.objectContaining({
+        exerciseId: BELT_SQUAT.id,
+        values: expect.objectContaining({ name: "Belt squat heavy" }),
+      }),
+    );
+    expect(showToast).toHaveBeenCalledWith("Changes saved");
+    expect(reload).toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("offers Rename for a machine the user created", async () => {
+    renderContent({ exercise: BELT_SQUAT, ownMachine: BELT_SQUAT_MACHINE });
+
+    await user.click(screen.getByRole("button", { name: "Rename" }));
+
+    expect(
+      screen.getByRole("dialog", { name: "Rename machine" }),
+    ).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue(
+      "Belt squat machine",
+    );
+  });
+});

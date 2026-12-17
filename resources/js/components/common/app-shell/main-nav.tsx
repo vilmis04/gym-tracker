@@ -6,7 +6,7 @@ import { FOCUS_RING_CLASS_NAME } from "@/components/ui/focus-ring";
 import { usePathname } from "@/lib/navigation/use-pathname";
 import { cn } from "@/lib/utils/cn";
 
-import { getAppPath, isNavItemActive, NAV_ITEMS } from "./nav-items";
+import { getAppPath, isNavSectionActive, NAV_ITEMS } from "./nav-items";
 
 import type { NavLinks } from "./nav-items.types";
 
@@ -87,12 +87,11 @@ const useNavLinks = (): NavLinks => {
     () => ({
       label: translate("mainLabel"),
       links: NAV_ITEMS.map((item) => {
-        const href = getAppPath(locale, item.segment);
         return {
           item,
-          href,
+          href: getAppPath(locale, item.segment),
           text: translate(item.section),
-          isActive: isNavItemActive(pathname, href),
+          isActive: isNavSectionActive(pathname, locale, item),
         };
       }),
     }),

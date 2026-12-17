@@ -66,6 +66,8 @@ func pages(localized *routing.Router) {
 	app.Get("/progress", sections.Progress)
 	app.Get("/buddies", buddies.Index)
 	app.Get("/buddies/add/{code}", invites.Show)
+	app.Get("/exercises", exercises.Library)
+	app.Get("/exercises/{exercise}", exercises.Details).Where("exercise", routing.UUID)
 	app.Get("/settings", settings.Show)
 
 	localized.Fallback(notFound)
@@ -91,6 +93,7 @@ func actions(route *routing.Router) {
 	route.Post("/exercises", exercises.Store)
 	route.Get("/exercises/{exercise}", exercises.Show).Where("exercise", routing.UUID)
 	route.Patch("/exercises/{exercise}", exercises.Update).Where("exercise", routing.UUID)
+	route.Delete("/exercises/{exercise}", exercises.Destroy).Where("exercise", routing.UUID)
 	route.Get("/tags", exercises.Tags)
 
 	route.Get("/machines/search", machines.Search)
