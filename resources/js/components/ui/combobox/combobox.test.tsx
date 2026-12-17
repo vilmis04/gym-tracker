@@ -496,6 +496,55 @@ describe("Combobox", () => {
     expect(trigger).toHaveFocus();
   });
 
+  it("opens from outside with an initial query and can keep focus off the trigger", async () => {
+    const onOpenChange = vi.fn();
+    const onCloseAutoFocus = vi.fn((event: Event) => event.preventDefault());
+    const search = createSearch();
+    const ControlledCombobox = () => {
+      const [isOpen, setIsOpen] = useState(false);
+      const changeOpen = (shouldOpen: boolean) => {
+        setIsOpen(shouldOpen);
+        onOpenChange(shouldOpen);
+      };
+      return (
+        <>
+          <button type="button" onClick={() => setIsOpen(true)}>
+            Back to search
+          </button>
+          <Combobox
+            label="Exercise"
+            onSearch={search}
+            getKey={getKey}
+            getLabel={getLabel}
+            value={null}
+            onChange={vi.fn()}
+            trigger={<button type="button">Add exercise</button>}
+            isOpen={isOpen}
+            onOpenChange={changeOpen}
+            initialQuery="squ"
+            onCloseAutoFocus={onCloseAutoFocus}
+          />
+        </>
+      );
+    };
+    renderWithIntl(<ControlledCombobox />, { locale: "en" });
+
+    await user.click(screen.getByRole("button", { name: "Back to search" }));
+    await waitForDebounce();
+
+    expect(screen.getByRole("combobox")).toHaveValue("squ");
+    expect(search).toHaveBeenCalledWith("squ", expect.anything());
+    expect(getOptionNames()).toEqual(["Squat"]);
+
+    await user.keyboard("{Escape}");
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(onCloseAutoFocus).toHaveBeenCalledOnce();
+    expect(
+      screen.getByRole("button", { name: "Add exercise" }),
+    ).not.toHaveFocus();
+  });
+
   describe("multiple", () => {
     it("toggles items, keeps the list open and shows them as chips", async () => {
       renderWithIntl(<MultipleCombobox initialValue={[]} />, { locale: "en" });

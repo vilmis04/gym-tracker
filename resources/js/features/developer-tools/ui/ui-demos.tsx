@@ -53,6 +53,8 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { showToast } from "@/components/ui/toast";
+import { AddExercise } from "@/features/exercises/components/add-exercise";
+import { ExerciseDialog } from "@/features/exercises/components/exercise-dialog";
 import { ExercisePicker } from "@/features/exercises/components/exercise-picker";
 import type {
   ExercisePickerSelectDetails,
@@ -410,12 +412,15 @@ export function ComboboxDemo() {
 /**
  * The real ExercisePicker against the live endpoints (sign in first with
  * /dev/sign-in), with a stand-in session list for `excludeIds` until the
- * session page (E08) hosts it.
+ * session page (E08) hosts it: the plain picker, and AddExercise (E06-T04),
+ * whose "Create" opens the exercise form and adds the new exercise. Each
+ * added exercise opens its details (Edit for one's own) with "View".
  */
 export function ExercisePickerDemo() {
   const [sessionExercises, setSessionExercises] = useState<
     readonly PickerExercise[]
   >([]);
+  const [viewedExerciseId, setViewedExerciseId] = useState<string | null>(null);
   const sessionExerciseIds = useMemo(
     () => sessionExercises.map((exercise) => exercise.id),
     [sessionExercises],
@@ -432,6 +437,11 @@ export function ExercisePickerDemo() {
     setSessionExercises((current) => [...current, exercise]);
   };
 
+  const replaceExercise = (exercise: PickerExercise) =>
+    setSessionExercises((current) =>
+      current.map((added) => (added.id === exercise.id ? exercise : added)),
+    );
+
   const openCreateForm = (name: string) =>
     showToast(`Would open “Create exercise” with “${name}”`);
 
@@ -442,10 +452,10 @@ export function ExercisePickerDemo() {
         onCreate={openCreateForm}
         excludeIds={sessionExerciseIds}
       />
-      <ExercisePicker
+      <AddExercise
         onSelect={addExercise}
-        onCreate={openCreateForm}
         excludeIds={sessionExerciseIds}
+        isInSession
         trigger={
           <Button variant="secondary" className="self-start">
             <Plus aria-hidden="true" size={20} strokeWidth={1.5} />
@@ -455,7 +465,7 @@ export function ExercisePickerDemo() {
       />
       <ol aria-label="Session exercises" className="flex flex-col gap-2">
         {sessionExercises.map((exercise) => (
-          <li key={exercise.id}>
+          <li key={exercise.id} className="flex items-center gap-2">
             <Chip
               label={exercise.displayName}
               onRemove={() =>
@@ -464,9 +474,26 @@ export function ExercisePickerDemo() {
                 )
               }
             />
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setViewedExerciseId(exercise.id)}
+            >
+              View
+            </Button>
           </li>
         ))}
       </ol>
+      {viewedExerciseId !== null && (
+        <ExerciseDialog
+          exerciseId={viewedExerciseId}
+          isOpen
+          onOpenChange={(isOpen) => {
+            if (!isOpen) setViewedExerciseId(null);
+          }}
+          onSaved={replaceExercise}
+        />
+      )}
     </div>
   );
 }

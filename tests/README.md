@@ -16,12 +16,14 @@ tests/
                        catalog_test.go (exercise catalog: seed, uniqueness, owner rules),
                        exercise_search_test.go (exercise search ranking, recents, picker suggestions, 10 000-exercise load test),
                        exercise_tags_test.go (saving an exercise's tags with their source),
+                       exercise_form_test.go (exercise create / edit / read endpoints, validation, duplicates, owner only, tag list),
                        machines_test.go (machine search, suggestions, create-or-select, rename by the creator only),
                        app_test.go (locales, page head, preferences, channels, health, dev pages)
   helpers/             Vitest helpers: renderWithIntl(), stubInertiaPage() / createPage(), createTestUser()
   setup/unit.ts        Vitest setup: jest-dom, an Inertia mock, browser APIs jsdom lacks
   unit/scripts/        tests of scripts/ (deploy scripts against a fake Coolify server,
                        raw-color guard, contrast check, translations check)
+  unit/radix-dependencies.test.ts  one copy of the Radix layer packages (a Popover inside a Dialog needs it)
 ```
 
 ## Feature tests (Go)

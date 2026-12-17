@@ -43,3 +43,12 @@ export enum TagSlug {
   PULL_UP_BAR = "pull_up_bar",
   RESISTANCE_BAND = "resistance_band",
 }
+
+const TAG_SLUGS: ReadonlySet<string> = new Set(Object.values(TagSlug));
+
+/**
+ * Whether a slug from the server is one this client knows: a tag seeded
+ * after the client was built isn't, and forms only send slugs they know.
+ */
+export const isKnownTagSlug = (slug: string): slug is TagSlug =>
+  TAG_SLUGS.has(slug);

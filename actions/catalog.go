@@ -152,6 +152,7 @@ func DeleteMachine(ctx context.Context, userID int64, machineID uuid.UUID) error
 
 // CreateExercise adds an exercise created by userID. The name is unique per
 // machine (and among exercises without one), ignoring case and accents...
+// A seeded exercise's translation counts as its name too, as for machines.
 func CreateExercise(ctx context.Context, userID int64, fields ExerciseFields) (models.Exercise, error) {
 	exercise := models.Exercise{
 		Name:        canonicalName(fields.Name),
@@ -161,6 +162,9 @@ func CreateExercise(ctx context.Context, userID int64, fields ExerciseFields) (m
 	}
 
 	err := db.Transaction(ctx, func(ctx context.Context) error {
+		if err := ensureNoExerciseTranslationNamed(ctx, exercise.Name, exercise.MachineID, uuid.Nil()); err != nil {
+			return err
+		}
 		if err := model.Create(ctx, &exercise); err != nil {
 			return err
 		}
@@ -183,8 +187,13 @@ func UpdateExercise(ctx context.Context, userID int64, exerciseID uuid.UUID, fie
 			return models.Exercise{}, err
 		}
 
+		name := canonicalName(fields.Name)
+		if err := ensureNoExerciseTranslationNamed(ctx, name, fields.MachineID, exercise.ID); err != nil {
+			return models.Exercise{}, err
+		}
+
 		err = model.Update(ctx, &exercise, db.Values{
-			"name":        canonicalName(fields.Name),
+			"name":        name,
 			"description": canonicalDescription(fields.Description),
 			"machine_id":  fields.MachineID,
 		})
@@ -291,6 +300,29 @@ func findMachineIDByName(ctx context.Context, name string) (uuid.UUID, error) {
 	}
 
 	return machineID, err
+}
+
+// ensureNoExerciseTranslationNamed fails with ErrDuplicateExercise when an
+// exercise other than exceptID on the same machine (or also without one) is
+// called name in another language: "Spaudimas gulint" on the barbell is the
+// seeded "Bench press". Exercises' own names are unique by index;
+// translations are only seeded, so this check (not a constraint) covers them,
+// as ensureNoMachineTranslationNamed does for machines.
+func ensureNoExerciseTranslationNamed(ctx context.Context, name string, machineID *uuid.UUID, exceptID uuid.UUID) error {
+	isTaken, err := db.SelectOne[bool](ctx, `select exists (
+		select 1 from exercise_translations
+		join exercises on exercises.id = exercise_translations.exercise_id
+		where exercise_translations.name_normalized = lower(f_unaccent(?))
+			and exercises.machine_id is not distinct from ?::uuid
+			and exercises.id <> ?)`, name, machineID, exceptID)
+	if err != nil {
+		return err
+	}
+	if isTaken {
+		return ErrDuplicateExercise
+	}
+
+	return nil
 }
 
 func findOwnExercise(ctx context.Context, userID int64, exerciseID uuid.UUID) (models.Exercise, error) {
