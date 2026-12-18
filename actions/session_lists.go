@@ -1,0 +1,221 @@
+package actions
+
+import (
+	"context"
+	"time"
+
+	"go.laravel.com/db"
+	"go.laravel.com/pagination"
+	"uuid"
+
+	"app/models"
+)
+
+// SessionHistoryPageSize is how many sessions one page of the Sessions
+// page's History holds (E07-T03: "20 per page").
+const SessionHistoryPageSize = 20
+
+// SessionListItem is one row of the Sessions page's lists: the session, who
+// else trains in it and, for an invitation, who invited the user.
+type SessionListItem struct {
+	ID          uuid.UUID            `json:"id"`
+	Title       *string              `json:"title"`
+	Status      models.SessionStatus `json:"status"`
+	ScheduledAt time.Time            `json:"scheduledAt"`
+	StartedAt   *time.Time           `json:"startedAt"`
+	CompletedAt *time.Time           `json:"completedAt"`
+	// CompanionNames are the other accepted participants, the owner first,
+	// then in the order they were invited.
+	CompanionNames db.JSON[[]string] `json:"companionNames"`
+	// InvitedCount is how many others haven't answered their invitation yet.
+	InvitedCount int `json:"invitedCount"`
+	// InvitedBy is the owner on the user's invitations, else null.
+	InvitedBy *BuddyUser `json:"invitedBy"`
+}
+
+// ListUpcomingSessions is the Upcoming tab for userID: the active sessions
+// they take part in (accepted) first, most recently started first, then
+// their planned sessions, soonest first (also ones whose time has passed:
+// they're still planned until someone starts or cancels them).
+func ListUpcomingSessions(ctx context.Context, userID int64) ([]SessionListItem, error) {
+	return selectSessionListItems(ctx, userID, `
+		`+sessionListSelectSQL+`
+		where own.user_id = ? and own.invite_status = 'accepted' and session.status in ('active', 'planned')
+		order by session.status = 'active' desc,
+			case when session.status = 'active' then session.started_at end desc,
+			session.scheduled_at, session.id`,
+		userID)
+}
+
+// ListSessionInvitations is the Invitations tab for userID: the invitations
+// they haven't answered to sessions that still take answers (planned or
+// active; accepting any other is ErrSessionClosed), soonest first.
+// CountPendingSessionInvitations counts the same rows.
+func ListSessionInvitations(ctx context.Context, userID int64) ([]SessionListItem, error) {
+	return selectSessionListItems(ctx, userID, `
+		`+sessionListSelectSQL+`
+		where own.user_id = ? and `+pendingInvitationSQL+`
+		order by session.scheduled_at, session.id`,
+		userID)
+}
+
+// CountPendingSessionInvitations is how many invitations
+// ListSessionInvitations lists: the count in the Invitations tab's label
+// and on Home (E07-T07).
+func CountPendingSessionInvitations(ctx context.Context, userID int64) (int, error) {
+	return db.SelectOne[int](ctx, `
+		select count(*)
+		from session_participants as own
+		join gym_sessions as session on session.id = own.session_id
+		where own.user_id = ? and `+pendingInvitationSQL,
+		userID)
+}
+
+// ListSessionHistory is one page of the History tab for userID: the
+// completed and cancelled sessions they took part in (accepted), newest
+// first by when they started, else were planned for. Pages are keyset
+// pages: the cursor holds the last row's time and id, so sessions finished
+// while the user scrolls never push a row onto the next page twice.
+func ListSessionHistory(ctx context.Context, userID int64, page pagination.Page) (*pagination.CursorPaginator[SessionListItem], error) {
+	after, hasAfter := readHistoryCursor(page.Cursor)
+	var afterTime *time.Time
+	var afterID *uuid.UUID
+	if hasAfter {
+		afterTime, afterID = &after.sortedAt, &after.id
+	}
+
+	items, err := selectSessionListItems(ctx, userID, `
+		`+sessionListSelectSQL+`
+		where own.user_id = ? and own.invite_status = 'accepted' and session.status in ('completed', 'cancelled')
+			and (?::timestamp is null or (coalesce(session.started_at, session.scheduled_at), session.id) < (?::timestamp, ?::uuid))
+		order by coalesce(session.started_at, session.scheduled_at) desc, session.id desc
+		limit ?`,
+		userID, afterTime, afterTime, afterID, page.Size+1)
+	if err != nil {
+		return nil, err
+	}
+
+	next := pagination.Cursor{}
+	if len(items) > page.Size {
+		items = items[:page.Size]
+		last := items[len(items)-1]
+		next = historyCursor{sortedAt: last.sortedAt(), id: last.ID}.toCursor()
+	}
+
+	return pagination.NewCursor(items, page, pagination.Cursor{}, next), nil
+}
+
+// sortedAt is the time History orders a session by.
+func (item SessionListItem) sortedAt() time.Time {
+	if item.StartedAt != nil {
+		return *item.StartedAt
+	}
+
+	return item.ScheduledAt
+}
+
+// historyCursor is where a History page starts: after the row with this
+// time and id.
+type historyCursor struct {
+	sortedAt time.Time
+	id       uuid.UUID
+}
+
+const (
+	historyCursorTimeKey = "sorted_at"
+	historyCursorIDKey   = "id"
+)
+
+func (c historyCursor) toCursor() pagination.Cursor {
+	return pagination.Cursor{Values: map[string]any{
+		historyCursorTimeKey: c.sortedAt,
+		historyCursorIDKey:   c.id.String(),
+	}}
+}
+
+// readHistoryCursor reads a cursor toCursor wrote; any other (none, edited,
+// or one pointing backwards) reads the first page.
+func readHistoryCursor(cursor pagination.Cursor) (historyCursor, bool) {
+	sortedAt, isTime := cursor.Values[historyCursorTimeKey].(time.Time)
+	idText, isText := cursor.Values[historyCursorIDKey].(string)
+	if !isTime || !isText || cursor.Before {
+		return historyCursor{}, false
+	}
+	id, err := uuid.Parse(idText)
+	if err != nil {
+		return historyCursor{}, false
+	}
+
+	return historyCursor{sortedAt: sortedAt, id: id}, true
+}
+
+type sessionListRow struct {
+	ID             uuid.UUID            `db:"id"`
+	Title          *string              `db:"title"`
+	Status         models.SessionStatus `db:"status"`
+	ScheduledAt    time.Time            `db:"scheduled_at"`
+	StartedAt      *time.Time           `db:"started_at"`
+	CompletedAt    *time.Time           `db:"completed_at"`
+	CompanionNames db.JSON[[]string]    `db:"companion_names"`
+	InvitedCount   int                  `db:"invited_count"`
+	IsInvitation   bool                 `db:"is_invitation"`
+	OwnerID        int64                `db:"owner_id"`
+	OwnerName      string               `db:"owner_name"`
+	OwnerAvatarURL *string              `db:"owner_avatar_url"`
+}
+
+// selectSessionListItems runs a query on sessionListSelectSQL for the
+// reader userID; bindings are the ones after sessionListSelectSQL's.
+func selectSessionListItems(ctx context.Context, userID int64, query string, bindings ...any) ([]SessionListItem, error) {
+	rows, err := db.Select[sessionListRow](ctx, query, append([]any{userID, userID}, bindings...)...)
+	if err != nil {
+		return nil, err
+	}
+
+	items := make([]SessionListItem, 0, len(rows))
+	for _, row := range rows {
+		item := SessionListItem{
+			ID:             row.ID,
+			Title:          row.Title,
+			Status:         row.Status,
+			ScheduledAt:    row.ScheduledAt,
+			StartedAt:      row.StartedAt,
+			CompletedAt:    row.CompletedAt,
+			CompanionNames: row.CompanionNames,
+			InvitedCount:   row.InvitedCount,
+		}
+		if row.IsInvitation {
+			item.InvitedBy = &BuddyUser{ID: formatID(row.OwnerID), DisplayName: row.OwnerName, AvatarURL: row.OwnerAvatarURL}
+		}
+		items = append(items, item)
+	}
+
+	return items, nil
+}
+
+// pendingInvitationSQL keeps the reader's participant rows (own) that are
+// unanswered invitations to sessions that still take answers.
+const pendingInvitationSQL = `own.invite_status = 'invited' and session.status in ('planned', 'active')`
+
+// sessionListSelectSQL reads list rows from the reader's participant rows
+// (own) joined to their sessions; the caller adds where / order. Bindings:
+// the reader's id twice. Companions and the invited count are per-row subqueries
+// on the session_participants primary key, so a page costs one query.
+const sessionListSelectSQL = `
+	select session.id, session.title, session.status, session.scheduled_at, session.started_at, session.completed_at,
+		coalesce((
+			select json_agg(companion.name order by other.role = 'owner' desc, other.created_at, other.user_id)
+			from session_participants as other
+			join users as companion on companion.id = other.user_id
+			where other.session_id = session.id and other.user_id <> ? and other.invite_status = 'accepted'
+		), '[]') as companion_names,
+		(
+			select count(*)
+			from session_participants as other
+			where other.session_id = session.id and other.user_id <> ? and other.invite_status = 'invited'
+		) as invited_count,
+		own.invite_status = 'invited' as is_invitation,
+		owner.id as owner_id, owner.name as owner_name, owner.avatar_url as owner_avatar_url
+	from session_participants as own
+	join gym_sessions as session on session.id = own.session_id
+	join users as owner on owner.id = session.owner_id`

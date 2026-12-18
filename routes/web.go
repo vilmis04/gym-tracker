@@ -63,7 +63,7 @@ func pages(localized *routing.Router) {
 
 	app := localized.Middleware(auth.Authenticate{})
 	app.Get("/dashboard", home.Show)
-	app.Get("/sessions", sections.Sessions)
+	app.Get("/sessions", sessions.Index)
 	app.Get("/sessions/new", sessions.New)
 	app.Get("/sessions/{session}", sessions.Show).Where("session", routing.UUID)
 	app.Get("/progress", sections.Progress)
