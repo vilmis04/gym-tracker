@@ -13,6 +13,8 @@ import type { Formats } from "use-intl";
  *   "2026 m. lapkričio 17 d. 07:30" / "November 17, 2026 at 07:30".
  * - `weekdayTime`: the weekday and a 24-hour time, as the new session
  *   form's "Now · Tuesday 18:05": "07:30, antradienis" / "Tuesday 07:30".
+ * - `time`, `shortWeekday`, `dayOfMonth`: the parts of the Sessions page's
+ *   rows ("07:30"; "an" / "Tue"; "17").
  */
 export const FORMATS = {
   number: {
@@ -34,5 +36,8 @@ export const FORMATS = {
       minute: "2-digit",
       hourCycle: "h23",
     },
+    time: { hour: "2-digit", minute: "2-digit", hourCycle: "h23" },
+    shortWeekday: { weekday: "short" },
+    dayOfMonth: { day: "numeric" },
   },
 } as const satisfies Formats;

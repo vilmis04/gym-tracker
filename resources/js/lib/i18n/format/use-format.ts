@@ -8,7 +8,8 @@ import type { FormatPresets } from "./format.types";
 
 /**
  * Formatting presets for client components (E03-T03): `weight`, `date`,
- * `dateTime`, `weekdayTime`, `relative`, `duration` in the active locale.
+ * `dateTime`, `weekdayTime`, `time`, `shortWeekday`, `dayOfMonth`,
+ * `relative`, `duration` in the active locale.
  *
  * ```tsx
  * const format = useFormat();

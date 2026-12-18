@@ -121,12 +121,33 @@
 **Out of scope:** Calendar view (part of E09-T05).
 
 **Acceptance criteria**
-- [ ] An active session always appears first in Upcoming with a working **Continue** button.
-- [ ] Each tab has a translated empty state with a relevant action.
-- [ ] History loads more items on scroll without duplicates.
-- [ ] The count in the Invitations tab label matches the list and the count on Home.
+- [x] An active session always appears first in Upcoming with a working **Continue** button. — `TestUpcomingPinsTheActiveSessionThenPlannedOnesSoonestFirst` (active first, then planned soonest first incl. an overdue one; completed, cancelled, only-invited and others' sessions left out; two active sessions both pinned, latest started first); `sessions-tabs.test.tsx` "pins the active session with Continue, then planned ones" (both languages: the first row is the active session, linking to `/{locale}/sessions/{id}`, labelled **Continue** / **Tęsti**). Browser check: **Continue** opens the session page.
+- [x] Each tab has a translated empty state with a relevant action. — `sessions-tabs.test.tsx` "shows the empty … tab" ×6: Upcoming → **New session** (`/sessions/new`), Invitations → **Find buddies** (`/buddies`), History → **Start session** (`/sessions/new`), in EN and LT.
+- [x] History loads more items on scroll without duplicates. — `TestHistoryPagesNewestFirstWithoutDuplicates`: 46 completed / cancelled sessions (two at the same start) page by keyset cursor (`?cursor=`) 20 at a time; finishing a session between pages doesn't repeat a row; the pages together equal the database's order; the next page is a partial reload of `history` only; an edited cursor starts over. `sessions-tabs.test.tsx`: **Load more** while a next page exists. Browser check: scrolling loaded all 29 rows, 29 unique.
+- [x] The count in the Invitations tab label matches the list and the count on Home. — The label counts the list it shows (`sessions-tabs.test.tsx`: "Invitations · 1" for one row, no count for none). `TestTheInvitationsTabListsPendingInvitationsAndCountsThem`: `CountPendingSessionInvitations` (what Home shows, E07-T07) equals the listed rows (planned / active invitations only, not declined, accepted, cancelled or completed ones), also after accepting one. Both read `pendingInvitationSQL`.
 
 **Depends on:** E07-T01
+
+**Done (E07-T03):**
+- **Built as** Laravel Go + Inertia: `GET /{locale}/sessions` is now `handlers/sessions.Index` (was the `sections.Sessions` placeholder) rendering page `Sessions` with props `tab` (`upcoming` | `invitations` | `history`, from `?tab=`, anything else → `upcoming`), `upcoming`, `invitations` (lazy lists) and `history` (`inertia.Scroll`, a `CursorPaginator`).
+- **Actions** (`actions/session_lists.go`): `ListUpcomingSessions(ctx, userID)`, `ListSessionInvitations(ctx, userID)`, `CountPendingSessionInvitations(ctx, userID)`, `ListSessionHistory(ctx, userID, page)` (`SessionHistoryPageSize` = 20) → `SessionListItem{id, title, status, scheduledAt, startedAt, completedAt, companionNames, invitedCount, invitedBy}`. One query per list: companions (other accepted participants, owner first) and the count of others still invited are per-row subqueries.
+- **UI** (`resources/js/features/sessions/components/`): `SessionsTabs`, `SessionList` (Upcoming / Invitations), `SessionHistoryList` (`<InfiniteScroll>` as in the exercise library), `SessionRow`, `useSessionRowText()`; `getSessionsPath(locale, tab)`; format presets `time`, `shortWeekday`, `dayOfMonth`; messages `sessions.tab*`, `*Empty`, `*ListLabel`, `today`, `solo`, `withCompanions`, `moreCompanions`, `invitedCount`, `invitedYou`, `continue`, `respond`, `findBuddies`, `history*` (`sessions.emptyState` removed). Tests can spy on `router.replace` (`stubInertiaPage`). See [design-system.md → Sessions page](../design-system.md#sessions-page-e07-t03).
+- **Decisions / deviations.**
+  - **Accept / Decline are left to E07-T04**: an invitation row is one link (the mock-up's **Respond** label) to the session page, where T04 shows the invitee's preview with the banner. Buttons beside a row link need a different row layout (no buttons inside a link), which belongs with the answer logic, toasts and reloads of T04.
+  - History lists **cancelled sessions in the same list**, muted with "Cancelled", ordered with the others by `coalesce(started_at, scheduled_at)` (a cancelled planned session sits at the time it was planned for). Only sessions the user is an accepted participant of: one they left or were removed from isn't theirs any more (as `FindSession`).
+  - **Keyset pagination** instead of E06-T07's offsets: the cursor holds the last row's time and id, so a session completed while scrolling can't push a row onto the next page twice. `pagination.NewCursor` with a hand-made cursor, because the order is an expression over a join (`CursorPaginate` orders by plain columns).
+  - Pending invitations = `invited` rows of `planned` / `active` sessions (the ones `AcceptSessionInvitation` still takes); the tab label counts the list it shows, so they can't disagree.
+  - All three lists come with the page (History's first page only), so switching tabs needs no request: `router.replace` rewrites `?tab=` and the `tab` prop in place (no history entry per tab). Back from a session reopens the tab.
+  - Rows: History's muted line is "time · who trained" until E08 / E09 add exercises and the PR label; "solo" when nobody else joined. The day column is 56 px (the mock-up's 48 px doesn't fit "ŠIANDIEN") and shows no month, as on the mock-up (the long date is the row's accessible name and tooltip). Lithuanian has no case-free "with {names}", so it reads "kartu: Jonas ir Ona".
+  - Upcoming and Invitations aren't paginated (a user's planned sessions and open invitations are few); add a limit if that changes.
+- **No migration.**
+
+**Already in place (E07-T03) for later tasks:**
+- **T04 (respond):** add Accept / Decline to the Invitations tab in `SessionList` (`tab === "invitations"`; `SessionRow` is one link, so put the buttons beside it as the buddy list puts ⋯ beside its link) and reload `only: ["upcoming", "invitations"]` after answering (the tab label's count follows the list). `SessionListItem.invitedBy` is the owner (`BuddyUser`) for the banner text. Accepted sessions move to Upcoming by themselves (`TestTheInvitationsTabListsPendingInvitationsAndCountsThem`).
+- **T05 (detail):** rows link to `getSessionPath(locale, id)`; after completing or cancelling, the session moves to History on the next visit.
+- **T07 (home):** `actions.CountPendingSessionInvitations(ctx, userID)` is the count for Home's row (the same SQL as the tab), `ListUpcomingSessions` gives the active session(s) first and the next planned one (or use `FindActiveSession`); link the row to `getSessionsPath(locale, "invitations")`.
+- **E08 / E09:** `SessionListItem` / `useSessionRowText()` get exercise counts (History's line) and the PR count (History's trailing label).
+- Next free migration timestamp: still `2026_12_18_000001`.
 
 ### E07-T04 · Respond to invitations — `S`
 **Why:** Invited buddies decide whether to join; once they join they can log in the session.
