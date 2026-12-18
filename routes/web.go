@@ -88,6 +88,10 @@ func actions(route *routing.Router) {
 	route.Get("/exercises/search", exercises.Search)
 	route.Get("/exercises/recent", exercises.Recent)
 	route.Get("/exercises/suggestions", exercises.Suggestions)
+	route.Post("/exercises", exercises.Store)
+	route.Get("/exercises/{exercise}", exercises.Show).Where("exercise", routing.UUID)
+	route.Patch("/exercises/{exercise}", exercises.Update).Where("exercise", routing.UUID)
+	route.Get("/tags", exercises.Tags)
 
 	route.Get("/machines/search", machines.Search)
 	route.Get("/machines/suggestions", machines.Suggestions)

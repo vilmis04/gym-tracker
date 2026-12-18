@@ -17,16 +17,20 @@ import (
 // failed requests).
 func Error(err error) *web.Response {
 	switch {
-	case errors.Is(err, actions.ErrBuddyRequestToSelf):
+	case errors.Is(err, actions.ErrBuddyRequestToSelf),
+		errors.Is(err, actions.ErrUnknownTag),
+		errors.Is(err, actions.ErrInvalidTagSource):
 		return result.Fail(result.Validation)
 	case errors.Is(err, actions.ErrUserNotFound),
 		errors.Is(err, actions.ErrConnectionNotFound),
 		errors.Is(err, actions.ErrMachineNotFound),
+		errors.Is(err, actions.ErrExerciseNotFound),
 		db.IsNotFound(err):
 		return result.Fail(result.NotFound)
 	case errors.Is(err, actions.ErrNotCatalogOwner):
 		return result.Fail(result.Forbidden)
-	case errors.Is(err, actions.ErrDuplicateMachine):
+	case errors.Is(err, actions.ErrDuplicateMachine),
+		errors.Is(err, actions.ErrDuplicateExercise):
 		return result.Fail(result.Conflict)
 	default:
 		return web.Fail(err)

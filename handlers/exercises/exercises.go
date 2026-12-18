@@ -1,18 +1,33 @@
-// Package exercises serves the exercise catalog's JSON endpoints for the
-// exercise picker: search, the signed-in user's recent exercises and the
-// suggestions shown before typing.
+// Package exercises serves the exercise catalog's JSON endpoints: for the
+// exercise picker search, the signed-in user's recent exercises and the
+// suggestions shown before typing; for the exercise form reading, creating
+// and editing an exercise, and the tags it offers.
 package exercises
 
 import (
+	"errors"
+
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
+	"uuid"
 
 	"app/actions"
 	"app/models"
 	"app/support/localization"
 	"app/support/respond"
 	"app/support/result"
+)
+
+// The exercise form's limits, as the client's exerciseFormSchema
+// (resources/js/features/exercises/schemas.ts): keep both in step. Lengths
+// count characters after trimming (TrimStrings, which also turns a blank
+// description into null).
+const (
+	nameMinLength        = 2
+	nameMaxLength        = 80
+	descriptionMaxLength = 500
+	tagSlugMaxLength     = 40
 )
 
 // listParams are the query string of both endpoints. Parameters that break a
@@ -79,6 +94,150 @@ func Suggestions(r *web.Request) *web.Response {
 	}
 
 	return result.OK(suggestions)
+}
+
+// exerciseInput is the body of create and edit: the whole exercise, so an
+// edit without tags removes them all.
+type exerciseInput struct {
+	Name        string     `json:"name"`
+	Description *string    `json:"description"`
+	MachineID   *string    `json:"machineId"`
+	Tags        []tagInput `json:"tags"`
+}
+
+func (f *exerciseInput) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Required, rule.Min(nameMinLength), rule.Max(nameMaxLength)),
+		rule.Field(&f.Description, rule.Max(descriptionMaxLength)),
+		rule.Field(&f.MachineID, rule.UUID),
+		rule.Field(&f.Tags, rule.Max(actions.ExerciseTagCountMax)),
+	)
+}
+
+// tagInput is one tag of the form, with whether auto-tagging suggested it.
+// Whether the slug is a seeded tag is the action's check (ErrUnknownTag).
+type tagInput struct {
+	Slug   string           `json:"slug"`
+	Source models.TagSource `json:"source"`
+}
+
+func (f *tagInput) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Slug, rule.Required, rule.Max(tagSlugMaxLength)),
+		rule.Field(&f.Source, rule.Required, rule.In(models.TagSourceAuto, models.TagSourceManual)),
+	)
+}
+
+// Show reads {exercise} for its details or the edit form, in ?locale=, with
+// isOwn: whether the signed-in user created it, so may edit it.
+func Show(r *web.Request) *web.Response {
+	exerciseID, err := uuid.Parse(r.PathValue("exercise"))
+	if err != nil {
+		return result.Fail(result.NotFound)
+	}
+
+	view, err := actions.ViewExercise(r, models.CurrentUser(r).ID, localization.Requested(r), exerciseID)
+	if err != nil {
+		return respond.Error(err)
+	}
+
+	return result.OK(view)
+}
+
+// Store creates an exercise and answers it as lists show it (in ?locale=),
+// so the picker's caller can add it to the session. A name the machine
+// already has in any language is a CONFLICT; an unknown machine or tag is
+// VALIDATION.
+func Store(r *web.Request) *web.Response {
+	form, err := r.Validate[exerciseInput]()
+	if err != nil {
+		return result.Fail(result.Validation)
+	}
+	fields, err := form.fields()
+	if err != nil {
+		return result.Fail(result.Validation)
+	}
+
+	exercise, err := actions.CreateExercise(r, models.CurrentUser(r).ID, fields)
+	if err != nil {
+		return respondToWrite(err)
+	}
+
+	return answerSummary(r, exercise.ID)
+}
+
+// Update replaces {exercise}'s fields and tags; only its creator may
+// (FORBIDDEN otherwise, also for seeded exercises). Errors as Store.
+func Update(r *web.Request) *web.Response {
+	exerciseID, err := uuid.Parse(r.PathValue("exercise"))
+	if err != nil {
+		return result.Fail(result.NotFound)
+	}
+	form, err := r.Validate[exerciseInput]()
+	if err != nil {
+		return result.Fail(result.Validation)
+	}
+	fields, err := form.fields()
+	if err != nil {
+		return result.Fail(result.Validation)
+	}
+
+	exercise, err := actions.UpdateExercise(r, models.CurrentUser(r).ID, exerciseID, fields)
+	if err != nil {
+		return respondToWrite(err)
+	}
+
+	return answerSummary(r, exercise.ID)
+}
+
+// Tags lists every tag, labeled in ?locale=, for the form's "+ Tag".
+func Tags(r *web.Request) *web.Response {
+	tags, err := actions.ListTags(r, localization.Requested(r))
+	if err != nil {
+		return respond.Error(err)
+	}
+
+	return result.OK(tags)
+}
+
+func (f *exerciseInput) fields() (actions.ExerciseFields, error) {
+	fields := actions.ExerciseFields{
+		Name:        f.Name,
+		Description: f.Description,
+		Tags:        make([]actions.ExerciseTagChoice, 0, len(f.Tags)),
+	}
+	if f.MachineID != nil {
+		machineID, err := uuid.Parse(*f.MachineID)
+		if err != nil {
+			return actions.ExerciseFields{}, err
+		}
+		fields.MachineID = &machineID
+	}
+	for _, tag := range f.Tags {
+		fields.Tags = append(fields.Tags, actions.ExerciseTagChoice{Slug: tag.Slug, Source: tag.Source})
+	}
+
+	return fields, nil
+}
+
+func answerSummary(r *web.Request, exerciseID uuid.UUID) *web.Response {
+	summary, err := actions.FindExerciseSummary(r, localization.Requested(r), exerciseID)
+	if err != nil {
+		return respond.Error(err)
+	}
+
+	return result.OK(summary)
+}
+
+// respondToWrite answers a create or edit's error. The machine comes from
+// the form, so a machine that doesn't exist is invalid input here, not the
+// NOT_FOUND of the machine endpoints.
+func respondToWrite(err error) *web.Response {
+	if errors.Is(err, actions.ErrMachineNotFound) {
+		return result.Fail(result.Validation)
+	}
+
+	return respond.Error(err)
 }
 
 func readListParams(r *web.Request, defaultLimit int) (listParams, error) {

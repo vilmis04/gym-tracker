@@ -18,7 +18,7 @@ import type { ComboboxPanelProps } from "./combobox.types";
  * cmdk provides the ARIA combobox pattern (`role="combobox"` input with
  * `aria-activedescendant`, `listbox` / `option`s) and ↑ / ↓ / Home / End /
  * Enter; filtering is ours (async), so cmdk's own is off. Mounted only while
- * open, so the query starts empty every time.
+ * open, so the query starts as `initialQuery` (usually empty) every time.
  */
 export function ComboboxPanel<T>({
   label,
@@ -37,10 +37,11 @@ export function ComboboxPanel<T>({
   createLabel,
   isExactMatch,
   onSelect,
+  initialQuery,
   className,
 }: ComboboxPanelProps<T>) {
   const translate = useTranslations("ui");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   useActiveDescendantFix(inputRef, listRef);

@@ -115,8 +115,9 @@ export default function UiPage() {
 
       <DemoSection title="ExercisePicker (E06-T03)">
         <p className="text-muted-foreground">
-          Live search and suggestions: sign in first (/dev/sign-in). Picked
-          exercises go to the list below and come back as “Already added”.
+          Live search and suggestions: sign in first (/dev/sign-in). “Add
+          exercise” creates exercises with the form (E06-T04). Picked exercises
+          go to the list below and come back as “Already added”.
         </p>
         <ExercisePickerDemo />
       </DemoSection>

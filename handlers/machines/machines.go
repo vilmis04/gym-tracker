@@ -41,15 +41,6 @@ func (p *listParams) Rules() validation.Rules {
 	)
 }
 
-// localeParams name the language of the machine in a write's answer.
-type localeParams struct {
-	Locale string `json:"locale"`
-}
-
-func (p *localeParams) Rules() validation.Rules {
-	return validation.For(p, rule.Field(&p.Locale, rule.In(localization.Locales...)))
-}
-
 // nameInput is the body of create and rename.
 type nameInput struct {
 	Name string `json:"name"`
@@ -101,7 +92,7 @@ func Store(r *web.Request) *web.Response {
 		return result.Fail(result.Validation)
 	}
 
-	choice, err := actions.FindOrCreateMachine(r, models.CurrentUser(r).ID, readLocale(r), form.Name)
+	choice, err := actions.FindOrCreateMachine(r, models.CurrentUser(r).ID, localization.Requested(r), form.Name)
 	if err != nil {
 		return respond.Error(err)
 	}
@@ -126,7 +117,7 @@ func Update(r *web.Request) *web.Response {
 		return respond.Error(err)
 	}
 
-	renamed, err := actions.FindMachine(r, readLocale(r), machine.ID)
+	renamed, err := actions.FindMachine(r, localization.Requested(r), machine.ID)
 	if err != nil {
 		return respond.Error(err)
 	}
@@ -139,13 +130,4 @@ func readListParams(r *web.Request, defaultLimit int) (listParams, error) {
 	err := r.QueryInto(&params)
 
 	return params, err
-}
-
-// readLocale is ?locale=, else the request's language.
-func readLocale(r *web.Request) string {
-	params := localeParams{Locale: localization.Of(r)}
-	// A locale breaking its rule is dropped, keeping the request's language.
-	_ = r.QueryInto(&params)
-
-	return params.Locale
 }

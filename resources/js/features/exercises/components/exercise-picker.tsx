@@ -29,6 +29,10 @@ export function ExercisePicker({
   onCreate,
   excludeIds = NO_EXCLUDED_IDS,
   trigger,
+  isOpen,
+  onOpenChange,
+  initialQuery,
+  onCloseAutoFocus,
   disabled,
   className,
 }: ExercisePickerProps) {
@@ -50,8 +54,9 @@ export function ExercisePicker({
     onSelect(exercise, { isAlreadyAdded: excludedIdSet.has(exercise.id) });
   };
 
-  const refreshWhenOpened = (isOpen: boolean) => {
-    if (isOpen) refresh();
+  const changeOpen = (shouldOpen: boolean) => {
+    if (shouldOpen) refresh();
+    onOpenChange?.(shouldOpen);
   };
 
   const suggestionsHeading =
@@ -82,7 +87,10 @@ export function ExercisePicker({
       value={null}
       onChange={selectExercise}
       trigger={trigger}
-      onOpenChange={refreshWhenOpened}
+      isOpen={isOpen}
+      onOpenChange={changeOpen}
+      initialQuery={initialQuery}
+      onCloseAutoFocus={onCloseAutoFocus}
       allowCreate
       onCreate={onCreate}
       isExactMatch={isExactMatch}

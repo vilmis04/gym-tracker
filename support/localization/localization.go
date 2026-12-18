@@ -48,6 +48,17 @@ func Of(r *web.Request) string {
 	return Preferred(r)
 }
 
+// Requested is the language a JSON endpoint answers in: its ?locale= (the
+// endpoints have no locale in their path, so the page sends its own), else
+// Of(r). An unknown ?locale= is ignored.
+func Requested(r *web.Request) string {
+	if locale := r.URL.Query().Get("locale"); IsLocale(locale) {
+		return locale
+	}
+
+	return Of(r)
+}
+
 // Preferred is the language for a URL without one...
 func Preferred(r *web.Request) string {
 	if locale := r.CookieValue(CookieName); IsLocale(locale) {

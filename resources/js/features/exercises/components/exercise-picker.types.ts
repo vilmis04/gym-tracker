@@ -28,6 +28,16 @@ export interface ExercisePickerProps {
    * session page's "Add exercise" button (rendered `asChild`).
    */
   trigger?: ReactElement;
+  /**
+   * Opens or closes the picker from outside (with `onOpenChange`), e.g.
+   * AddExercise reopening the search from the create form's back arrow.
+   */
+  isOpen?: boolean;
+  onOpenChange?: (isOpen: boolean) => void;
+  /** The search text an opening starts with (the create form's name on back). */
+  initialQuery?: string;
+  /** Where focus goes when it closes (see the Combobox's prop). */
+  onCloseAutoFocus?: (event: Event) => void;
   /** For the default trigger. */
   disabled?: boolean;
   /** For the default trigger. */

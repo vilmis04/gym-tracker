@@ -52,6 +52,20 @@ interface ComboboxBaseProps<T> {
   disabled?: boolean;
   /** Called when the popover or sheet opens or closes. */
   onOpenChange?: (isOpen: boolean) => void;
+  /**
+   * Opens or closes it from outside (controlled), e.g. to return to the
+   * search from a form it led to; keep it in step with `onOpenChange`.
+   * Without it the Combobox keeps its own state.
+   */
+  isOpen?: boolean;
+  /** The search text each opening starts with; defaults to empty. */
+  initialQuery?: string;
+  /**
+   * Where focus goes once it closes (Radix's `onCloseAutoFocus`; call
+   * `preventDefault()` to keep it off the trigger, e.g. when "Create" opened
+   * a form that has taken focus). Defaults to the trigger.
+   */
+  onCloseAutoFocus?: (event: Event) => void;
   className?: string;
   /** Set by FormField: the trigger button's id, description and error state. */
   id?: string;
@@ -126,6 +140,7 @@ export interface ComboboxPanelProps<T> {
   createLabel: (query: string) => string;
   isExactMatch: (item: T, normalizedQuery: string) => boolean;
   onSelect: (item: T) => void;
+  initialQuery: string;
   className?: string;
 }
 

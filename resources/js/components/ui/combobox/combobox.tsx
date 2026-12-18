@@ -66,6 +66,9 @@ export function Combobox<T>({
   errorText,
   disabled = false,
   onOpenChange,
+  isOpen: controlledIsOpen,
+  initialQuery = "",
+  onCloseAutoFocus,
   className,
   id,
   "aria-describedby": describedBy,
@@ -82,9 +85,10 @@ export function Combobox<T>({
   const translate = useTranslations("ui");
   const createDefaultLabel = (query: string) =>
     translate("comboboxCreate", { query });
-  const [isOpen, setIsOpen] = useState(false);
+  const [uncontrolledIsOpen, setUncontrolledIsOpen] = useState(false);
+  const isOpen = controlledIsOpen ?? uncontrolledIsOpen;
   const changeOpen = (shouldOpen: boolean) => {
-    setIsOpen(shouldOpen);
+    setUncontrolledIsOpen(shouldOpen);
     onOpenChange?.(shouldOpen);
   };
   const isLabelExactMatch = useCallback(
@@ -238,6 +242,7 @@ export function Combobox<T>({
       createLabel={createLabel ?? createDefaultLabel}
       isExactMatch={isExactMatch ?? isLabelExactMatch}
       onSelect={selectItem}
+      initialQuery={initialQuery}
     />
   );
 
@@ -247,6 +252,7 @@ export function Combobox<T>({
         {multiple ? <PopoverAnchor asChild>{field}</PopoverAnchor> : field}
         <PopoverContent
           align="start"
+          onCloseAutoFocus={onCloseAutoFocus}
           className={cn(
             "flex max-h-[min(26rem,var(--radix-popper-available-height))] min-w-72 flex-col overflow-hidden p-2",
             // A custom trigger (a button) is narrower than a field.
@@ -265,6 +271,7 @@ export function Combobox<T>({
       <SheetContent
         size="full"
         aria-describedby={undefined}
+        onCloseAutoFocus={onCloseAutoFocus}
         className="gap-3 overflow-hidden"
       >
         <SheetHeader className="min-h-11 justify-center">
