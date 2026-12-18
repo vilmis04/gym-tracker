@@ -70,8 +70,8 @@ export interface Buddy {
   /** When the request was accepted (ISO 8601). */
   buddiesSince: string;
   /**
-   * When you last trained together (ISO 8601); `null` when you haven't.
-   * Always `null` until gym sessions exist (E07 fills it in).
+   * When the latest completed session you both took part in (accepted)
+   * started (ISO 8601); `null` when you haven't trained together.
    */
   lastTrainedTogetherAt: string | null;
 }

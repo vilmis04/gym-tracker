@@ -54,6 +54,21 @@ afterEach(() => {
 });
 
 describe("BuddyList", () => {
+  it("links each row to a new session with that buddy, the menu outside the link", () => {
+    renderList([createBuddy("Ona")]);
+
+    const link = screen.getByRole("link", { name: "Start session with Ona" });
+    expect(link).toHaveAttribute("href", "/en/sessions/new?buddy=user_Ona");
+    expect(link).toHaveAccessibleDescription(
+      /Not trained together yet.*Buddies since/,
+    );
+    const menuButton = screen.getByRole("button", {
+      name: "More actions for Ona",
+    });
+    expect(link).not.toContainElement(menuButton);
+    expect(within(link).queryByRole("button")).not.toBeInTheDocument();
+  });
+
   it("shows when you last trained together and since when you are buddies", () => {
     renderList([createBuddy("Ona Petraitė", daysAgo(3)), createBuddy("Tomas")]);
 

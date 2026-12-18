@@ -52,7 +52,51 @@
     "buddyRequests": "{count, plural, one {# draugystės kvietimas} few {# draugystės kvietimai} many {# draugystės kvietimo} other {# draugystės kvietimų}}"
   },
   "sessions": {
-    "emptyState": "Čia matysite suplanuotas ir praėjusias treniruotes."
+    "emptyState": "Čia matysite suplanuotas ir praėjusias treniruotes.",
+    "newSession": "Nauja treniruotė",
+    "startSession": "Pradėti treniruotę",
+    "defaultTitleMonday": "Pirmadienio treniruotė",
+    "defaultTitleTuesday": "Antradienio treniruotė",
+    "defaultTitleWednesday": "Trečiadienio treniruotė",
+    "defaultTitleThursday": "Ketvirtadienio treniruotė",
+    "defaultTitleFriday": "Penktadienio treniruotė",
+    "defaultTitleSaturday": "Šeštadienio treniruotė",
+    "defaultTitleSunday": "Sekmadienio treniruotė",
+    "statusPlanned": "Suplanuota",
+    "statusActive": "Vyksta",
+    "statusCompleted": "Baigta",
+    "statusCancelled": "Atšaukta",
+    "participants": "Dalyviai",
+    "organizer": "Organizatorius",
+    "inviteStatusInvited": "Pakviesta",
+    "inviteStatusAccepted": "Dalyvauja",
+    "inviteStatusDeclined": "Atsisakė",
+    "inviteStatusLeft": "Išėjo",
+    "inviteStatusRemoved": "Pašalinta",
+    "comingSoon": "Čia bus pratimai ir serijos."
+  },
+  "newSession": {
+    "when": "Kada",
+    "whenNow": "Dabar · {time}",
+    "useNow": "Dabar",
+    "pastPlan": "Norėdami suplanuoti, pasirinkite laiką ateityje.",
+    "whosComing": "Kas ateis",
+    "noBuddies": "Draugų dar neturite. Galite treniruotis ir vieni.",
+    "findBuddies": "Rasti draugų",
+    "buddySearchLabel": "Ieškoti draugų",
+    "buddySearchPlaceholder": "Ieškoti pagal vardą",
+    "buddySearchNoResults": "Nėra draugų, atitinkančių „{query}“.",
+    "addDetails": "Pridėti pavadinimą ar vietą",
+    "title": "Pavadinimas",
+    "location": "Vieta",
+    "recentLocations": "Neseniai naudotos vietos",
+    "startNow": "Pradėti dabar",
+    "planForLater": "Suplanuoti vėliau",
+    "saving": "Treniruotė išsaugoma",
+    "activeWarning": "Turite vykstančią treniruotę. Gal tęsti ją?",
+    "continueActive": "Tęsti",
+    "notBuddy": "Kai kurie pasirinkti žmonės nebėra jūsų draugai. Sąrašas atnaujintas.",
+    "saveFailed": "Nepavyko išsaugoti treniruotės. Bandykite dar kartą."
   },
   "exercises": {
     "emptyState": "Čia matysite savo pratimus ir treniruoklius.",
@@ -223,7 +267,8 @@
     "inviteInvalidTitle": "Nuoroda nebegalioja",
     "inviteInvalidDescription": "Ši kvietimo nuoroda pakeista arba neegzistuoja. Paprašykite draugo naujos arba raskite jį pagal el. paštą ar vardą.",
     "inviteOwnTitle": "Tai jūsų nuoroda",
-    "inviteOwnDescription": "Pasidalinkite ja su draugais: atidarę ją, jie galės pakviesti jus tapti treniruočių draugais."
+    "inviteOwnDescription": "Pasidalinkite ja su draugais: atidarę ją, jie galės pakviesti jus tapti treniruočių draugais.",
+    "startSessionWith": "Pradėti treniruotę: {name}"
   },
   "settings": {
     "accountTitle": "Paskyra",

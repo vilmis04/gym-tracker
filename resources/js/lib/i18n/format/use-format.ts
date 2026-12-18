@@ -1,15 +1,14 @@
 import { useMemo } from "react";
-import { useLocale, useNow, useTimeZone, useTranslations } from "use-intl";
+import { useLocale, useNow, useTranslations } from "use-intl";
 
-import { DEFAULT_TIME_ZONE } from "../time-zone";
 import { createFormatPresets } from "./create-format-presets";
-import { useBrowserTimeZone } from "./use-browser-time-zone";
+import { useDisplayTimeZone } from "./use-display-time-zone";
 
 import type { FormatPresets } from "./format.types";
 
 /**
  * Formatting presets for client components (E03-T03): `weight`, `date`,
- * `dateTime`, `relative`, `duration` in the active locale.
+ * `dateTime`, `weekdayTime`, `relative`, `duration` in the active locale.
  *
  * ```tsx
  * const format = useFormat();
@@ -24,11 +23,9 @@ import type { FormatPresets } from "./format.types";
  */
 export function useFormat(): FormatPresets {
   const locale = useLocale();
-  const providerTimeZone = useTimeZone() ?? DEFAULT_TIME_ZONE;
-  const browserTimeZone = useBrowserTimeZone();
+  const timeZone = useDisplayTimeZone();
   const now = useNow();
   const translate = useTranslations("format");
-  const timeZone = browserTimeZone ?? providerTimeZone;
 
   return useMemo(
     () => createFormatPresets({ locale, timeZone, now, translate }),
