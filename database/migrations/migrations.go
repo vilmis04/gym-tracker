@@ -17,6 +17,7 @@ var All = []db.Migration{
 	{Name: "2026_12_16_000000_create_catalog_tables", Run: createCatalogTables},
 	{Name: "2026_12_16_000001_add_exercise_search", Run: addExerciseSearch},
 	{Name: "2026_12_16_000002_add_exercise_popular_rank", Run: addExercisePopularRank},
+	{Name: "2026_12_18_000000_create_gym_sessions_tables", Run: createGymSessionsTables},
 }
 
 func createTableIfMissing(ctx context.Context, name string, define func(*schema.Blueprint)) error {
