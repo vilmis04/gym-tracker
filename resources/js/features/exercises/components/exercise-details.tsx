@@ -11,12 +11,15 @@ import type { ExerciseDetailsProps } from "./exercise-form.types";
  * (the catalog is shared): machine, tags, description and who added it
  * ("Part of the Gym Tracker catalog" for seeded exercises), all in the
  * reader's language. **Edit** shows only when `onEdit` is given, which
- * callers do only for the user's own exercises (`exercise.isOwn`).
+ * callers do only for the user's own exercises (`exercise.isOwn`), and
+ * **Rename** next to the machine only with `onRenameMachine` (the library
+ * page, for a machine the user created).
  */
 export function ExerciseDetails({
   exercise,
   onEdit,
   editButtonRef,
+  onRenameMachine,
 }: ExerciseDetailsProps) {
   const translate = useTranslations("exercises");
 
@@ -27,8 +30,20 @@ export function ExerciseDetails({
           <dt className="text-sm text-muted-foreground">
             {translate("detailsMachine")}
           </dt>
-          <dd className="text-base break-words text-foreground">
-            {exercise.machineName ?? translate("detailsNoMachine")}
+          <dd className="flex min-h-6 items-center gap-2 text-base break-words text-foreground">
+            <span className="min-w-0">
+              {exercise.machineName ?? translate("detailsNoMachine")}
+            </span>
+            {onRenameMachine && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={onRenameMachine}
+                className="-my-2 shrink-0"
+              >
+                {translate("detailsRenameMachine")}
+              </Button>
+            )}
           </dd>
         </div>
         <div className="flex flex-col gap-2">

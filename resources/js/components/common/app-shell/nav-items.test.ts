@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { getAppPath, isNavItemActive, NAV_ITEMS } from "./nav-items";
+import {
+  getAppPath,
+  isNavItemActive,
+  isNavSectionActive,
+  NAV_ITEMS,
+} from "./nav-items";
 
 describe("NAV_ITEMS", () => {
   it("lists Home (the dashboard route), Sessions, Progress and Buddies", () => {
@@ -13,6 +18,23 @@ describe("NAV_ITEMS", () => {
       ],
     );
     expect(getAppPath("lt", "sessions")).toBe("/lt/sessions");
+  });
+});
+
+describe("isNavSectionActive", () => {
+  const progress = NAV_ITEMS.find(({ section }) => section === "progress");
+
+  it.each([
+    ["/en/progress", true],
+    ["/en/exercises", true],
+    ["/en/exercises/0b9d2a7e-8f4c-4b55-9d0e-1f2a3b4c5d6e", true],
+    ["/lt/exercises", false],
+    ["/en/exercises-archive", false],
+    ["/en/buddies", false],
+  ])("Progress on %s → %s", (pathname, isActive) => {
+    expect(progress && isNavSectionActive(pathname, "en", progress)).toBe(
+      isActive,
+    );
   });
 });
 

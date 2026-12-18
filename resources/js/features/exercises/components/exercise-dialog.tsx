@@ -16,8 +16,8 @@ import type {
 } from "./exercise-form.types";
 
 /**
- * One catalog exercise (E06-T04), for the library (E06-T07) and anywhere
- * else an exercise is opened: its read-only details for everyone, and, for
+ * One catalog exercise (E06-T04) opened in place, e.g. from a session
+ * (the library has a page per exercise instead, E06-T07): its read-only details for everyone, and, for
  * the user who created it, **Edit**, which turns it into the same form as
  * "New exercise" with the saved values (back arrow returns to the details).
  * Loads the exercise whenever it opens and after an edit is saved.

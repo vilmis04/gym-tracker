@@ -13,6 +13,8 @@ const SIGNED_IN_PAGES = new Set([
   "Buddies",
   "BuddyInvite",
   "Settings",
+  "ExerciseLibrary",
+  "ExerciseDetail",
 ]);
 
 void createInertiaApp({

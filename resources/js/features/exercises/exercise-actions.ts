@@ -13,6 +13,7 @@ import {
 
 import type {
   CreateExerciseInput,
+  DeleteExerciseInput,
   ExerciseSummary,
   ExerciseView,
   FetchExerciseInput,
@@ -85,6 +86,25 @@ export async function fetchExercise({
     url: `/actions/exercises/${parsedId.data}?${new URLSearchParams({ locale })}`,
     schema: exerciseViewSchema,
     signal,
+  });
+}
+
+/**
+ * Deletes an exercise the user created.
+ *
+ * - Someone else's or a seeded exercise → `FORBIDDEN`
+ * - A session uses it → `CONFLICT` ("Can't delete: used in sessions")
+ * - No such exercise → `NOT_FOUND`
+ */
+export async function deleteExercise({
+  exerciseId,
+}: DeleteExerciseInput): Promise<Result<undefined>> {
+  const parsedId = exerciseIdSchema.safeParse(exerciseId);
+  if (!parsedId.success) return { ok: false, error: "NOT_FOUND" };
+  return requestJson({
+    method: "DELETE",
+    url: `/actions/exercises/${parsedId.data}`,
+    schema: z.undefined(),
   });
 }
 

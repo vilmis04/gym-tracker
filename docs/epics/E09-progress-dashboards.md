@@ -70,6 +70,8 @@
 - Only the current user's data is shown (D10).
 - Selected metric and range stored in URL params.
 
+- *Handoff (E06-T07):* add the link **View my progress** to the exercise library's page (`ExerciseDetailContent` in `resources/js/features/exercises/components/exercise-detail-content.tsx`, `/{locale}/exercises/{id}`) pointing at this page; it was left out while this page didn't exist.
+
 **Out of scope:** Buddy comparison (E09-T04).
 
 **Acceptance criteria**
@@ -114,6 +116,8 @@
   - **By session:** activity heatmap/calendar (last 12 months, earth-tone scale) + list of sessions linking to summaries.
 - Each item links to the matching detail dashboard (E09-T02 / E09-T03).
 - One RPC per tab (`progress_overview_exercises`, `progress_overview_sessions`) to keep it fast.
+
+- *Handoff (E06-T07):* the placeholder Progress page links to the exercise library (`/{locale}/exercises`, **Browse exercises**), which belongs to the Progress nav section (`relatedSegments` in `nav-items.ts`); keep a way to it from this page (e.g. next to the "By exercise" tab).
 
 **Out of scope:** Body weight / body measurements tracking.
 

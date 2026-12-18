@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup } from "@testing-library/react";
+import { type ComponentProps, createElement, Fragment } from "react";
 import { afterEach, vi } from "vitest";
 
 import { createPage } from "@tests/helpers/inertia-page";
@@ -13,11 +14,49 @@ import type * as InertiaReact from "@inertiajs/react";
 // (By name: the generic `usePage` has no typed stand-in.)
 vi.mock("@inertiajs/react", async (importOriginal) => {
   const inertia = await importOriginal<typeof InertiaReact>();
+  const usePage = vi.fn(() => createPage());
   return {
     ...inertia,
-    usePage: vi.fn(() => createPage()),
+    usePage,
+    // The real one reads Inertia's own page; this one renders the items
+    // element and the `next` slot, with a next page when the stubbed page's
+    // scrollProps name one. Fetching is a spy.
+    InfiniteScroll: ({
+      data,
+      as = "div",
+      next,
+      children,
+      buffer: _buffer,
+      preserveUrl: _preserveUrl,
+      onlyNext: _onlyNext,
+      ...props
+    }: ComponentProps<typeof inertia.InfiniteScroll>) => {
+      const hasMore = Boolean(usePage().scrollProps?.[data]?.nextPage);
+      const slotProps = {
+        loading: false,
+        loadingPrevious: false,
+        loadingNext: false,
+        fetch: vi.fn(),
+        autoMode: true,
+        manualMode: false,
+        hasMore,
+        hasPrevious: false,
+        hasNext: hasMore,
+      };
+      return createElement(
+        Fragment,
+        null,
+        createElement(
+          as,
+          props,
+          typeof children === "function" ? children(slotProps) : children,
+        ),
+        typeof next === "function" ? next(slotProps) : next,
+      );
+    },
     router: Object.assign(Object.create(inertia.router), {
       visit: vi.fn(),
+      get: vi.fn(),
       // Finishes at once, as a reload of unchanged props would.
       reload: vi.fn((options?: { onFinish?: () => void }) => {
         options?.onFinish?.();

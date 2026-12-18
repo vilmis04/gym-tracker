@@ -138,7 +138,7 @@ Tags are seed-only: users attach existing tags but can't create new ones (MVP).
 | tag_id | uuid FK → tags, `on delete cascade` | indexed (filter by tag) |
 | source | enum `auto` \| `manual` default `manual` | `auto` = suggested by auto-tagging (E06-T05: `autoTag()` in the browser, `resources/js/lib/tags`); `manual` = chosen by the user; seeded tags are `manual` (chosen by hand). Written by `CreateExercise` / `UpdateExercise` (`ExerciseFields.Tags`, the complete set; slugs must be seeded) |
 
-Rules (`actions/catalog.go`, `actions/exercise_search.go` and `actions/machine_search.go`, covered by `tests/feature/catalog_test.go`, `exercise_search_test.go` and `machines_test.go`):
+Rules (`actions/catalog.go`, `actions/exercise_search.go`, `actions/exercise_library.go` and `actions/machine_search.go`, covered by `tests/feature/catalog_test.go`, `exercise_search_test.go`, `exercise_library_test.go` and `machines_test.go`):
 
 - **Read:** the whole catalog, by any signed-in user (`FindExercise`: an exercise with its machine, tags and translations).
 - **Create** (`CreateMachine`, `CreateExercise`): `created_by` is the signed-in user; a duplicate name returns `ErrDuplicateMachine` / `ErrDuplicateExercise`, an unknown machine `ErrMachineNotFound`.
@@ -150,11 +150,12 @@ Rules (`actions/catalog.go`, `actions/exercise_search.go` and `actions/machine_s
 - **Machine search** (`SearchMachines`, `GET /actions/machines/search`, E06-T06): every name of a machine (its own and the EN and LT translations), the same name tiers as exercises without descriptions (shared in `actions/name_search.go`); ties: display name. **Suggestions** (`SuggestMachines`, `GET /actions/machines/suggestions`): the machines most exercises use, then alphabetically (default 8). **Rename** (`PATCH /actions/machines/{id}`): the creator only.
 - **Recent** (`RecentExercises`, `GET /actions/exercises/recent`): the exercises the caller used, newest first, each once (default 8), from `exercise_usage`.
 - **Suggestions** (`SuggestExercises`, `GET /actions/exercises/suggestions`, E06-T03): what the exercise picker shows before typing, `{source, exercises}`: the caller's recent exercises (`source: "recent"`), or, while they have none, the seeded exercises with a `popular_rank` in that order (`source: "popular"`); default 8.
+- **Library** (`ListLibraryExercises`, page `GET /{locale}/exercises`, E06-T07): pages of 30 (offset; one extra row says whether more follow) of every exercise, filtered by `?q=` (ranked like the search, ties by display name; shorter than 2 characters ignored), `?tags=a,b` (an exercise has **every** tag, any `source`; unknown slugs are dropped), `?machine=<id>` and `?done=1` (rows in `exercise_usage` for the caller); without `q` alphabetically by display name in the locale, then machine. `ListLibraryMachines`: the machines exercises use, for the machine filter. **Exercise page** (`ViewLibraryExercise`, `GET /{locale}/exercises/{id}`): `ExerciseView` plus `ownMachine` (the machine when the caller created it, for Rename), `isUsed` (any user's row in `exercise_usage`) and `lastAttempt` (`{usedAt}`, the caller's latest `used_at`, or `null`). **Delete** (`DELETE /actions/exercises/{id}`): the creator only (`FORBIDDEN`), `CONFLICT` when `ErrExerciseInUse`.
 - **In use:** a machine that exercises use can't be deleted (`ErrMachineInUse`, FK `restrict`); an exercise used in a session can only be edited (`ErrExerciseInUse`) — `session_exercises.exercise_id` (E08-T01) must reference `exercises` with `on delete restrict`.
 
 #### `exercise_usage` (view)
 
-When a user used an exercise: `user_id bigint`, `exercise_id uuid`, `used_at timestamp`, any number of rows per pair (readers take `max(used_at)`). Empty for now (migration `2026_12_16_000001_add_exercise_search`); E08-T01 replaces it with a view over `session_sets` ⋈ `session_exercises`. Feeds "Recently used" (the picker's suggestions) and the search tie-break.
+When a user used an exercise: `user_id bigint`, `exercise_id uuid`, `used_at timestamp`, any number of rows per pair (readers take `max(used_at)`). Empty for now (migration `2026_12_16_000001_add_exercise_search`); E08-T01 replaces it with a view over `session_sets` ⋈ `session_exercises`. Feeds "Recently used" (the picker's suggestions), the search tie-break and the library's "Only exercises I've done", "My last attempt" and up-front "Can't delete: used in sessions" (E06-T07).
 
 ### `gym_sessions`
 | Column | Type | Notes |

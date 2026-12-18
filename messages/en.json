@@ -21,7 +21,8 @@
     "sessions": "Sessions",
     "progress": "Progress",
     "buddies": "Buddies",
-    "settings": "Settings"
+    "settings": "Settings",
+    "exercises": "Exercises"
   },
   "landing": {
     "metaTitle": "Gym Tracker: train together, track together",
@@ -116,13 +117,39 @@
     "detailsAddedByApp": "Part of the Gym Tracker catalog",
     "detailsEdit": "Edit",
     "detailsLoadFailed": "Couldn’t load the exercise. Try again.",
-    "detailsTitle": "Exercise"
+    "detailsTitle": "Exercise",
+    "libraryMachineFilter": "Machine",
+    "libraryOnlyDone": "Only exercises I’ve done",
+    "libraryActiveFilters": "Active filters",
+    "libraryRemoveTagFilter": "Remove tag filter {name}",
+    "libraryRemoveMachineFilter": "Remove machine filter {name}",
+    "librarySearchLabel": "Search exercises",
+    "libraryListLabel": "Exercises",
+    "libraryShownCount": "{count, plural, =0 {No exercises found} one {# exercise shown} other {# exercises shown}}",
+    "libraryEmptyFiltered": "No exercises match. Try another search or fewer filters.",
+    "libraryEmptyDone": "Exercises you log in sessions will show up here.",
+    "libraryClearFilters": "Clear filters",
+    "libraryLoadMore": "Load more",
+    "libraryLoading": "Loading",
+    "detailsRenameMachine": "Rename",
+    "detailsDelete": "Delete",
+    "detailsDeleting": "Deleting",
+    "detailsCantDeleteUsed": "Can’t delete: used in sessions",
+    "deleteExerciseTitle": "Delete exercise?",
+    "deleteExerciseDescription": "“{name}” will be removed from the catalog for everyone. This can’t be undone.",
+    "deleteExerciseConfirm": "Delete",
+    "exerciseDeleted": "“{name}” deleted",
+    "exerciseDeleteFailed": "Couldn’t delete the exercise. Try again.",
+    "lastAttemptTitle": "My last attempt",
+    "lastAttemptNone": "You haven’t done this exercise yet.",
+    "lastAttemptOn": "Last done on {date}"
   },
   "logging": {
     "addSet": "Add set"
   },
   "progress": {
-    "emptyState": "Your progress in each exercise will appear here."
+    "emptyState": "Your progress in each exercise will appear here.",
+    "libraryLink": "Browse exercises"
   },
   "buddies": {
     "emptyState": "Your gym buddies and buddy requests will appear here.",
