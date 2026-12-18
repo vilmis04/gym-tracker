@@ -11,8 +11,9 @@ import type { InertiaPageStub } from "./helpers.types";
  * Puts a component under test on an Inertia page: `usePage()` returns `url`,
  * the shared props (a signed-in user unless `user: null`, live updates off)
  * merged with `props`, and `flash`. tests/setup/unit.ts mocks
- * `@inertiajs/react`, so `router.visit`, `router.get`, `router.reload` and
- * `router.post` are spies; they come back from here for assertions.
+ * `@inertiajs/react`, so `router.visit`, `router.get`, `router.reload`,
+ * `router.post` and `router.replace` are spies; they come back from here
+ * for assertions.
  *
  * @example
  * const { visit } = stubInertiaPage({ url: "/en/sessions?tab=x" });
@@ -33,6 +34,7 @@ export function stubInertiaPage({
     get: vi.mocked(router.get),
     reload: vi.mocked(router.reload),
     post: vi.mocked(router.post),
+    replace: vi.mocked(router.replace),
   };
 }
 

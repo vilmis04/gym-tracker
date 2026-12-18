@@ -1,15 +1,21 @@
-import { CalendarDays } from "lucide-react";
 import { useTranslations } from "use-intl";
 
 import { PageHeader } from "@/components/common/page/page-header";
-import { EmptyState } from "@/components/ui/empty-state";
 import { NewSessionButton } from "@/features/sessions/components/new-session-button";
+import { SessionsTabs } from "@/features/sessions/components/sessions-tabs";
+import type { SessionsPageProps } from "@/features/sessions/sessions.types";
 
-// Placeholder (E02-T06) apart from the header's round + (E07-T02); the
-// list comes with E07-T03.
-export default function SessionsPage() {
+/**
+ * Sessions (E07-T03): the round + for a new session in the header (E07-T02),
+ * then the Upcoming, Invitations and History tabs.
+ */
+export default function SessionsPage({
+  tab,
+  upcoming,
+  invitations,
+  history,
+}: SessionsPageProps) {
   const translateNav = useTranslations("nav");
-  const translateSection = useTranslations("sessions");
 
   return (
     <>
@@ -17,9 +23,11 @@ export default function SessionsPage() {
         title={translateNav("sessions")}
         action={<NewSessionButton />}
       />
-      <EmptyState
-        icon={<CalendarDays aria-hidden="true" size={20} strokeWidth={1.5} />}
-        message={translateSection("emptyState")}
+      <SessionsTabs
+        tab={tab}
+        upcoming={upcoming}
+        invitations={invitations}
+        history={history}
       />
     </>
   );

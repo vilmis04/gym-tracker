@@ -1,8 +1,10 @@
-// Package sessions serves the new session form (E07-T02) with the endpoint
-// that creates a session, and the session page (minimal until E07-T05).
+// Package sessions serves the Sessions page (E07-T03), the new session form
+// (E07-T02) with the endpoint that creates a session, and the session page
+// (minimal until E07-T05).
 package sessions
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"slices"
@@ -33,6 +35,42 @@ const (
 	locationMaxLength = 80
 	inviteeCountMax   = 100
 )
+
+// The Sessions page's tabs, as ?tab= holds them (Upcoming has none).
+const (
+	tabUpcoming    = "upcoming"
+	tabInvitations = "invitations"
+	tabHistory     = "history"
+)
+
+// Index is the Sessions page: Upcoming (active sessions pinned, then planned
+// ones), Invitations (unanswered, with their count in the tab label) and the
+// first page of History; <InfiniteScroll> requests the next History pages
+// (only the history prop, ?cursor=). ?tab= picks the open tab; anything
+// else opens Upcoming. Every tab's list comes with the page, so switching
+// tabs needs no request.
+func Index(r *web.Request) *web.Response {
+	pagehead.Title(r, "nav.sessions")
+
+	tab := r.URL.Query().Get("tab")
+	if tab != tabInvitations && tab != tabHistory {
+		tab = tabUpcoming
+	}
+	userID := models.CurrentUser(r).ID
+
+	return inertia.Render("Sessions", inertia.Props{
+		"tab": tab,
+		"upcoming": inertia.Lazy(func(ctx context.Context) ([]actions.SessionListItem, error) {
+			return actions.ListUpcomingSessions(ctx, userID)
+		}),
+		"invitations": inertia.Lazy(func(ctx context.Context) ([]actions.SessionListItem, error) {
+			return actions.ListSessionInvitations(ctx, userID)
+		}),
+		"history": inertia.Scroll(func(ctx context.Context) (any, error) {
+			return actions.ListSessionHistory(ctx, userID, r.Page(actions.SessionHistoryPageSize))
+		}),
+	})
+}
 
 // New is the new session form: the user's buddies to invite (?buddy= picks
 // one of them at the start, any other value is ignored), the locations they

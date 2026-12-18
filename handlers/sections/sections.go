@@ -8,12 +8,6 @@ import (
 	"app/support/pagehead"
 )
 
-func Sessions(r *web.Request) *web.Response {
-	pagehead.Title(r, "nav.sessions")
-
-	return inertia.Render("Sessions", inertia.Props{})
-}
-
 func Progress(r *web.Request) *web.Response {
 	pagehead.Title(r, "nav.progress")
 

@@ -62,6 +62,8 @@ vi.mock("@inertiajs/react", async (importOriginal) => {
         options?.onFinish?.();
       }),
       post: vi.fn(),
+      // A client-side visit (only the URL and props change).
+      replace: vi.fn(),
     }),
   };
 });
