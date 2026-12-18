@@ -15,6 +15,7 @@
 - `set_number` assigned automatically per `(session_exercise_id, user_id)`; renumbered when a set is deleted.
 - `recorded_by` / `updated_by` always set from `uid()` by trigger (client values ignored).
 - Unique `(session_id, exercise_id)` in `session_exercises`.
+- `session_exercises.exercise_id` references `exercises` **`on delete restrict`**: E06-T01's `DeleteExercise` relies on it to refuse deleting an exercise used in a session (`ErrExerciseInUse`). Replace the stand-in table in `TestAnExerciseUsedInASessionCannotBeDeleted` (`tests/feature/catalog_test.go`) with a real session exercise.
 - RLS: read for session members; write for session members when `is_session_editable(session)`; `user_id` of a set/note must be an accepted participant of that session.
 - Indexes for last-attempt and progress queries: `session_sets (user_id, session_exercise_id)`, `session_exercises (exercise_id, session_id)`.
 

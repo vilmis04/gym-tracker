@@ -131,8 +131,8 @@ jobs:
       - name: Check image size
         run: docker image ls gym-tracker:ci
 
-      # As docker-compose.yml starts the app service: migrate, then serve.
-      - name: Migrate, start and wait for the health check
+      # As docker-compose.yml starts the app service: migrate, seed the catalog, then serve.
+      - name: Migrate, seed the catalog, start and wait for the health check
         env:
           APP_VERSION: ${{ github.sha }}
         run: |
@@ -142,7 +142,7 @@ jobs:
             -e APP_URL=http://127.0.0.1:8000 \
             -e DATABASE_URL="postgres://postgres:postgres@127.0.0.1:5432/gym_tracker?sslmode=disable" \
             -e APP_VERSION="$APP_VERSION" \
-            gym-tracker:ci sh -c "./app migrate --force && exec ./app"
+            gym-tracker:ci sh -c "./app migrate --force && ./app db:seed catalog --force && exec ./app"
           for _ in $(seq 1 30); do
             status="$(docker inspect --format '{{.State.Health.Status}}' app)"
             echo "Health: $status"

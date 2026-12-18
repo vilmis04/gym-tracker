@@ -13,6 +13,7 @@ tests/
   tests.go             tests.New(t, …): a test client on a fresh copy of the database
   feature/             Go feature tests: auth_test.go (Google sign-in, sign-out, redirects),
                        buddies_test.go (requests, search, invites, broadcasts),
+                       catalog_test.go (exercise catalog: seed, uniqueness, owner rules),
                        app_test.go (locales, page head, preferences, channels, health, dev pages)
   helpers/             Vitest helpers: renderWithIntl(), stubInertiaPage() / createPage(), createTestUser()
   setup/unit.ts        Vitest setup: jest-dom, an Inertia mock, browser APIs jsdom lacks
@@ -28,6 +29,8 @@ tests/
 - Google is faked: `client.FakeSocial(social.Google, &social.Profile{…})` or `FakeSocialDenied`.
 - Broadcasts: `broadcasttest.New(client).AssertBroadcasted(func(e events.X, b broadcasttest.Broadcast) bool { … })`.
 - Time: `client.FreezeSecond()`, `client.Travel(…)`.
+- Seeded data: `client.Seed("catalog")` adds the exercise catalog (tags, machines, exercises) for the test; other tests start with an empty catalog.
+- Actions can be called directly with `client.Context()` (see `catalog_test.go`); their writes run as savepoints, so a rejected write (unique or foreign key violation) doesn't break the test's transaction.
 
 ## Unit and component tests
 

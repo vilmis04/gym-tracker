@@ -22,7 +22,7 @@ npm ci
 cp .env.example .env               # then fill in values (see below)
 go run . key:generate --force      # writes APP_KEY into .env
 createdb gym_tracker               # or point DATABASE_URL at another database
-go run . migrate --seed            # tables plus a test user with buddies
+go run . migrate --seed            # tables, the exercise catalog, a test user with buddies
 ```
 
 Then run the Go server and Vite (two terminals):
@@ -41,25 +41,26 @@ Live buddy updates need Reverb and a queue worker: set `BROADCAST_CONNECTION=rev
 
 ## Scripts
 
-| Command                  | What it does                                                                                            |
-| ------------------------ | ------------------------------------------------------------------------------------------------------- |
-| `go run . serve`         | Serve the app on port 8000 (`SERVER_PORT`)                                                              |
-| `go run . migrate`       | Run pending migrations (`--seed` seeds, `migrate:fresh` rebuilds)                                       |
-| `go run . queue:work`    | Run queued jobs (broadcasts)                                                                            |
-| `go run . reverb:start`  | WebSocket server for live updates (port 8080)                                                           |
-| `go test ./...`          | Go feature tests (needs Postgres; see [Tests](#tests))                                                  |
-| `npm run dev`            | Vite dev server (hot reload)                                                                            |
-| `npm run build`          | Build assets into `public/build`                                                                        |
-| `npm run docker:build`   | Build the production image `gym-tracker` ([Docker](#docker))                                            |
-| `npm run lint`           | ESLint; fails on any warning                                                                            |
-| `npm run typecheck`      | `tsc --noEmit`                                                                                          |
-| `npm run format`         | Format with Prettier (sorts Tailwind classes); `format:check` only checks                               |
-| `npm run check:contrast` | WCAG contrast of the key design-token pairs in both themes                                              |
-| `npm run check:colors`   | Fail on raw hex/`rgb()`/`hsl()` colors in `resources/` outside `resources/css/app.css`                  |
-| `npm run i18n:check`     | Missing keys, empty values and ICU errors in `messages/*.json`                                          |
-| `npm test`               | Frontend unit and component tests (Vitest + Testing Library, jsdom)                                     |
-| `npm run test:coverage`  | The same with a coverage report in `coverage/`                                                          |
-| `npm run og:images`      | Screenshot the link preview images into `public/og-image-{lt,en}.png` ([Link previews](#link-previews)) |
+| Command                    | What it does                                                                                            |
+| -------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `go run . serve`           | Serve the app on port 8000 (`SERVER_PORT`)                                                              |
+| `go run . migrate`         | Run pending migrations (`--seed` seeds, `migrate:fresh --seed` rebuilds and reseeds)                    |
+| `go run . db:seed catalog` | (Re)seed the exercise catalog from `database/seeders/catalog.json`; idempotent, deploys run it          |
+| `go run . queue:work`      | Run queued jobs (broadcasts)                                                                            |
+| `go run . reverb:start`    | WebSocket server for live updates (port 8080)                                                           |
+| `go test ./...`            | Go feature tests (needs Postgres; see [Tests](#tests))                                                  |
+| `npm run dev`              | Vite dev server (hot reload)                                                                            |
+| `npm run build`            | Build assets into `public/build`                                                                        |
+| `npm run docker:build`     | Build the production image `gym-tracker` ([Docker](#docker))                                            |
+| `npm run lint`             | ESLint; fails on any warning                                                                            |
+| `npm run typecheck`        | `tsc --noEmit`                                                                                          |
+| `npm run format`           | Format with Prettier (sorts Tailwind classes); `format:check` only checks                               |
+| `npm run check:contrast`   | WCAG contrast of the key design-token pairs in both themes                                              |
+| `npm run check:colors`     | Fail on raw hex/`rgb()`/`hsl()` colors in `resources/` outside `resources/css/app.css`                  |
+| `npm run i18n:check`       | Missing keys, empty values and ICU errors in `messages/*.json`                                          |
+| `npm test`                 | Frontend unit and component tests (Vitest + Testing Library, jsdom)                                     |
+| `npm run test:coverage`    | The same with a coverage report in `coverage/`                                                          |
+| `npm run og:images`        | Screenshot the link preview images into `public/og-image-{lt,en}.png` ([Link previews](#link-previews)) |
 
 Before opening a PR run `npm run lint && npm run typecheck && npm run format:check && npm run check:contrast && npm run check:colors && npm run i18n:check && npm test && npm run build && go vet ./... && go test ./...`.
 
@@ -89,8 +90,8 @@ Coolify deploys `docker-compose.yml` (app, queue worker, Reverb and Postgres) af
 | `main.go`, `bootstrap/` | Application setup: middleware, shared Inertia props, head defaults                  |
 | `routes/`               | `web.go` (pages per language, `/actions/*` JSON endpoints), `api.go`, `channels.go` |
 | `handlers/`             | One package per page or endpoint group                                              |
-| `actions/`              | Buddy rules (requests, cooldown, search, invites) shared by handlers                |
-| `models/`, `database/`  | Models, migrations, factories, seeders                                              |
+| `actions/`              | Buddy rules (requests, cooldown, search, invites), exercise catalog rules           |
+| `models/`, `database/`  | Models, migrations, factories, seeders (`catalog.json`: seeded exercise catalog)    |
 | `events/`               | `BuddyConnectionChanged`, broadcast on `private-users.{id}`                         |
 | `support/`              | Localization (`/lt`, `/en`, locale cookie), JSON results, head helpers              |
 | `messages/`             | Translations, shared by Go (page titles) and React                                  |
