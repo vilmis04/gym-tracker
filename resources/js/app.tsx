@@ -15,6 +15,8 @@ const SIGNED_IN_PAGES = new Set([
   "Settings",
   "ExerciseLibrary",
   "ExerciseDetail",
+  "SessionNew",
+  "Session",
 ]);
 
 void createInertiaApp({

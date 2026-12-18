@@ -25,13 +25,22 @@ func Error(err error) *web.Response {
 		errors.Is(err, actions.ErrConnectionNotFound),
 		errors.Is(err, actions.ErrMachineNotFound),
 		errors.Is(err, actions.ErrExerciseNotFound),
+		errors.Is(err, actions.ErrSessionNotFound),
+		errors.Is(err, actions.ErrInvitationNotFound),
+		errors.Is(err, actions.ErrParticipantNotFound),
 		db.IsNotFound(err):
 		return result.Fail(result.NotFound)
-	case errors.Is(err, actions.ErrNotCatalogOwner):
+	case errors.Is(err, actions.ErrNotCatalogOwner),
+		errors.Is(err, actions.ErrNotSessionOwner),
+		errors.Is(err, actions.ErrNotSessionMember),
+		errors.Is(err, actions.ErrInviteeNotBuddy):
 		return result.Fail(result.Forbidden)
 	case errors.Is(err, actions.ErrDuplicateMachine),
 		errors.Is(err, actions.ErrDuplicateExercise),
-		errors.Is(err, actions.ErrExerciseInUse):
+		errors.Is(err, actions.ErrExerciseInUse),
+		errors.Is(err, actions.ErrInvalidSessionTransition),
+		errors.Is(err, actions.ErrSessionClosed),
+		errors.Is(err, actions.ErrOwnerCannotLeave):
 		return result.Fail(result.Conflict)
 	default:
 		return web.Fail(err)
