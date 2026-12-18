@@ -7,11 +7,11 @@ PostgreSQL. The schema is defined by Go migrations in [`database/migrations`](..
 ```
 users ─┬─< buddy_connections >─┬─ users
        │
-       ├─< gym_sessions (owner)                       planned
+       ├─< gym_sessions (owner)
        │        │
        │        ├─< session_participants >── users
        │        │
-       │        └─< session_exercises >── exercises ──> machines
+       │        └─< session_exercises >── exercises ──> machines      planned (E08)
        │                  │                   │
        │                  ├─< session_sets    └─< exercise_tags >── tags
        │                  └─< session_exercise_notes
@@ -158,28 +158,40 @@ Rules (`actions/catalog.go`, `actions/exercise_search.go`, `actions/exercise_lib
 When a user used an exercise: `user_id bigint`, `exercise_id uuid`, `used_at timestamp`, any number of rows per pair (readers take `max(used_at)`). Empty for now (migration `2026_12_16_000001_add_exercise_search`); E08-T01 replaces it with a view over `session_sets` ⋈ `session_exercises`. Feeds "Recently used" (the picker's suggestions), the search tie-break and the library's "Only exercises I've done", "My last attempt" and up-front "Can't delete: used in sessions" (E06-T07).
 
 ### `gym_sessions`
+Built in E07-T01 (migration `2026_12_18_000000_create_gym_sessions_tables`). Timestamps are UTC `timestamp`, like the other tables.
+
 | Column | Type | Notes |
 |---|---|---|
 | id | uuid PK | |
-| owner_id | bigint FK → users | |
-| title | text | optional, default generated ("Tuesday session") |
-| scheduled_at | timestamptz not null | |
-| started_at, completed_at | timestamptz | |
-| status | enum `planned` \| `active` \| `completed` \| `cancelled` | |
-| location | text | optional |
-| created_at / updated_at | timestamptz | |
+| owner_id | bigint FK → users, `on delete cascade` | can't change (trigger) |
+| title | text, nullable | trimmed, never blank; `null` = the UI shows the generated default ("Tuesday session") |
+| scheduled_at | timestamp not null | |
+| started_at, completed_at | timestamp, nullable | set by the status trigger, never by the app |
+| status | `planned` \| `active` \| `completed` \| `cancelled`, default `planned` | a new session is `planned` or `active` |
+| location | text, nullable | trimmed, never blank |
+| created_at / updated_at | timestamp | |
+
+- Check `gym_sessions_timestamps_match_status`: planned → no `started_at` / `completed_at`; active → `started_at` only; completed → both; cancelled → no `completed_at`.
+- Trigger `gym_sessions_check_new` (before insert): status `planned` or `active`, `started_at = utc_now()` when active.
+- Trigger `gym_sessions_check_change` (before update): `planned → active | cancelled`, `active → completed | cancelled`, `completed → active` (reopen, only while `is_within_session_edit_window(completed_at)`); keeping the status is always allowed. Sets `started_at` on the first start, `completed_at` on completion, clears `completed_at` on reopen / cancel. Errors: SQLSTATE `GS001` "invalid session status transition: completed → planned", `GS002` reopen after the edit window.
+- Trigger `gym_sessions_add_owner` (after insert): adds the owner to `session_participants` as `owner` / `accepted`.
 
 ### `session_participants`
 | Column | Type | Notes |
 |---|---|---|
-| session_id | uuid FK | PK (session_id, user_id) |
-| user_id | bigint FK → users | |
-| role | enum `owner` \| `participant` | |
-| invite_status | enum `invited` \| `accepted` \| `declined` \| `left` \| `removed` | owner inserted as `accepted` |
-| invited_by | bigint FK | |
-| responded_at | timestamptz | |
+| session_id | uuid FK → gym_sessions, `on delete cascade` | PK (session_id, user_id) |
+| user_id | bigint FK → users, `on delete cascade` | index (user_id, invite_status) |
+| role | `owner` \| `participant` | one owner per session (partial unique index) |
+| invite_status | `invited` \| `accepted` \| `declined` \| `left` \| `removed` | owner inserted as `accepted` (Q4: `left` / `removed`) |
+| invited_by | bigint FK → users, nullable, `on delete set null` | `null` on the owner's row |
+| responded_at | timestamp, nullable | `null` exactly while `invited`; set by the trigger on every other status |
+| created_at / updated_at | timestamp | |
 
-Helper: `is_session_member(session uuid, user text)` → accepted participant.
+- Trigger `session_participants_check_new`: only the session's owner has the `owner` role; everyone else starts `invited`.
+- Trigger `session_participants_check_change`: `invited → accepted | declined | removed`, `accepted → left | removed`, `declined | left | removed → invited` (invite again); session, user and role never change; the owner's row stays `accepted`. Errors: SQLSTATE `GS003`.
+- Nothing references `buddy_connections`: being buddies is checked only when inviting (`actions.InviteToSession`), so removing a buddy leaves shared sessions alone.
+
+Helpers (SQL, `stable`): `is_session_member(target_session_id uuid, target_user_id bigint)` → accepted participant; `is_within_session_edit_window(completed_at timestamp)` → `completed_at > utc_now() - 7 days` (D7; E07-T06 builds `is_session_editable` on it); `utc_now()` → `now()` as UTC `timestamp`.
 
 ### `session_exercises`
 | Column | Type | Notes |
@@ -218,11 +230,11 @@ Helper: `is_session_member(session uuid, user text)` → accepted participant.
 
 | Table | Read | Write |
 |---|---|---|
-| users | self; buddies and users with a pending request either way; search results and invite links show only name and photo | self: `locale`, `theme`, `invite_code` |
+| users | self; buddies and users with a pending request either way; co-participants of a session the user sees (name and photo in `FindSession`); search results and invite links show only name and photo | self: `locale`, `theme`, `invite_code` |
 | buddy_connections | where self is requester or addressee | see [rules](#buddy_connections) |
 | machines, exercises, tags, exercise_tags, translations | any signed-in user | create; change own entries only (tags and translations: seed only) |
-| gym_sessions | session members + invited users | owner creates, updates, cancels |
-| session_participants | session members + invited users | owner invites (only buddies); invitee answers; participant can leave |
+| gym_sessions | session members + invited users | owner creates, edits details (not once cancelled), cancels; any member starts, completes, reopens |
+| session_participants | session members + invited users (every row, with name and photo) | owner invites (only buddies, while planned / active) and removes; invitee accepts / declines; participant (not the owner) leaves |
 | session_exercises, session_sets, session_exercise_notes | session members | session members, while the session is not `cancelled` and not locked (D7) |
 
 ## Key queries (planned)

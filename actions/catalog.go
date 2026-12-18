@@ -156,7 +156,7 @@ func DeleteMachine(ctx context.Context, userID int64, machineID uuid.UUID) error
 func CreateExercise(ctx context.Context, userID int64, fields ExerciseFields) (models.Exercise, error) {
 	exercise := models.Exercise{
 		Name:        canonicalName(fields.Name),
-		Description: canonicalDescription(fields.Description),
+		Description: canonicalOptionalText(fields.Description),
 		MachineID:   fields.MachineID,
 		CreatedBy:   &userID,
 	}
@@ -194,7 +194,7 @@ func UpdateExercise(ctx context.Context, userID int64, exerciseID uuid.UUID, fie
 
 		err = model.Update(ctx, &exercise, db.Values{
 			"name":        name,
-			"description": canonicalDescription(fields.Description),
+			"description": canonicalOptionalText(fields.Description),
 			"machine_id":  fields.MachineID,
 		})
 		if err != nil {
@@ -395,12 +395,12 @@ func canonicalName(name string) string {
 	return strings.Join(strings.Fields(name), " ")
 }
 
-func canonicalDescription(description *string) *string {
-	if description == nil {
+func canonicalOptionalText(text *string) *string {
+	if text == nil {
 		return nil
 	}
 
-	trimmed := strings.TrimSpace(*description)
+	trimmed := strings.TrimSpace(*text)
 	if trimmed == "" {
 		return nil
 	}
