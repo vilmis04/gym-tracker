@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { fetchRecentExercises, searchExercises } from "./search-exercises";
+import { fetchExerciseSuggestions, searchExercises } from "./search-exercises";
 
 const BENCH_PRESS = {
   id: "5a19961e-ae33-5ce3-bce2-6d8935e0123d",
@@ -51,7 +51,7 @@ describe("searchExercises", () => {
   });
 });
 
-describe("fetchRecentExercises", () => {
+describe("fetchExerciseSuggestions", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", vi.fn());
   });
@@ -59,23 +59,32 @@ describe("fetchRecentExercises", () => {
     vi.unstubAllGlobals();
   });
 
-  it("lists the user's recent exercises", async () => {
-    respondWith({ ok: true, data: [BENCH_PRESS] });
+  it("asks for the suggestions in the locale", async () => {
+    const suggestions = { source: "popular", exercises: [BENCH_PRESS] };
+    respondWith({ ok: true, data: suggestions });
 
-    await expect(fetchRecentExercises({ locale: "en" })).resolves.toEqual([
-      BENCH_PRESS,
-    ]);
+    await expect(
+      fetchExerciseSuggestions({ locale: "en", limit: 8 }),
+    ).resolves.toEqual(suggestions);
     expect(fetch).toHaveBeenCalledWith(
-      "/actions/exercises/recent?locale=en",
+      "/actions/exercises/suggestions?locale=en&limit=8",
       expect.anything(),
+    );
+  });
+
+  it("rejects an unknown source", async () => {
+    respondWith({ ok: true, data: { source: "trending", exercises: [] } });
+
+    await expect(fetchExerciseSuggestions({ locale: "en" })).rejects.toThrow(
+      "Exercise suggestions failed: UNKNOWN",
     );
   });
 
   it("fails with the server's code", async () => {
     respondWith({ ok: false, error: "UNAUTHORIZED" }, 401);
 
-    await expect(fetchRecentExercises({ locale: "en" })).rejects.toThrow(
-      "Recent exercises failed: UNAUTHORIZED",
+    await expect(fetchExerciseSuggestions({ locale: "en" })).rejects.toThrow(
+      "Exercise suggestions failed: UNAUTHORIZED",
     );
   });
 });

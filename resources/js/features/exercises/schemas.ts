@@ -25,3 +25,12 @@ export const exerciseMatchSchema = exerciseSummarySchema.extend({
   score: z.number(),
   isExactMatch: z.boolean(),
 });
+
+/**
+ * What the picker shows before typing (actions.ExerciseSuggestions in Go):
+ * the user's recent exercises, or popular seeded ones while they have none.
+ */
+export const exerciseSuggestionsSchema = z.object({
+  source: z.enum(["recent", "popular"]),
+  exercises: z.array(exerciseSummarySchema),
+});

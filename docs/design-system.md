@@ -204,6 +204,7 @@ Searchable picker for exercises, machines, tags and buddies (`resources/js/compo
 - **Keyboard and screen readers.** The input is `role="combobox"` with `aria-controls` → `listbox` and `aria-activedescendant` → the highlighted `option` (`bg-primary-soft`); ↑ / ↓ / Home / End move, Enter picks, Esc closes and returns focus to the trigger. Chosen options have `aria-checked="true"` and a check icon. A polite `role="status"` says "Loading", "N results", the empty text or the error. The trigger is named "{label} {value or placeholder}" (`aria-labelledby`) so the current value is read out; FormField's `aria-describedby` is passed on; its `aria-invalid` becomes a destructive ring (`data-invalid`), since buttons can't be `aria-invalid`.
 - **Multiple.** Selected items are removable Chips in the field (a labelled list); the popover anchors to the whole field. Removing a chip moves focus to the next chip, else the previous, else the trigger.
 - **Layout.** ≥ 1024 px: popover as wide as the field, max 26 rem tall, list scrolls under the sticky create option. < 1024 px: `Sheet size="full"` titled with `label`, input focused at the top, list fills the rest above the keyboard.
+- **Options added for the exercise picker (E06-T03).** `initialItemsHeading` heads `initialItems` (a cmdk group: muted 14 px medium heading, announced as the group's name); `minQueryLength` (default 1) leaves shorter queries unsearched, so the initial items stay, with no highlight and no create option; `isExactMatch(item, normalizedQuery)` replaces the label comparison that hides the create option (the exercise search compares every language's name); `onOpenChange` reports opening and closing; `trigger` (single mode) replaces the field with the owner's own element, e.g. a button, rendered `asChild` (the popover is then 384 px wide instead of the field's width).
 - Default strings are in the `ui` message namespace (`comboboxCreate`, `comboboxResultCount` — an ICU plural: "1 rezultatas", "2 rezultatai", "10 rezultatų" —, `comboboxNoResults`, `comboboxSearchFailed`, `comboboxSearch`); each has a prop.
 
 ### NumberStepper (E02-T05)
@@ -347,6 +348,19 @@ No design on the canvas; the standard Toast, with the `id` keeping one toast per
 
 - **New request** (to the user): "{name} wants to be your gym buddy" / "{name} kviečia tapti treniruočių draugais" with the action **View** / **Peržiūrėti** (opens `/{locale}/buddies`). **Request accepted** (the user's own): "You and {name} are now gym buddies" (the text the accepting side sees too), no action. If the name can't be read: "You have a new buddy request" / "Your buddy request was accepted".
 - Shown on every page of the signed-in area; the page underneath updates at the same time (cards, buddy list, Home's pending row). Nothing for the user's own actions (their buttons confirm them), declines, cancellations or removals (those only update the page), and no toast for changes that happened while the app was asleep: the refreshed page shows them.
+
+### Exercise picker (E06-T03)
+
+From the canvas's "Add exercise" artboard (`ExercisePicker.dc.html`: title, search field, rows of name with the match in bold and the machine muted, dashed **Create “squ”** at the bottom). `ExercisePicker` (`resources/js/features/exercises/components/`) is the Combobox with:
+
+- **Trigger:** by default the Combobox field ("Find an exercise" / "Raskite pratimą", named "Add exercise …"); the session page passes its own **Add exercise** button as `trigger`. Previewed on `/dev/ui` with both, against the live endpoints.
+- **Before typing:** "Recently used" / "Neseniai atlikti" (up to 8, newest first) or, for a user who has logged nothing, "Popular exercises" / "Populiarūs pratimai" (the catalog's curated `popular` list). Loaded when the picker mounts and again on every opening (the last list stays meanwhile); if that fails the list starts empty and typing still works. One character keeps this list (search starts at 2).
+- **Results:** ranked by the server (E06-T02), 200 ms after the last keystroke, previous request aborted. Rows: 64 px min, the display name 16 px with the query's match in a `<mark>` (semibold, no fill; a result matched through its other language's name or a typo has no mark), the machine in muted 14 px below (the mock-up's 13 px snapped to the scale). No tags.
+- **"Already added"** (`excludeIds`): a neutral `Badge` at the row's end; the row stays selectable and `onSelect(exercise, { isAlreadyAdded: true })` lets the session jump to it. Hidden commas keep the option's accessible name readable ("Bench press, Barbell, Already added").
+- **Create “{query}”**: the Combobox's sticky dashed option, shown once results for a query of 2+ characters arrived and none has `isExactMatch` (any language's name equals the query ignoring case, accents and spacing); `onCreate(trimmedQuery)` opens the create form (E06-T04); the picker closes.
+- **Empty:** "No exercises found" / "Pratimų nerasta" above the create option.
+- **Deviation:** the mock-up draws a 620 px bottom sheet with a drag handle; the picker keeps the Combobox's full-height sheet below 1024 px (E02-T04), so the field and results stay above the on-screen keyboard.
+- Checked at 390 px (EN light, dark) and 360 px (LT light, dark), and 1280 px (popover; EN light, LT dark): suggestions, search with highlight, create, exact match without create, "Already added" (also "Jau pridėtas"), keyboard only (Enter picks, focus returns to the trigger, Enter reopens); no horizontal scroll, no console errors.
 
 ## Iconography
 

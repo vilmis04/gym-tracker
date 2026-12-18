@@ -54,7 +54,14 @@
     "emptyState": "Your planned and past sessions will appear here."
   },
   "exercises": {
-    "emptyState": "Your exercises and machines will appear here."
+    "emptyState": "Your exercises and machines will appear here.",
+    "pickerLabel": "Add exercise",
+    "pickerPlaceholder": "Find an exercise",
+    "pickerSearchPlaceholder": "Search exercises",
+    "pickerRecentlyUsed": "Recently used",
+    "pickerPopular": "Popular exercises",
+    "pickerNoResults": "No exercises found",
+    "pickerAlreadyAdded": "Already added"
   },
   "logging": {
     "addSet": "Add set"

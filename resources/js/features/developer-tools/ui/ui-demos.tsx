@@ -53,6 +53,11 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { showToast } from "@/components/ui/toast";
+import { ExercisePicker } from "@/features/exercises/components/exercise-picker";
+import type {
+  ExercisePickerSelectDetails,
+  PickerExercise,
+} from "@/features/exercises/components/exercise-picker.types";
 import { normalizeSearchText } from "@/lib/utils/normalize-search-text";
 
 import {
@@ -395,6 +400,70 @@ export function ComboboxDemo() {
           onCreate={createTag}
         />
       </FormField>
+    </div>
+  );
+}
+
+/**
+ * The real ExercisePicker against the live endpoints (sign in first with
+ * /dev/sign-in), with a stand-in session list for `excludeIds` until the
+ * session page (E08) hosts it.
+ */
+export function ExercisePickerDemo() {
+  const [sessionExercises, setSessionExercises] = useState<
+    readonly PickerExercise[]
+  >([]);
+  const sessionExerciseIds = useMemo(
+    () => sessionExercises.map((exercise) => exercise.id),
+    [sessionExercises],
+  );
+
+  const addExercise = (
+    exercise: PickerExercise,
+    { isAlreadyAdded }: ExercisePickerSelectDetails,
+  ) => {
+    if (isAlreadyAdded) {
+      showToast(`Would jump to “${exercise.displayName}” in the session`);
+      return;
+    }
+    setSessionExercises((current) => [...current, exercise]);
+  };
+
+  const openCreateForm = (name: string) =>
+    showToast(`Would open “Create exercise” with “${name}”`);
+
+  return (
+    <div className="flex max-w-md flex-col gap-4">
+      <ExercisePicker
+        onSelect={addExercise}
+        onCreate={openCreateForm}
+        excludeIds={sessionExerciseIds}
+      />
+      <ExercisePicker
+        onSelect={addExercise}
+        onCreate={openCreateForm}
+        excludeIds={sessionExerciseIds}
+        trigger={
+          <Button variant="secondary" className="self-start">
+            <Plus aria-hidden="true" size={20} strokeWidth={1.5} />
+            Add exercise
+          </Button>
+        }
+      />
+      <ol aria-label="Session exercises" className="flex flex-col gap-2">
+        {sessionExercises.map((exercise) => (
+          <li key={exercise.id}>
+            <Chip
+              label={exercise.displayName}
+              onRemove={() =>
+                setSessionExercises((current) =>
+                  current.filter(({ id }) => id !== exercise.id),
+                )
+              }
+            />
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }

@@ -26,6 +26,7 @@ import {
   ComboboxDemo,
   DialogDemo,
   DropdownMenuDemo,
+  ExercisePickerDemo,
   LoadingButtonDemo,
   NumberStepperDemo,
   PopoverDemo,
@@ -109,6 +110,14 @@ export default function UiPage() {
 
       <DemoSection title="Combobox">
         <ComboboxDemo />
+      </DemoSection>
+
+      <DemoSection title="ExercisePicker (E06-T03)">
+        <p className="text-muted-foreground">
+          Live search and suggestions: sign in first (/dev/sign-in). Picked
+          exercises go to the list below and come back as “Already added”.
+        </p>
+        <ExercisePickerDemo />
       </DemoSection>
 
       <DemoSection title="NumberStepper">

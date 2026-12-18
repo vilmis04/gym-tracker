@@ -2,18 +2,18 @@ import { z } from "zod";
 
 import { requestJson } from "@/lib/http/request-json";
 
-import { exerciseMatchSchema, exerciseSummarySchema } from "./schemas";
+import { exerciseMatchSchema, exerciseSuggestionsSchema } from "./schemas";
 
 import type {
   ExerciseListOptions,
   ExerciseListQuery,
   ExerciseMatch,
-  ExerciseSummary,
+  ExerciseSuggestions,
 } from "./exercises.types";
 
 /**
  * Mirrors the server (exerciseSearchMinQueryLength in actions): shorter
- * queries find nothing, so they aren't sent; show recent exercises instead.
+ * queries find nothing, so they aren't sent; show the suggestions instead.
  */
 export const EXERCISE_SEARCH_MIN_QUERY_LENGTH = 2;
 
@@ -42,23 +42,25 @@ export async function searchExercises(
 }
 
 /**
- * The exercises the user logged most recently, newest first, each once.
+ * What the picker shows before typing: the exercises the user logged most
+ * recently (newest first, each once), or popular seeded exercises while they
+ * have logged none.
  *
  * @throws {Error} When the request fails or `signal` aborts it.
  */
-export async function fetchRecentExercises({
+export async function fetchExerciseSuggestions({
   locale,
   limit,
   signal,
-}: ExerciseListOptions): Promise<ExerciseSummary[]> {
+}: ExerciseListOptions): Promise<ExerciseSuggestions> {
   const result = await requestJson({
     method: "GET",
-    url: `/actions/exercises/recent?${buildQuery({ locale, limit })}`,
-    schema: z.array(exerciseSummarySchema),
+    url: `/actions/exercises/suggestions?${buildQuery({ locale, limit })}`,
+    schema: exerciseSuggestionsSchema,
     signal,
   });
   if (!result.ok) {
-    throw new Error(`Recent exercises failed: ${result.error}`);
+    throw new Error(`Exercise suggestions failed: ${result.error}`);
   }
   return result.data;
 }
