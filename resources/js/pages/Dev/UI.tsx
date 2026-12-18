@@ -27,6 +27,7 @@ import {
   DialogDemo,
   DropdownMenuDemo,
   ExercisePickerDemo,
+  MachinePickerDemo,
   LoadingButtonDemo,
   NumberStepperDemo,
   PopoverDemo,
@@ -118,6 +119,15 @@ export default function UiPage() {
           exercises go to the list below and come back as “Already added”.
         </p>
         <ExercisePickerDemo />
+      </DemoSection>
+
+      <DemoSection title="MachinePicker (E06-T06)">
+        <p className="text-muted-foreground">
+          Live search, suggestions and create: sign in first (/dev/sign-in).
+          Creating a name that exists in any language selects that machine.
+          Rename works for machines you created.
+        </p>
+        <MachinePickerDemo />
       </DemoSection>
 
       <DemoSection title="NumberStepper">

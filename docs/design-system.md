@@ -362,6 +362,17 @@ From the canvas's "Add exercise" artboard (`ExercisePicker.dc.html`: title, sear
 - **Deviation:** the mock-up draws a 620 px bottom sheet with a drag handle; the picker keeps the Combobox's full-height sheet below 1024 px (E02-T04), so the field and results stay above the on-screen keyboard.
 - Checked at 390 px (EN light, dark) and 360 px (LT light, dark), and 1280 px (popover; EN light, LT dark): suggestions, search with highlight, create, exact match without create, "Already added" (also "Jau pridėtas"), keyboard only (Enter picks, focus returns to the trigger, Enter reopens); no horizontal scroll, no console errors.
 
+### Machine picker and rename dialog (E06-T06)
+
+No artboard of its own: the create-exercise mock-up shows **Machine** as a field, so `MachinePicker` (`resources/js/features/exercises/components/`) is the Combobox field (E02-T04) in single mode inside a FormField:
+
+- **Field:** "Machine" / "Treniruoklis"; "Choose a machine" / "Pasirinkite treniruoklį" while empty, else the machine's name in the reader's language ("Hanteliai" in LT, "Dumbbells" in EN).
+- **Before typing:** "Common machines" / "Dažni treniruokliai": the 8 machines most catalog exercises use. One character keeps this list (search starts at 2).
+- **Results:** ranked by the server in both languages, labels only (no second line), the match in a `<mark>`; "No machines found" / "Treniruoklių nerasta".
+- **Create “{query}”:** the Combobox's dashed option while no result's name in any language equals the query; one tap creates the machine and selects it (the field shows it when the server answers). If the name exists ("smith machine"), that machine is selected and a toast says "“Smith machine” already exists, so it’s selected". A failure keeps the field as it was and shows a toast ("Couldn’t add the machine. Try again.", or "Use 2 to 60 characters." for a name over 60).
+- **Rename machine** (`RenameMachineDialog`, for the library page's own machines): the Dialog with the title, one **Name** field starting with the current name and focused, then **Save** (primary, spinner while saving) and **Cancel**. Errors show under the field with the destructive ring: "Use 2 to 60 characters." (checked before sending), "A machine with this name already exists.", "You can only rename machines you added.", or "Couldn’t rename the machine. Try again."; it stays open. Success closes it and toasts "Renamed to “{name}”".
+- Checked on `/dev/ui` (English only there) at 360 px (light, dark), 390 px (light) and 1280 px (light, dark; popover): suggestions, "hantel" → Dumbbells, "smith" → Smith machine, create selects, the rename dialog's FORBIDDEN error; no horizontal scroll; the only console message is the browser's log of that intended 403.
+
 ## Iconography
 
 `lucide-react`, 1.5 px stroke, 20 px default size, colored with `currentColor`.

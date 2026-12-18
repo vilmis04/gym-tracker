@@ -18,21 +18,6 @@ const (
 	ExerciseListMaxLimit = 50
 )
 
-// exerciseSearchMinQueryLength: shorter queries match too much to rank
-// usefully, so they find nothing and the picker shows recent exercises
-// instead (the suggestions). The frontend mirrors it (EXERCISE_SEARCH_MIN_QUERY_LENGTH).
-const exerciseSearchMinQueryLength = 2
-
-// exerciseTrigramThreshold is the least word similarity of a typo match:
-// "benhc" shares half its trigrams with "bench".
-const exerciseTrigramThreshold = "0.3"
-
-// fuzzyMinQueryLength is the shortest query matched by trigram similarity and
-// in descriptions: two letters share a trigram with every word that starts
-// with the first one ("bi" with "bench"), and a 2-letter infix ("pr") is in
-// nearly every description, with no trigram for the index to use.
-const fuzzyMinQueryLength = 3
-
 // ExerciseSummary is an exercise as lists show it: the names in the reader's
 // language, its machine and tags, so a result needs no further request.
 type ExerciseSummary struct {
@@ -84,32 +69,21 @@ type ExerciseSuggestions struct {
 // of the name that does, then names within trigram similarity 0.3 (typos),
 // then descriptions containing the query. Equal scores rank the exercises
 // userID used most recently first, then alphabetically by display name. A
-// query shorter than exerciseSearchMinQueryLength finds nothing; trigram and
+// query shorter than catalogSearchMinQueryLength finds nothing; trigram and
 // description matching need fuzzyMinQueryLength.
 func SearchExercises(ctx context.Context, userID int64, locale, query string, limit int) ([]ExerciseMatch, error) {
 	query = canonicalName(query)
-	if len([]rune(query)) < exerciseSearchMinQueryLength {
+	if len([]rune(query)) < catalogSearchMinQueryLength {
 		return []ExerciseMatch{}, nil
 	}
 
 	return db.TransactionValue(ctx, func(ctx context.Context) ([]ExerciseMatch, error) {
-		// For this transaction only: <% then finds names whose closest word
-		// is at least this similar, through the trigram indexes.
-		_, err := db.Exec(ctx, "select set_config('pg_trgm.word_similarity_threshold', ?, true)", exerciseTrigramThreshold)
+		search, err := prepareNameSearch(ctx, query)
 		if err != nil {
 			return nil, err
 		}
 
-		term, err := db.SelectOne[string](ctx, "select lower(f_unaccent(?))", query)
-		if err != nil {
-			return nil, err
-		}
-
-		pattern := escapeLike(term)
-		canMatchFuzzy := len([]rune(term)) >= fuzzyMinQueryLength
-
-		return db.Select[ExerciseMatch](ctx, searchExercisesSQL,
-			term, pattern+"%", "% "+pattern+"%", "%"+pattern+"%", canMatchFuzzy, limit, locale, userID)
+		return db.Select[ExerciseMatch](ctx, searchExercisesSQL, append(search.bindings(limit), locale, userID)...)
 	})
 }
 
@@ -133,78 +107,41 @@ func SuggestExercises(ctx context.Context, userID int64, locale string, limit in
 	return ExerciseSuggestions{Source: ExerciseSuggestionsPopular, Exercises: popular}, err
 }
 
-// Scores: exact name 4, name prefix 3.5, word prefix 3, trigram 2 + the
-// mean of word and whole-name similarity (under 3), description 1; an
-// exercise scores its best name.
+// Scores: the names' (nameMatchesSQL), then description 1; an exercise
+// scores its best name.
 //
-// Each tier only runs when the tiers above it found fewer exercises than
-// the page holds, since none of its rows could rank into the page otherwise:
-// a common word ("press") or a description word shared by thousands of
-// exercises then costs no trigram or description matching. The input values
-// are columns of a subquery the planner inlines, so each condition compares
-// a column with a constant and can use the trigram indexes. The page is
+// The description tier only runs when the name tiers found fewer exercises
+// than the page holds, like the trigram tier: a description word shared by
+// thousands of exercises then costs no description matching. The page is
 // ranked and cut before its tags are read.
 //
-// Bindings: term, prefix pattern, word prefix pattern, infix pattern,
-// whether trigrams and descriptions may match, limit, locale, user id.
+// Bindings: nameSearch.bindings, locale, user id.
 const searchExercisesSQL = `
-	with input as not materialized (
-		select ?::text as term, ?::text as prefix, ?::text as word_prefix, ?::text as infix,
-			?::boolean as can_match_fuzzy, ?::int as page_size
-	),
+	with ` + nameSearchInputSQL + `,
 	names as not materialized (
-		select id as exercise_id, name_normalized from exercises
+		select id as entry_id, name_normalized from exercises
 		union all
 		select exercise_id, name_normalized from exercise_translations
-	),
-	prefix_matches as (
-		select names.exercise_id,
-			max(case
-				when names.name_normalized = input.term then 4
-				when names.name_normalized like input.prefix then 3.5
-				else 3
-			end) as score,
-			bool_or(names.name_normalized = input.term) as is_exact_match
-		from input, names
-		where names.name_normalized like input.prefix or names.name_normalized like input.word_prefix
-		group by names.exercise_id
-	),
-	trigram_matches as (
-		select names.exercise_id,
-			2 + least(0.99, max(
-				word_similarity(input.term, names.name_normalized) + similarity(input.term, names.name_normalized)
-			) / 2) as score,
-			false as is_exact_match
-		from input, names
-		where input.can_match_fuzzy
-			and (select count(*) from prefix_matches) < input.page_size
-			and input.term <% names.name_normalized
-		group by names.exercise_id
-	),
-	name_matches as (
-		select * from prefix_matches
-		union all
-		select * from trigram_matches
-	),
+	),` + nameMatchesSQL + `,
 	description_matches as (
-		select descriptions.exercise_id, 1 as score, false as is_exact_match
+		select descriptions.entry_id, 1 as score, false as is_exact_match
 		from input, (
-			select id as exercise_id, description_normalized from exercises
+			select id as entry_id, description_normalized from exercises
 			union all
 			select exercise_id, description_normalized from exercise_translations
 		) as descriptions
 		where input.can_match_fuzzy
-			and (select count(distinct exercise_id) from name_matches) < input.page_size
+			and (select count(distinct entry_id) from name_matches) < input.page_size
 			and descriptions.description_normalized like input.infix
 	),
 	ranked as (
-		select exercise_id, round(max(score)::numeric, 3)::float8 as score, bool_or(is_exact_match) as is_exact_match
+		select entry_id as exercise_id, round(max(score)::numeric, 3)::float8 as score, bool_or(is_exact_match) as is_exact_match
 		from (
 			select * from name_matches
 			union all
 			select * from description_matches
 		) as matches
-		group by exercise_id
+		group by entry_id
 	),
 	page as (
 		select ` + exerciseSummaryColumns + `, ranked.score, ranked.is_exact_match, usage.last_used_at

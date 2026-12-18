@@ -48,7 +48,7 @@
 1. "Continue with Google" goes to `/auth/google/redirect`; the callback (`handlers/sociallogin`) finds the user by Google id, or links an existing user by **verified** email, or creates one with the page's language. An unverified email or a denied consent returns to sign-in with an error.
 2. `auth.Authenticate` protects the signed-in pages and every `/actions/…` endpoint; guests go to `/{locale}/sign-in`. `auth.RedirectIfAuthenticated` sends signed-in users from the landing and sign-in pages to Home.
 3. Signing out (`POST /sign-out`) ends the session and rotates the remember token.
-4. Authorization is in the actions: a user only answers requests sent to them, only removes their own connections, and search never returns emails or the user themselves. The exercise catalog is readable by every signed-in user; only an entry's creator changes or deletes it, and seeded entries nobody does.
+4. Authorization is in the actions: a user only answers requests sent to them, only removes their own connections, and search never returns emails or the user themselves. The exercise catalog is readable by every signed-in user; only an entry's creator changes or deletes it, and seeded entries nobody does. A machine's name is unique in every language (its translations count), so creating a machine that exists selects it instead.
 5. **Preferences.** Language and theme apply on the device first (locale in the URL and cookie, theme in local storage), then `PATCH /actions/preferences` saves them on the user. The first page after a sign-in gets a `signedIn` flash with the saved preferences, which `ApplySavedPreferences` applies on that device, or saves the device's choice when the user never chose.
 
 ## Realtime
@@ -61,7 +61,7 @@ Buddy connection changes dispatch an event (`events/buddies.go`) that is broadca
 main.go, bootstrap/        app setup (providers, middleware)
 routes/                    web.go (pages, actions, dev pages), api.go (/api/health), channels.go
 handlers/<area>/           HTTP handlers → Inertia pages or JSON results
-actions/                   business rules (buddies, exercise catalog and search)
+actions/                   business rules (buddies, exercise catalog, exercise and machine search)
 models/                    User, BuddyConnection, Machine, Exercise, Tag
 events/ listeners/ jobs/   broadcast events and queue wiring
 database/                  migrations, factories, seeders (catalog.json: the seeded exercise catalog), schema

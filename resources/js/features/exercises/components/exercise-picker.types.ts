@@ -1,10 +1,6 @@
 import { type ReactElement, type ReactNode } from "react";
 
-import type {
-  ExerciseMatch,
-  ExerciseSuggestions,
-  ExerciseSummary,
-} from "../exercises.types";
+import type { ExerciseMatch, ExerciseSummary } from "../exercises.types";
 
 /** A suggestion (before typing) or a search result. */
 export type PickerExercise = ExerciseSummary | ExerciseMatch;
@@ -36,13 +32,6 @@ export interface ExercisePickerProps {
   disabled?: boolean;
   /** For the default trigger. */
   className?: string;
-}
-
-export interface ExerciseSuggestionsState {
-  /** `null` until the first answer arrives. */
-  suggestions: ExerciseSuggestions | null;
-  /** Loads them again, keeping the current ones meanwhile. */
-  refresh: () => void;
 }
 
 export interface ExercisePickerItemProps {

@@ -61,7 +61,23 @@
     "pickerRecentlyUsed": "Recently used",
     "pickerPopular": "Popular exercises",
     "pickerNoResults": "No exercises found",
-    "pickerAlreadyAdded": "Already added"
+    "pickerAlreadyAdded": "Already added",
+    "machinePickerLabel": "Machine",
+    "machinePickerPlaceholder": "Choose a machine",
+    "machinePickerSearchPlaceholder": "Search machines",
+    "machinePickerCommon": "Common machines",
+    "machinePickerNoResults": "No machines found",
+    "machineSelectedExisting": "“{name}” already exists, so it’s selected",
+    "machineCreateFailed": "Couldn’t add the machine. Try again.",
+    "machineNameLength": "Use 2 to 60 characters.",
+    "renameMachineTitle": "Rename machine",
+    "machineNameLabel": "Name",
+    "machineNameTaken": "A machine with this name already exists.",
+    "machineRenameForbidden": "You can only rename machines you added.",
+    "machineRenameFailed": "Couldn’t rename the machine. Try again.",
+    "machineRenamed": "Renamed to “{name}”",
+    "cancel": "Cancel",
+    "save": "Save"
   },
   "logging": {
     "addSet": "Add set"
