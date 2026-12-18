@@ -40,7 +40,7 @@
 
 - **Pages.** Every page lives under `/lt/…` or `/en/…` (`routes/web.go`: one route group per locale with `localization.Localized`, which keeps the `locale` cookie in step). A path without a locale redirects to the visitor's language: the cookie, then `Accept-Language`, then Lithuanian (`support/localization`). Handlers in `handlers/*` render an Inertia page from `resources/js/pages/*` with typed props; the page head (title, description, Open Graph) comes from `support/pagehead`.
 - **Actions.** Interactive changes (`/actions/…`, signed in only) answer JSON in one contract, `support/result`: `{"ok": true, "data": …}` or `{"ok": false, "error": CODE}` with codes `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `VALIDATION`, `CONFLICT`, `UNKNOWN` that the UI translates. The browser calls them with `requestJson()` (`resources/js/lib/http`), which parses every response with a zod schema, and then reloads the page's props with Inertia.
-- **Business rules** live in `actions/` (e.g. `SendBuddyRequest`, `AnswerBuddyRequest`, `SearchUsers`, `CreateExercise`), called by handlers and covered by feature tests.
+- **Business rules** live in `actions/` (e.g. `SendBuddyRequest`, `AnswerBuddyRequest`, `SearchUsers`, `CreateExercise`, `SearchExercises`), called by handlers and covered by feature tests.
 
 ## Authentication & authorization
 
@@ -60,7 +60,7 @@ Buddy connection changes dispatch an event (`events/buddies.go`) that is broadca
 main.go, bootstrap/        app setup (providers, middleware)
 routes/                    web.go (pages, actions, dev pages), api.go (/api/health), channels.go
 handlers/<area>/           HTTP handlers → Inertia pages or JSON results
-actions/                   business rules (buddies, exercise catalog)
+actions/                   business rules (buddies, exercise catalog and search)
 models/                    User, BuddyConnection, Machine, Exercise, Tag
 events/ listeners/ jobs/   broadcast events and queue wiring
 database/                  migrations, factories, seeders (catalog.json: the seeded exercise catalog), schema

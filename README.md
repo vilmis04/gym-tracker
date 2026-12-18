@@ -90,7 +90,7 @@ Coolify deploys `docker-compose.yml` (app, queue worker, Reverb and Postgres) af
 | `main.go`, `bootstrap/` | Application setup: middleware, shared Inertia props, head defaults                  |
 | `routes/`               | `web.go` (pages per language, `/actions/*` JSON endpoints), `api.go`, `channels.go` |
 | `handlers/`             | One package per page or endpoint group                                              |
-| `actions/`              | Buddy rules (requests, cooldown, search, invites), exercise catalog rules           |
+| `actions/`              | Buddy rules (requests, cooldown, search, invites), exercise catalog and search      |
 | `models/`, `database/`  | Models, migrations, factories, seeders (`catalog.json`: seeded exercise catalog)    |
 | `events/`               | `BuddyConnectionChanged`, broadcast on `private-users.{id}`                         |
 | `support/`              | Localization (`/lt`, `/en`, locale cookie), JSON results, head helpers              |
