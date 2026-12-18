@@ -136,7 +136,7 @@ Tags are seed-only: users attach existing tags but can't create new ones (MVP).
 |---|---|---|
 | exercise_id | uuid FK → exercises, `on delete cascade` | PK (exercise_id, tag_id) |
 | tag_id | uuid FK → tags, `on delete cascade` | indexed (filter by tag) |
-| source | enum `auto` \| `manual` default `manual` | `auto` = suggested by auto-tagging (E06-T05); seeded tags are `manual` (chosen by hand) |
+| source | enum `auto` \| `manual` default `manual` | `auto` = suggested by auto-tagging (E06-T05: `autoTag()` in the browser, `resources/js/lib/tags`); `manual` = chosen by the user; seeded tags are `manual` (chosen by hand). Written by `CreateExercise` / `UpdateExercise` (`ExerciseFields.Tags`, the complete set; slugs must be seeded) |
 
 Rules (`actions/catalog.go` and `actions/exercise_search.go`, covered by `tests/feature/catalog_test.go` and `exercise_search_test.go`):
 

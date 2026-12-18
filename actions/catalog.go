@@ -3,6 +3,8 @@ package actions
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 	"strings"
 
 	"go.laravel.com/db"
@@ -20,6 +22,8 @@ var (
 	ErrDuplicateExercise = errors.New("this exercise already exists on this machine")
 	ErrMachineInUse      = errors.New("machine is used by exercises")
 	ErrExerciseInUse     = errors.New("exercise is used in sessions")
+	ErrUnknownTag        = errors.New("no such tag")
+	ErrInvalidTagSource  = errors.New("a tag's source is auto or manual")
 )
 
 // ExerciseFields are what a user sets on an exercise they create or edit.
@@ -27,6 +31,17 @@ type ExerciseFields struct {
 	Name        string
 	Description *string
 	MachineID   *uuid.UUID
+	// Tags are the exercise's complete set of tags: an edit replaces them.
+	Tags []ExerciseTagChoice
+}
+
+// ExerciseTagChoice is a seeded tag on an exercise, with whether the form
+// suggested it (autoTag() in resources/js/lib/tags) or the user chose it. The
+// browser says which: the source only describes the user's own entry, so the
+// server checks that it is valid but doesn't recompute the suggestions.
+type ExerciseTagChoice struct {
+	Slug   string           `json:"slug"`
+	Source models.TagSource `json:"source"`
 }
 
 // ExerciseDetails is an exercise as every signed-in user reads it: with its
@@ -104,7 +119,11 @@ func CreateExercise(ctx context.Context, userID int64, fields ExerciseFields) (m
 	}
 
 	err := db.Transaction(ctx, func(ctx context.Context) error {
-		return model.Create(ctx, &exercise)
+		if err := model.Create(ctx, &exercise); err != nil {
+			return err
+		}
+
+		return syncExerciseTags(ctx, &exercise, fields.Tags)
 	})
 	if err != nil {
 		return models.Exercise{}, exerciseWriteError(err)
@@ -122,11 +141,16 @@ func UpdateExercise(ctx context.Context, userID int64, exerciseID uuid.UUID, fie
 			return models.Exercise{}, err
 		}
 
-		return exercise, model.Update(ctx, &exercise, db.Values{
+		err = model.Update(ctx, &exercise, db.Values{
 			"name":        canonicalName(fields.Name),
 			"description": canonicalDescription(fields.Description),
 			"machine_id":  fields.MachineID,
 		})
+		if err != nil {
+			return models.Exercise{}, err
+		}
+
+		return exercise, syncExerciseTags(ctx, &exercise, fields.Tags)
 	})
 	if err != nil {
 		return models.Exercise{}, exerciseWriteError(err)
@@ -201,6 +225,36 @@ func findOwnExercise(ctx context.Context, userID int64, exerciseID uuid.UUID) (m
 	}
 
 	return exercise, nil
+}
+
+// syncExerciseTags makes choices the exercise's tags, with their sources. A
+// slug chosen twice counts once, as manual if either says so.
+func syncExerciseTags(ctx context.Context, exercise *models.Exercise, choices []ExerciseTagChoice) error {
+	sources := make(map[string]models.TagSource, len(choices))
+	for _, choice := range choices {
+		if !choice.Source.IsValid() {
+			return ErrInvalidTagSource
+		}
+		if sources[choice.Slug] != models.TagSourceManual {
+			sources[choice.Slug] = choice.Source
+		}
+	}
+
+	tags, err := model.Query[models.Tag]().WhereIn("slug", slices.Collect(maps.Keys(sources))).Get(ctx)
+	if err != nil {
+		return err
+	}
+	if len(tags) != len(sources) {
+		return ErrUnknownTag
+	}
+
+	links := make(map[uuid.UUID]db.Values, len(tags))
+	for _, tag := range tags {
+		links[tag.ID] = db.Values{"source": sources[tag.Slug]}
+	}
+	_, err = model.SyncWith(ctx, exercise, "tags", links)
+
+	return err
 }
 
 func machineWriteError(err error) error {

@@ -9,5 +9,5 @@
 - `i18n/` — locales, messages, localized URLs, time zone, and `format/` (`useFormat()` presets: weight, date, relative time, duration)
 - `navigation/` — `usePathname()` without the locale
 - `sentry/` — Sentry options and PII scrubbing
-- `tags/` — auto-tag rules (to come)
+- `tags/` — `autoTag()` and its rule dictionary `rules.ts`, the `TagSlug` / `TagSource` enums, `tagSlugSchema`, and the form helpers `applyTagSuggestions()` / `addTag()` / `removeTag()`
 - `utils/` — `cn()`, `createThrottle()`, `normalizeSearchText()`
