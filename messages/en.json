@@ -52,7 +52,51 @@
     "buddyRequests": "{count, plural, one {# buddy request} other {# buddy requests}}"
   },
   "sessions": {
-    "emptyState": "Your planned and past sessions will appear here."
+    "emptyState": "Your planned and past sessions will appear here.",
+    "newSession": "New session",
+    "startSession": "Start session",
+    "defaultTitleMonday": "Monday session",
+    "defaultTitleTuesday": "Tuesday session",
+    "defaultTitleWednesday": "Wednesday session",
+    "defaultTitleThursday": "Thursday session",
+    "defaultTitleFriday": "Friday session",
+    "defaultTitleSaturday": "Saturday session",
+    "defaultTitleSunday": "Sunday session",
+    "statusPlanned": "Planned",
+    "statusActive": "Active",
+    "statusCompleted": "Completed",
+    "statusCancelled": "Cancelled",
+    "participants": "Participants",
+    "organizer": "Organizer",
+    "inviteStatusInvited": "Invited",
+    "inviteStatusAccepted": "Joined",
+    "inviteStatusDeclined": "Declined",
+    "inviteStatusLeft": "Left",
+    "inviteStatusRemoved": "Removed",
+    "comingSoon": "Exercises and sets will appear here."
+  },
+  "newSession": {
+    "when": "When",
+    "whenNow": "Now · {time}",
+    "useNow": "Use now",
+    "pastPlan": "Choose a time in the future to plan for later.",
+    "whosComing": "Who’s coming",
+    "noBuddies": "No buddies yet. You can still train solo.",
+    "findBuddies": "Find buddies",
+    "buddySearchLabel": "Search buddies",
+    "buddySearchPlaceholder": "Search by name",
+    "buddySearchNoResults": "No buddies match “{query}”.",
+    "addDetails": "Add title or location",
+    "title": "Title",
+    "location": "Location",
+    "recentLocations": "Recent locations",
+    "startNow": "Start now",
+    "planForLater": "Plan for later",
+    "saving": "Saving the session",
+    "activeWarning": "You have an active session. Continue it instead?",
+    "continueActive": "Continue",
+    "notBuddy": "Someone you chose is no longer your buddy. The list is up to date now.",
+    "saveFailed": "Couldn’t save the session. Try again."
   },
   "exercises": {
     "emptyState": "Your exercises and machines will appear here.",
@@ -223,7 +267,8 @@
     "inviteInvalidTitle": "Link no longer valid",
     "inviteInvalidDescription": "This invite link was replaced or doesn’t exist. Ask your friend for a new one, or find them by email or name.",
     "inviteOwnTitle": "This is your link",
-    "inviteOwnDescription": "Share it with friends: when they open it, they can send you a buddy request."
+    "inviteOwnDescription": "Share it with friends: when they open it, they can send you a buddy request.",
+    "startSessionWith": "Start session with {name}"
   },
   "settings": {
     "accountTitle": "Account",

@@ -40,6 +40,7 @@ export function createFormatPresets({
     weight: (kilograms) => formatter.number(kilograms, "weight"),
     date: (value) => formatter.dateTime(value, "date"),
     dateTime: (value) => formatter.dateTime(value, "dateTime"),
+    weekdayTime: (value) => formatter.dateTime(value, "weekdayTime"),
     relative: (value) => formatter.relativeTime(value, now),
     duration: formatDuration,
   };
