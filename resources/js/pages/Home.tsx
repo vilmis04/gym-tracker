@@ -1,41 +1,73 @@
 import { Link } from "@inertiajs/react";
-import { House } from "lucide-react";
 import { useLocale, useTranslations } from "use-intl";
 
 import { PageHeader } from "@/components/common/page/page-header";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
 import { PendingBuddyRequestsLink } from "@/features/buddies/components/pending-buddy-requests-link";
+import { OnboardingSteps } from "@/features/home/components/onboarding-steps";
+import { ActiveSessionCard } from "@/features/sessions/components/active-session-card";
+import { PendingSessionInvitationsLink } from "@/features/sessions/components/pending-session-invitations-link";
+import { UpNextSection } from "@/features/sessions/components/up-next-section";
 import { getNewSessionPath } from "@/features/sessions/session-paths";
 
 import type { HomePageProps } from "./pages.types";
 
 /**
- * Home. Still a placeholder (E02-T06) apart from the pending row for buddy
- * requests (E05-T03), which sits at the bottom as on the mock-up, and the
- * primary **Start session** (E07-T02) opening the new session form; the
- * active session, "Up next" and session invitations come with E07-T07. The
- * count is read per visit, and reloaded when a buddy connection changes.
+ * Home (E07-T07), short on purpose; each section shows only when relevant:
+ *
+ * 1. The active session card with **Continue**, else a primary **Start
+ *    session** in its place.
+ * 2. For new users (no completed session yet), the onboarding steps.
+ * 3. **Up next**: the next planned session.
+ * 4. The pending rows: session invitations (to Sessions › Invitations) and
+ *    buddy requests (to Buddies), one row per kind, at the bottom as on the
+ *    mock-up.
+ *
+ * Everything comes in the page's props (one query per section, loaded in
+ * parallel); Home makes no requests of its own. Recent sessions are in
+ * Sessions › History. Desktop Home's month stats, activity heatmap and week
+ * agenda come with E09-T05, between the active session and Up next.
  */
-export default function HomePage({ pendingBuddyRequestCount }: HomePageProps) {
+export default function HomePage({
+  activeSession,
+  upNextSession,
+  pendingSessionInvitationCount,
+  pendingBuddyRequestCount,
+  onboarding,
+}: HomePageProps) {
   const translateNav = useTranslations("nav");
-  const translateSection = useTranslations("home");
   const translateSessions = useTranslations("sessions");
   const locale = useLocale();
+  const hasPendingItems =
+    pendingSessionInvitationCount > 0 || pendingBuddyRequestCount > 0;
 
   return (
     <>
       <PageHeader title={translateNav("home")} />
-      <Button size="lg" asChild className="w-full sm:w-auto sm:self-start">
-        <Link href={getNewSessionPath(locale)}>
-          {translateSessions("startSession")}
-        </Link>
-      </Button>
-      <EmptyState
-        icon={<House aria-hidden="true" size={20} strokeWidth={1.5} />}
-        message={translateSection("emptyState")}
-      />
-      <PendingBuddyRequestsLink count={pendingBuddyRequestCount} />
+      {activeSession === null ? (
+        <Button size="lg" asChild className="w-full sm:w-auto sm:self-start">
+          <Link href={getNewSessionPath(locale)}>
+            {translateSessions("startSession")}
+          </Link>
+        </Button>
+      ) : (
+        <ActiveSessionCard session={activeSession} />
+      )}
+      {onboarding !== null && (
+        <OnboardingSteps
+          progress={onboarding}
+          activeSessionId={activeSession?.id ?? null}
+        />
+      )}
+      {upNextSession !== null && <UpNextSection session={upNextSession} />}
+      {hasPendingItems && (
+        <div className="flex flex-col gap-3">
+          <PendingSessionInvitationsLink
+            count={pendingSessionInvitationCount}
+          />
+          <PendingBuddyRequestsLink count={pendingBuddyRequestCount} />
+        </div>
+      )}
     </>
   );
 }

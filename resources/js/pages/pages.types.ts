@@ -2,10 +2,20 @@ import type {
   BuddiesOverview,
   BuddyInvite,
 } from "@/features/buddies/buddies.types";
+import type { OnboardingProgress } from "@/features/home/home.types";
+import type { SessionListItem } from "@/features/sessions/sessions.types";
 
 export interface HomePageProps {
+  /** The latest started active session the user takes part in. */
+  activeSession: SessionListItem | null;
+  /** The first planned session, as the Upcoming tab lists it. */
+  upNextSession: SessionListItem | null;
+  /** Unanswered session invitations; the row is hidden at 0. */
+  pendingSessionInvitationCount: number;
   /** Incoming pending buddy requests; the row is hidden at 0. */
   pendingBuddyRequestCount: number;
+  /** The new-user steps, `null` once the user has completed a session. */
+  onboarding: OnboardingProgress | null;
 }
 
 export interface BuddiesPageProps extends BuddiesOverview {

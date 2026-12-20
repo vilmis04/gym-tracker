@@ -117,6 +117,7 @@
 - Each item links to the matching detail dashboard (E09-T02 / E09-T03).
 - One RPC per tab (`progress_overview_exercises`, `progress_overview_sessions`) to keep it fast.
 
+- *Handoff (E07-T07):* desktop Home exists (`pages/Home.tsx`, `handlers/home.Show`): active session card / **Start session**, onboarding, Up next, pending rows. Add the month numbers, the 12-month heatmap and the week agenda at `lg` between the active session card and Up next (`DesktopHome.dc.html`), loaded in the handler's `task.Run` (one query per section, in the initial props). The mock-up's date line and "Hi, {name}" header aren't built yet.
 - *Handoff (E06-T07):* the placeholder Progress page links to the exercise library (`/{locale}/exercises`, **Browse exercises**), which belongs to the Progress nav section (`relatedSegments` in `nav-items.ts`); keep a way to it from this page (e.g. next to the "By exercise" tab).
 
 **Out of scope:** Body weight / body measurements tracking.

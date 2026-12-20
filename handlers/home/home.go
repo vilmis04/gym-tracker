@@ -1,9 +1,13 @@
-// Package home serves Home, the first page after signing in. Still a
-// placeholder apart from the row for pending buddy requests.
+// Package home serves Home, the first page after signing in (E07-T07): the
+// active session or Start session, Up next, the pending rows and, for new
+// users, the onboarding steps.
 package home
 
 import (
+	"context"
+
 	"go.laravel.com/inertia"
+	"go.laravel.com/task"
 	"go.laravel.com/web"
 
 	"app/actions"
@@ -11,13 +15,44 @@ import (
 	"app/support/pagehead"
 )
 
+// Show loads Home's sections concurrently, one query each (the two session
+// sections share one), so the page is as slow as its slowest query and
+// arrives with every section in its props: Home makes no requests of its
+// own.
 func Show(r *web.Request) *web.Response {
 	pagehead.Title(r, "nav.home")
 
-	count, err := actions.CountIncomingBuddyRequests(r, models.CurrentUser(r).ID)
+	userID := models.CurrentUser(r).ID
+	var sessions actions.HomeSessions
+	var onboarding *actions.OnboardingProgress
+	var pendingSessionInvitationCount, pendingBuddyRequestCount int
+	err := task.Run(r,
+		func(ctx context.Context) (err error) {
+			sessions, err = actions.FindHomeSessions(ctx, userID)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			pendingSessionInvitationCount, err = actions.CountPendingSessionInvitations(ctx, userID)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			pendingBuddyRequestCount, err = actions.CountIncomingBuddyRequests(ctx, userID)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			onboarding, err = actions.FindOnboardingProgress(ctx, userID)
+			return err
+		},
+	)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Home", inertia.Props{"pendingBuddyRequestCount": count})
+	return inertia.Render("Home", inertia.Props{
+		"activeSession":                 sessions.Active,
+		"upNextSession":                 sessions.UpNext,
+		"pendingSessionInvitationCount": pendingSessionInvitationCount,
+		"pendingBuddyRequestCount":      pendingBuddyRequestCount,
+		"onboarding":                    onboarding,
+	})
 }

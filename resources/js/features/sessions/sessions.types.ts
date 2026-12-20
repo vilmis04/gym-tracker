@@ -362,6 +362,28 @@ export interface SessionManagementOptions {
 /** The session page's texts that follow the clock (useSessionTime). */
 export type SessionTimeOptions = Pick<SessionPageProps, "session" | "isLocked">;
 
+/** What useSessionDuration measures a session's running time from. */
+export type SessionDurationOptions = Pick<
+  SessionListItem,
+  "startedAt" | "completedAt"
+>;
+
+/** Home's active session card (E07-T07). */
+export interface ActiveSessionCardProps {
+  session: SessionListItem;
+}
+
+/** Home's "Up next" (E07-T07): the next planned session. */
+export interface UpNextSectionProps {
+  session: SessionListItem;
+}
+
+/** Home's pending row for session invitations (E07-T07). */
+export interface PendingSessionInvitationsLinkProps {
+  /** Unanswered invitations, as the Invitations tab lists; hidden at 0. */
+  count: number;
+}
+
 export interface SessionTimeText {
   /** "Active · 42 min", "Planned · Tuesday 18:00", "Locked · completed November 17, 2026", … */
   status: string;

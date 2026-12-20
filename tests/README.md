@@ -23,6 +23,7 @@ tests/
                        session_lists_test.go (Sessions page: Upcoming, Invitations and their count, History pages),
                        session_invitations_test.go (accept / decline / leave endpoints, who sees which participants),
                        session_management_test.go (session page: edit, start / complete / reopen / cancel, invite, remove, LOCKED),
+                       home_test.go (Home: active session, Up next, pending counts matching their pages, onboarding),
                        app_test.go (locales, page head, preferences, channels, health, dev pages)
   helpers/             Vitest helpers: renderWithIntl(), stubInertiaPage() / createPage(), createTestUser()
   setup/unit.ts        Vitest setup: jest-dom, an Inertia mock, browser APIs jsdom lacks

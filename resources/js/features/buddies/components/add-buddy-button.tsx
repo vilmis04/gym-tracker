@@ -33,18 +33,25 @@ import type {
  * Q14 puts them.
  *
  * `variant="labelled"` is the same sheet behind a "+ Add buddy" button, for
- * the Buddies page's empty state (E05-T04).
+ * the Buddies page's empty state (E05-T04). `isInitiallyOpen` opens the
+ * sheet at once, for Home's "Add a gym buddy" step (E07-T07).
  */
 export function AddBuddyButton({
   outgoingRequests,
   inviteCode,
   variant = "icon",
+  isInitiallyOpen = false,
+  onClose,
 }: AddBuddyButtonProps) {
   const translate = useTranslations("buddies");
   const addBuddy = translate("addBuddy");
 
+  const changeOpen = (isOpen: boolean) => {
+    if (!isOpen) onClose?.();
+  };
+
   return (
-    <Sheet>
+    <Sheet defaultOpen={isInitiallyOpen} onOpenChange={changeOpen}>
       <SheetTrigger asChild>{TRIGGERS[variant](addBuddy)}</SheetTrigger>
       <SheetContent size="full" aria-describedby={undefined}>
         <SheetHeader className="min-h-11 justify-center">

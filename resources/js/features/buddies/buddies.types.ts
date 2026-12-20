@@ -202,6 +202,10 @@ export interface AddBuddyButtonProps {
    * button, for the empty state (E05-T04).
    */
   variant?: AddBuddyButtonVariant;
+  /** Opens the sheet on the first render (`?add=1`, Home's onboarding). */
+  isInitiallyOpen?: boolean;
+  /** Called when the sheet closes. */
+  onClose?: () => void;
 }
 
 export type AddBuddyButtonVariant = "icon" | "labelled";
