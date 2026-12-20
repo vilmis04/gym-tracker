@@ -21,7 +21,9 @@ import type { SessionPageProps } from "@/features/sessions/sessions.types";
  * Jonas and Ona"), the member's controls in the header (SessionControls),
  * then the logging area (E08; a placeholder until then, with **Start
  * session** while planned). A cancelled session is read-only under a
- * banner.
+ * banner; a locked one (completed more than 7 days ago, E07-T06) says
+ * "Locked · completed {date}" instead of its status and shows no edit
+ * controls.
  *
  * An invitee sees a read-only preview (details and participants) under
  * "Jonas invited you. Join?" with **Decline** / **Accept** while the
@@ -32,6 +34,7 @@ export default function SessionPage({
   isOwner,
   inviteStatus,
   canReopen,
+  isLocked,
   buddies,
   recentLocations,
 }: SessionPageProps) {
@@ -40,7 +43,7 @@ export default function SessionPage({
   const { getTitle } = useSessionTitles();
   const contentRef = useRef<HTMLDivElement>(null);
   const title = getTitle(session);
-  const time = useSessionTime(session);
+  const time = useSessionTime({ session, isLocked });
   const { pendingAnswer, answer, leave } = useSessionParticipation({
     sessionId: session.id,
     title,
@@ -83,6 +86,7 @@ export default function SessionPage({
               title={title}
               isOwner={isOwner}
               canReopen={canReopen}
+              isLocked={isLocked}
               buddies={buddies}
               recentLocations={recentLocations}
               completeSummary={time.summary}

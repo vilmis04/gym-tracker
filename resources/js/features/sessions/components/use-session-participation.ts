@@ -7,7 +7,10 @@ import { errorMessageKey, ErrorCode } from "@/lib/errors";
 
 import { answerSessionInvitation, leaveSession } from "../session-actions";
 import { getSessionsPath } from "../session-paths";
-import { getInvitationFailureMessageKey } from "./session-action-results";
+import {
+  getInvitationFailureMessageKey,
+  getOutdatedSessionMessageKey,
+} from "./session-action-results";
 
 import type {
   InvitationAnswer,
@@ -71,7 +74,12 @@ export function useSessionParticipation({
       router.visit(getSessionsPath(locale, "upcoming"), { replace: true });
       return;
     }
-    showToast(translate(errorMessageKey[result.error]));
+    showToast(
+      translate(
+        getOutdatedSessionMessageKey(result.error) ??
+          errorMessageKey[result.error],
+      ),
+    );
     router.reload();
   };
 

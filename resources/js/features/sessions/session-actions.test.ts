@@ -209,6 +209,11 @@ describe.each([
     expect(await send()).toEqual({ ok: false, error: "FORBIDDEN" });
   });
 
+  it("passes on LOCKED for a session past its edit window", async () => {
+    respondWith({ ok: false, error: "LOCKED" }, 423);
+    expect(await send()).toEqual({ ok: false, error: "LOCKED" });
+  });
+
   it("sends nothing for something that isn't a session id", async () => {
     expect(await sendWithBadId()).toEqual({ ok: false, error: "NOT_FOUND" });
     expect(fetch).not.toHaveBeenCalled();

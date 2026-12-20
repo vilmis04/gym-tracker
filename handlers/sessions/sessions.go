@@ -163,8 +163,9 @@ func Store(r *web.Request) *web.Response {
 // 404), the hub of a workout (E07-T05). inviteStatus is the reader's own:
 // "invited" (a read-only preview with Accept / Decline) or "accepted". Only
 // the owner sees who declined, left or was removed, and gets the optional
-// buddies and recentLocations props (partial reloads only). canReopen: a
-// completed session still inside its edit window.
+// buddies and recentLocations props (partial reloads only). A completed
+// session inside its edit window can be reopened (canReopen); past it, it is
+// locked (isLocked, E07-T06): no more edits. A cancelled one is neither.
 func Show(r *web.Request) *web.Response {
 	sessionID, err := uuid.Parse(r.PathValue("session"))
 	if err != nil {
@@ -179,17 +180,19 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	isReopenable, err := actions.IsSessionReopenable(r, details.GymSession)
+	isEditable, err := actions.IsSessionEditable(r, sessionID)
 	if err != nil {
 		return web.Fail(err)
 	}
+	isCompleted := details.Status == models.SessionCompleted
 	pagehead.Text(r, sessionTitle(r, details.GymSession))
 
 	props := inertia.Props{
 		"session":      details.VisibleTo(userID),
 		"isOwner":      details.IsOwnedBy(userID),
 		"inviteStatus": details.InviteStatusOf(userID),
-		"canReopen":    isReopenable,
+		"canReopen":    isCompleted && isEditable,
+		"isLocked":     isCompleted && !isEditable,
 	}
 	if details.IsOwnedBy(userID) {
 		// Only the owner's **Invite buddies** and **Edit details** sheets

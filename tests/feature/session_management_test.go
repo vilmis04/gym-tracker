@@ -189,24 +189,48 @@ func TestReopeningIsOfferedOnlyInsideTheEditWindow(t *testing.T) {
 	jonas := createUser(client, "Jonas")
 	session := changeStatus(t, client, jonas, createSession(t, client, jonas, models.SessionActive), models.SessionCompleted)
 
-	backdate := func(days int) {
-		t.Helper()
-		_, err := db.Exec(client.Context(), "update gym_sessions set completed_at = utc_now() - make_interval(days => ?) where id = ?", days, session.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
+	backdateCompletion(t, client, session, 6)
+	sessionPage(client, jonas, session).AssertProp("canReopen", true).AssertProp("isLocked", false)
 
-	backdate(6)
-	sessionPage(client, jonas, session).AssertProp("canReopen", true)
-
-	backdate(8)
-	sessionPage(client, jonas, session).AssertProp("canReopen", false)
-	// A reopen that comes too late (E07-T06 makes this LOCKED).
-	setSessionStatus(client, jonas, session, models.SessionActive).AssertStatus(409).AssertJSONPath("error", "CONFLICT")
+	backdateCompletion(t, client, session, 8)
+	sessionPage(client, jonas, session).AssertProp("canReopen", false).AssertProp("isLocked", true)
+	// A reopen that comes too late.
+	setSessionStatus(client, jonas, session, models.SessionActive).AssertStatus(423).AssertJSONPath("error", "LOCKED")
 	if got := sessionStatus(t, client, session); got != models.SessionCompleted {
 		t.Fatalf("status = %s, want completed", got)
 	}
+}
+
+// E07-T06: past the edit window every write answers LOCKED (the UI says
+// "This session is locked for editing"); inside it they work.
+func TestALockedSessionAnswersLockedToEveryWrite(t *testing.T) {
+	client := tests.New(t)
+	jonas, ruta, ona := createUser(client, "Jonas"), createUser(client, "Rūta"), createUser(client, "Ona")
+	makeBuddies(t, client, jonas, ruta)
+	makeBuddies(t, client, jonas, ona)
+	session := createSession(t, client, jonas, models.SessionActive)
+	joinSession(t, client, session, ruta)
+	joinSession(t, client, session, ona)
+	changeStatus(t, client, jonas, session, models.SessionCompleted)
+
+	backdateCompletion(t, client, session, 6)
+	sessionPage(client, ruta, session).AssertProp("isLocked", false)
+	editSessionDetails(client, jonas, session, map[string]any{"title": "Push day"}).AssertOK()
+
+	backdateCompletion(t, client, session, 8)
+	sessionPage(client, ruta, session).AssertProp("isLocked", true).AssertProp("canReopen", false)
+	editSessionDetails(client, jonas, session, map[string]any{"title": "Pull day"}).AssertStatus(423).AssertJSONPath("error", "LOCKED")
+	removeParticipant(client, jonas, session, ona).AssertStatus(423).AssertJSONPath("error", "LOCKED")
+	changeParticipation(client, ruta, session, "leave").AssertStatus(423).AssertJSONPath("error", "LOCKED")
+	setSessionStatus(client, ruta, session, models.SessionActive).AssertStatus(423).AssertJSONPath("error", "LOCKED")
+	// Invites only ever go to planned or active sessions.
+	inviteBuddies(client, jonas, session, ona).AssertStatus(409).AssertJSONPath("error", "CONFLICT")
+
+	sessionPage(client, jonas, session).
+		AssertProp("session.title", "Push day").
+		AssertProp("session.status", "completed")
+	assertInviteStatus(t, client, session, ruta, models.InviteAccepted)
+	assertInviteStatus(t, client, session, ona, models.InviteAccepted)
 }
 
 func TestACancelledSessionTakesNoMoreChanges(t *testing.T) {
@@ -216,7 +240,7 @@ func TestACancelledSessionTakesNoMoreChanges(t *testing.T) {
 	session := createSession(t, client, jonas, models.SessionActive)
 	setSessionStatus(client, jonas, session, models.SessionCancelled).AssertOK()
 
-	sessionPage(client, jonas, session).AssertProp("session.status", "cancelled").AssertProp("canReopen", false)
+	sessionPage(client, jonas, session).AssertProp("session.status", "cancelled").AssertProp("canReopen", false).AssertProp("isLocked", false)
 	editSessionDetails(client, jonas, session, map[string]any{"title": "Too late"}).AssertStatus(409).AssertJSONPath("error", "CONFLICT")
 	inviteBuddies(client, jonas, session, ruta).AssertJSONPath("error", "CONFLICT")
 	setSessionStatus(client, jonas, session, models.SessionActive).AssertJSONPath("error", "CONFLICT")

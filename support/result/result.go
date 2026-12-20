@@ -17,6 +17,7 @@ const (
 	NotFound     Code = "NOT_FOUND"
 	Validation   Code = "VALIDATION"
 	Conflict     Code = "CONFLICT"
+	Locked       Code = "LOCKED"
 	Unknown      Code = "UNKNOWN"
 )
 
@@ -26,6 +27,7 @@ var statuses = map[Code]int{
 	NotFound:     http.StatusNotFound,
 	Validation:   http.StatusUnprocessableEntity,
 	Conflict:     http.StatusConflict,
+	Locked:       http.StatusLocked,
 	Unknown:      http.StatusInternalServerError,
 }
 

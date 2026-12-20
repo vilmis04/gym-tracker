@@ -91,6 +91,12 @@ export interface SessionPageProps {
   /** Completed and still inside the 7-day edit window: **Reopen** works. */
   canReopen: boolean;
   /**
+   * Completed more than 7 days ago (E07-T06, D7): nothing in it changes any
+   * more, so it shows no edit controls. A cancelled session isn't locked
+   * (it has its own banner).
+   */
+  isLocked: boolean;
+  /**
    * The owner's buddies, for **Invite buddies**: only after a partial
    * reload asks for them (an optional prop), else `undefined`.
    */
@@ -293,7 +299,12 @@ export interface SessionPanelState {
 
 export interface SessionControlsProps extends Pick<
   SessionPageProps,
-  "session" | "isOwner" | "canReopen" | "buddies" | "recentLocations"
+  | "session"
+  | "isOwner"
+  | "canReopen"
+  | "isLocked"
+  | "buddies"
+  | "recentLocations"
 > {
   title: string;
   /** "42 min · with Jonas and Ona": what **Complete** sums up. */
@@ -314,7 +325,7 @@ interface SessionSheetProps {
 }
 
 export interface SessionDetailsSheetProps extends SessionSheetProps {
-  /** The owner of a session that isn't cancelled: remove and invite. */
+  /** The owner of a session that isn't cancelled or locked: remove and invite. */
   canManage: boolean;
   onInvite: () => void;
   onRemove: (participant: SessionParticipant) => void;
@@ -349,8 +360,10 @@ export interface SessionManagementOptions {
 }
 
 /** The session page's texts that follow the clock (useSessionTime). */
+export type SessionTimeOptions = Pick<SessionPageProps, "session" | "isLocked">;
+
 export interface SessionTimeText {
-  /** "Active · 42 min", "Planned · Tuesday 18:00", … */
+  /** "Active · 42 min", "Planned · Tuesday 18:00", "Locked · completed November 17, 2026", … */
   status: string;
   /** "with Jonas and Ona"; `null` when nobody else joined. */
   companions: string | null;

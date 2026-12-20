@@ -134,6 +134,8 @@
     "sessionCancelled": "Session cancelled.",
     "sessionChanged": "This session changed meanwhile. The page is up to date now.",
     "cancelledBanner": "This session was cancelled. It can’t be changed any more.",
+    "lockedStatus": "Locked · completed {date}",
+    "sessionLocked": "This session is locked for editing.",
     "startHint": "Start the session when you’re ready to log exercises.",
     "starting": "Starting the session",
     "completing": "Completing the session",

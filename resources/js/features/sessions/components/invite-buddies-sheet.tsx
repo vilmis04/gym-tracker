@@ -15,6 +15,7 @@ import { type ErrorCode, errorMessageKey } from "@/lib/errors";
 
 import { inviteBuddiesToSession } from "../session-actions";
 import { BuddyPicker } from "./buddy-picker";
+import { getOutdatedSessionMessageKey } from "./session-action-results";
 
 import type {
   InviteBuddiesFormProps,
@@ -136,8 +137,9 @@ const InviteBuddiesForm = ({
       router.reload({ only: ["buddies"] });
       return;
     }
-    if (result.error === "CONFLICT" || result.error === "NOT_FOUND") {
-      showToast(translate("sessionChanged"));
+    const outdatedMessageKey = getOutdatedSessionMessageKey(result.error);
+    if (outdatedMessageKey !== null) {
+      showToast(translateRoot(outdatedMessageKey));
       onInvited();
       router.reload();
       return;

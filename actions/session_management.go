@@ -21,15 +21,34 @@ func InviteBuddiesToSession(ctx context.Context, ownerID int64, sessionID uuid.U
 	})
 }
 
-// IsSessionReopenable is whether a member may still reopen the session: it
-// is completed and inside the edit window (D7), by the database's clock and
-// rule (is_within_session_edit_window), as the reopen trigger checks it.
-func IsSessionReopenable(ctx context.Context, session models.GymSession) (bool, error) {
-	if session.Status != models.SessionCompleted || session.CompletedAt == nil {
-		return false, nil
+// IsSessionEditable is whether what was done in the session may still
+// change (D7, E07-T06): it isn't cancelled and, once completed, is inside the
+// 7-day edit window, by the database's rule and clock (is_session_editable).
+// A completed session that is still editable can be reopened; one that isn't
+// is locked.
+func IsSessionEditable(ctx context.Context, sessionID uuid.UUID) (bool, error) {
+	return db.SelectOne[bool](ctx, "select is_session_editable(?)", sessionID)
+}
+
+// ensureSessionEditable guards every write to a session's details,
+// participants and (E08) logged exercises, sets and notes, after the write
+// has locked the session row: a cancelled session is ErrSessionClosed (as
+// before the lock existed), a completed one past its edit window
+// ErrSessionLocked.
+func ensureSessionEditable(ctx context.Context, session models.GymSession) error {
+	if session.Status == models.SessionCancelled {
+		return ErrSessionClosed
 	}
 
-	return db.SelectOne[bool](ctx, "select is_within_session_edit_window(?)", *session.CompletedAt)
+	isEditable, err := IsSessionEditable(ctx, session.ID)
+	if err != nil {
+		return err
+	}
+	if !isEditable {
+		return ErrSessionLocked
+	}
+
+	return nil
 }
 
 // inviteEach invites each distinct id of inviteeIDs, in id order, so two

@@ -3,12 +3,13 @@ import { useState } from "react";
 import { useTranslations } from "use-intl";
 
 import { showToast } from "@/components/ui/toast";
-import { errorMessageKey, ErrorCode } from "@/lib/errors";
+import { errorMessageKey, type ErrorCode } from "@/lib/errors";
 
 import {
   changeSessionStatus,
   removeSessionParticipant,
 } from "../session-actions";
+import { getOutdatedSessionMessageKey } from "./session-action-results";
 
 import type {
   SessionManagementOptions,
@@ -25,8 +26,9 @@ import type {
  * page's content, as the button that was used may be gone.
  *
  * A change that finds the session changed meanwhile (`CONFLICT`: completed
- * or cancelled by someone else, past the edit window; `NOT_FOUND`: the
- * reader or the participant is out) says so and reloads too.
+ * or cancelled by someone else; `NOT_FOUND`: the reader or the participant
+ * is out) or locked (`LOCKED`: past its edit window, E07-T06) says so and
+ * reloads too.
  *
  * After **Complete** the page shows the completed session; E09-T02's
  * session summary will take its place.
@@ -48,8 +50,9 @@ export function useSessionManagement({
     });
 
   const handleFailure = (error: ErrorCode, onFinish?: () => void) => {
-    if (OUTDATED_PAGE_ERRORS.has(error)) {
-      showToast(translate("sessions.sessionChanged"));
+    const outdatedMessageKey = getOutdatedSessionMessageKey(error);
+    if (outdatedMessageKey !== null) {
+      showToast(translate(outdatedMessageKey));
       reload(onFinish);
       return;
     }
@@ -98,10 +101,3 @@ const STATUS_ACTIONS = {
   SessionStatusAction,
   { status: SessionStatusChange; messageKey: `sessions.${string}` }
 >;
-
-// The page is out of date: the reload shows why (or the 404 page).
-const OUTDATED_PAGE_ERRORS: ReadonlySet<ErrorCode> = new Set([
-  ErrorCode.CONFLICT,
-  ErrorCode.NOT_FOUND,
-  ErrorCode.FORBIDDEN,
-]);

@@ -83,6 +83,7 @@ const STATUS_CODES: Partial<Record<number, ErrorCode>> = {
   409: ErrorCode.CONFLICT,
   419: ErrorCode.UNAUTHORIZED,
   422: ErrorCode.VALIDATION,
+  423: ErrorCode.LOCKED,
 };
 
 const buildHeaders = (hasBody: boolean): HeadersInit => {
