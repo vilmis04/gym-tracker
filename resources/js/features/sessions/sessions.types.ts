@@ -1,6 +1,11 @@
 import type { Buddy, BuddyUser } from "@/features/buddies/buddies.types";
 
-import type { sessionFormSchema, sessionStatusSchema } from "./schemas";
+import type {
+  sessionFormSchema,
+  sessionStatusChangeSchema,
+  sessionStatusSchema,
+} from "./schemas";
+import type { LucideIcon } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
 import type { z } from "zod";
 
@@ -83,6 +88,40 @@ export interface SessionPageProps {
    * with Accept / Decline, `accepted` is a member.
    */
   inviteStatus: Extract<InviteStatus, "invited" | "accepted">;
+  /** Completed and still inside the 7-day edit window: **Reopen** works. */
+  canReopen: boolean;
+  /**
+   * The owner's buddies, for **Invite buddies**: only after a partial
+   * reload asks for them (an optional prop), else `undefined`.
+   */
+  buddies?: readonly Buddy[];
+  /** The owner's recent locations, for **Edit details**; optional like `buddies`. */
+  recentLocations?: readonly string[];
+}
+
+/** What **Start**, **Complete**, **Reopen** and **Cancel session** send. */
+export type SessionStatusChange = z.infer<
+  typeof sessionStatusChangeSchema
+>["status"];
+
+export interface SessionStatusChangeInput extends SessionActionInput {
+  status: SessionStatusChange;
+}
+
+/** The owner's **Edit details** (before sessionDetailsSchema trims it). */
+export interface SessionDetailsInput extends SessionActionInput {
+  title: string;
+  location: string;
+  /** ISO 8601, to move a planned session; left out: unchanged. */
+  scheduledAt?: string;
+}
+
+export interface SessionInviteInput extends SessionActionInput {
+  buddyIds: readonly string[];
+}
+
+export interface SessionParticipantInput extends SessionActionInput {
+  userId: string;
 }
 
 export interface SessionTitles {
@@ -100,6 +139,8 @@ export interface WhenFieldProps {
   onChange: (value: string | null) => void;
   now: Date;
   error: string | null;
+  /** **Use now** under the picker (default); `false` keeps a time. */
+  canUseNow?: boolean;
 }
 
 export interface BuddyPickerProps {
@@ -123,7 +164,11 @@ export interface ActiveSessionWarningProps {
   session: ActiveSession;
 }
 
-export type SessionOverviewProps = Pick<SessionPageProps, "session">;
+export interface SessionOverviewProps {
+  session: SessionDetails;
+  /** The owner's remove buttons (after a confirmation); none without it. */
+  onRemove?: (participant: SessionParticipant) => void;
+}
 
 /** The Sessions page's tabs, as `?tab=` names them (Upcoming has none). */
 export type SessionsTab = "upcoming" | "invitations" | "history";
@@ -215,11 +260,102 @@ export interface InvitationBannerProps {
   pendingAnswer: InvitationAnswer | null;
 }
 
+/** An item of the session page header's ⋯ menu. */
+export interface SessionMenuItem {
+  key: string;
+  label: string;
+  icon: LucideIcon;
+  onSelect: () => void;
+  /** Cancel session, Leave session: last, after a divider. */
+  isDestructive?: boolean;
+}
+
 export interface SessionActionsMenuProps {
+  /** In order; no items, no button. */
+  items: readonly SessionMenuItem[];
+  /** The ⋯ button, where focus returns from what an item opened. */
+  triggerRef: RefObject<HTMLButtonElement | null>;
+}
+
+/** What a member does to a session's status from its page. */
+export type SessionStatusAction = "start" | "complete" | "reopen" | "cancel";
+
+/** A sheet or confirmation the session page header's controls open. */
+export type SessionPanel =
+  "details" | "edit" | "invite" | "complete" | "cancel" | "leave";
+
+export interface SessionPanelState {
+  name: SessionPanel;
+  isOpen: boolean;
+  /** Gets focus back when the panel closes without its action. */
+  returnFocusRef: RefObject<HTMLElement | null>;
+}
+
+export interface SessionControlsProps extends Pick<
+  SessionPageProps,
+  "session" | "isOwner" | "canReopen" | "buddies" | "recentLocations"
+> {
   title: string;
-  /** Leave session: accepted participants who don't own the session. */
-  canLeave: boolean;
+  /** "42 min · with Jonas and Ona": what **Complete** sums up. */
+  completeSummary: string;
+  /** The status change being sent, whose button shows a spinner. */
+  pendingAction: SessionStatusAction | null;
+  onStatusAction: (action: SessionStatusAction) => void;
+  onRemove: (participant: SessionParticipant) => void;
   onLeave: () => void;
+}
+
+interface SessionSheetProps {
+  session: SessionDetails;
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
+  /** Where focus goes once the sheet has closed. */
+  onCloseAutoFocus: (event: Event) => void;
+}
+
+export interface SessionDetailsSheetProps extends SessionSheetProps {
+  /** The owner of a session that isn't cancelled: remove and invite. */
+  canManage: boolean;
+  onInvite: () => void;
+  onRemove: (participant: SessionParticipant) => void;
+}
+
+export interface EditSessionSheetProps extends SessionSheetProps {
+  /** `undefined` until the sheet's partial reload brings them. */
+  recentLocations: readonly string[] | undefined;
+}
+
+export interface EditSessionFormProps {
+  session: SessionDetails;
+  recentLocations: readonly string[];
+  onSaved: () => void;
+}
+
+export interface InviteBuddiesSheetProps extends SessionSheetProps {
+  /** `undefined` until the sheet's partial reload brings them. */
+  buddies: readonly Buddy[] | undefined;
+}
+
+export interface InviteBuddiesFormProps {
+  session: SessionDetails;
+  buddies: readonly Buddy[];
+  onInvited: () => void;
+}
+
+export interface SessionManagementOptions {
+  sessionId: string;
+  /** Gets focus after a change reloaded the page. */
+  contentRef: RefObject<HTMLElement | null>;
+}
+
+/** The session page's texts that follow the clock (useSessionTime). */
+export interface SessionTimeText {
+  /** "Active · 42 min", "Planned · Tuesday 18:00", … */
+  status: string;
+  /** "with Jonas and Ona"; `null` when nobody else joined. */
+  companions: string | null;
+  /** "42 min · with Jonas and Ona" (or "· solo"). */
+  summary: string;
 }
 
 export interface SessionParticipationOptions {
@@ -228,13 +364,4 @@ export interface SessionParticipationOptions {
   title: string;
   /** Gets focus once an accepted invitation's banner is gone. */
   contentRef: RefObject<HTMLElement | null>;
-}
-
-export interface LeaveSessionDialogProps {
-  title: string;
-  isOpen: boolean;
-  onOpenChange: (isOpen: boolean) => void;
-  onConfirmed: () => void;
-  /** Gets focus back when the dialog is cancelled. */
-  returnFocusRef: RefObject<HTMLButtonElement | null>;
 }

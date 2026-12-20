@@ -36,28 +36,36 @@ describe("SessionPage", () => {
     {
       locale: "lt",
       title: "Antradienio treniruotė",
-      texts: ["Suplanuota", "Organizatorius", "Pakviesta"],
+      status: /^Suplanuota · /,
+      texts: ["Organizatorius", "Pakviesta", "Kada", "Vieta"],
     },
     {
       locale: "en",
       title: "Tuesday session",
-      texts: ["Planned", "Organizer", "Invited"],
+      status: /^Planned · /,
+      texts: ["Organizer", "Invited", "When", "Location"],
     },
   ] as const)(
-    "shows the generated title, status and participants in $locale",
-    ({ locale, title, texts }) => {
+    "previews the generated title, status, details and participants in $locale",
+    ({ locale, title, status, texts }) => {
       renderWithIntl(
-        <SessionPage session={SESSION} isOwner inviteStatus="accepted" />,
+        <SessionPage
+          session={SESSION}
+          isOwner={false}
+          inviteStatus="invited"
+          canReopen={false}
+        />,
         { locale },
       );
 
       expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
         title,
       );
+      expect(screen.getByText(status)).toBeInTheDocument();
       for (const text of texts) {
         expect(screen.getByText(text)).toBeInTheDocument();
       }
-      expect(screen.getByText(/Home gym/)).toBeInTheDocument();
+      expect(screen.getByText("Home gym")).toBeInTheDocument();
     },
   );
 
@@ -67,6 +75,7 @@ describe("SessionPage", () => {
         session={{ ...SESSION, title: "Leg day" }}
         isOwner
         inviteStatus="accepted"
+        canReopen={false}
       />,
       { locale: "en" },
     );

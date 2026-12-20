@@ -2,7 +2,6 @@ package actions
 
 import (
 	"context"
-	"slices"
 	"time"
 
 	"go.laravel.com/db"
@@ -34,12 +33,8 @@ func StartSession(ctx context.Context, ownerID int64, fields SessionFields, stat
 			return models.GymSession{}, err
 		}
 
-		sorted := slices.Clone(inviteeIDs)
-		slices.Sort(sorted)
-		for _, inviteeID := range slices.Compact(sorted) {
-			if err := InviteToSession(ctx, ownerID, session.ID, inviteeID); err != nil {
-				return models.GymSession{}, err
-			}
+		if err := inviteEach(ctx, ownerID, session.ID, inviteeIDs); err != nil {
+			return models.GymSession{}, err
 		}
 
 		return session, nil

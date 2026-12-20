@@ -17,9 +17,16 @@ import type { WhenFieldProps } from "../sessions.types";
  * **When** of the new session form: "Now · Tuesday 18:05" as on the
  * mock-up until the user picks a time; tapping it (or **Plan for later**)
  * turns it into the browser's date and time picker, with **Use now** to go
- * back.
+ * back. Editing a planned session's time (E07-T05) has no **Use now**
+ * (`canUseNow={false}`): starting it is **Start session**.
  */
-export function WhenField({ value, onChange, now, error }: WhenFieldProps) {
+export function WhenField({
+  value,
+  onChange,
+  now,
+  error,
+  canUseNow = true,
+}: WhenFieldProps) {
   const translate = useTranslations("newSession");
   const format = useFormat();
   const labelId = useId();
@@ -96,15 +103,17 @@ export function WhenField({ value, onChange, now, error }: WhenFieldProps) {
           required
         />
       </FormField>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        onClick={() => onChange(null)}
-        className="self-start text-muted-foreground"
-      >
-        {translate("useNow")}
-      </Button>
+      {canUseNow && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => onChange(null)}
+          className="self-start text-muted-foreground"
+        >
+          {translate("useNow")}
+        </Button>
+      )}
     </div>
   );
 }

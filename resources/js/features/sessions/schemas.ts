@@ -37,6 +37,27 @@ export const sessionFormSchema = z.strictObject({
   buddyIds: z.array(userIdSchema).max(INVITEE_COUNT_MAX),
 });
 
+/**
+ * The body of `PATCH /actions/sessions/{id}` (the owner's **Edit details**):
+ * the whole title and location (blank: none), and `scheduledAt` only to
+ * move a planned session (left out: unchanged).
+ */
+export const sessionDetailsSchema = z.strictObject({
+  title: sessionFormSchema.shape.title,
+  location: sessionFormSchema.shape.location,
+  scheduledAt: z.iso.datetime({ offset: true }).optional(),
+});
+
+/** What `POST /actions/sessions/{id}/status` moves a session to. */
+export const sessionStatusChangeSchema = z.strictObject({
+  status: z.enum(["active", "completed", "cancelled"]),
+});
+
+/** The body of `POST /actions/sessions/{id}/participants` (**Invite buddies**). */
+export const sessionInviteSchema = z.strictObject({
+  buddyIds: z.array(userIdSchema).min(1).max(INVITEE_COUNT_MAX),
+});
+
 /** A session's id, as the session endpoints' paths take it. */
 export const sessionIdSchema = z.uuid();
 
