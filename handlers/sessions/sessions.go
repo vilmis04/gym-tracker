@@ -1,6 +1,7 @@
 // Package sessions serves the Sessions page (E07-T03), the new session form
-// (E07-T02) with the endpoint that creates a session, and the session page
-// (minimal until E07-T05).
+// (E07-T02) with the endpoint that creates a session, the session page
+// (minimal until E07-T05) and the endpoints that answer an invitation or
+// leave a session (E07-T04).
 package sessions
 
 import (
@@ -159,7 +160,9 @@ func Store(r *web.Request) *web.Response {
 }
 
 // Show is a session's page for its members and invitees (anyone else gets
-// 404). Minimal for now: E07-T05 builds the session page.
+// 404). Minimal for now: E07-T05 builds the session page. inviteStatus is
+// the reader's own: "invited" (a read-only preview with Accept / Decline)
+// or "accepted". Only the owner sees who declined, left or was removed.
 func Show(r *web.Request) *web.Response {
 	sessionID, err := uuid.Parse(r.PathValue("session"))
 	if err != nil {
@@ -177,8 +180,9 @@ func Show(r *web.Request) *web.Response {
 	pagehead.Text(r, sessionTitle(r, details.GymSession))
 
 	return inertia.Render("Session", inertia.Props{
-		"session": details,
-		"isOwner": details.IsOwnedBy(userID),
+		"session":      details.VisibleTo(userID),
+		"isOwner":      details.IsOwnedBy(userID),
+		"inviteStatus": details.InviteStatusOf(userID),
 	})
 }
 

@@ -37,6 +37,9 @@ export const sessionFormSchema = z.strictObject({
   buddyIds: z.array(userIdSchema).max(INVITEE_COUNT_MAX),
 });
 
+/** A session's id, as the session endpoints' paths take it. */
+export const sessionIdSchema = z.uuid();
+
 /** What creating a session answers: the new session's id. */
 export const createdSessionSchema = z.object({ id: z.uuid() });
 

@@ -46,7 +46,10 @@ describe("SessionPage", () => {
   ] as const)(
     "shows the generated title, status and participants in $locale",
     ({ locale, title, texts }) => {
-      renderWithIntl(<SessionPage session={SESSION} isOwner />, { locale });
+      renderWithIntl(
+        <SessionPage session={SESSION} isOwner inviteStatus="accepted" />,
+        { locale },
+      );
 
       expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
         title,
@@ -60,7 +63,11 @@ describe("SessionPage", () => {
 
   it("shows the session's own title", () => {
     renderWithIntl(
-      <SessionPage session={{ ...SESSION, title: "Leg day" }} isOwner />,
+      <SessionPage
+        session={{ ...SESSION, title: "Leg day" }}
+        isOwner
+        inviteStatus="accepted"
+      />,
       { locale: "en" },
     );
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(

@@ -58,6 +58,37 @@ type SessionParticipant struct {
 	RespondedAt  *time.Time             `json:"respondedAt"`
 }
 
+// InviteStatusOf is userID's status in the session, "" when they have no row.
+func (details SessionDetails) InviteStatusOf(userID int64) models.InviteStatus {
+	id := formatID(userID)
+	for _, participant := range details.Participants {
+		if participant.User.ID == id {
+			return participant.InviteStatus
+		}
+	}
+
+	return ""
+}
+
+// VisibleTo is the session as userID may see it: the owner sees every row
+// with where each stands (E07-T04), everyone else only who is in or still
+// invited, so a decline, leave or removal stays between that person and the
+// owner.
+func (details SessionDetails) VisibleTo(userID int64) SessionDetails {
+	if details.IsOwnedBy(userID) {
+		return details
+	}
+
+	participants := make([]SessionParticipant, 0, len(details.Participants))
+	for _, participant := range details.Participants {
+		if participant.InviteStatus == models.InviteInvited || participant.InviteStatus == models.InviteAccepted {
+			participants = append(participants, participant)
+		}
+	}
+
+	return SessionDetails{GymSession: details.GymSession, Participants: participants}
+}
+
 // CreateSession creates a session owned by ownerID, planned for later or
 // active right away (any other status is ErrInvalidSessionTransition). The
 // database adds the owner as an accepted participant and, for an active
