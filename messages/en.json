@@ -48,8 +48,15 @@
     "googleSignInFailed": "Couldn’t open Google sign-in. Please try again."
   },
   "home": {
-    "emptyState": "Your active session, upcoming sessions and invitations will appear here.",
-    "buddyRequests": "{count, plural, one {# buddy request} other {# buddy requests}}"
+    "buddyRequests": "{count, plural, one {# buddy request} other {# buddy requests}}",
+    "upNext": "Up next",
+    "sessionInvitations": "{count, plural, one {# session invitation} other {# session invitations}}",
+    "onboardingTitle": "Get started",
+    "onboardingDescription": "Three steps to your first workout together.",
+    "onboardingAddBuddy": "Add a gym buddy",
+    "onboardingStartSession": "Start your first session",
+    "onboardingLogSet": "Log your first set",
+    "onboardingStepDone": "done"
   },
   "sessions": {
     "newSession": "New session",
