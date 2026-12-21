@@ -6,6 +6,8 @@ import { useCurrentUser } from "@/components/common/auth/account-context";
 import { showToast } from "@/components/ui/toast";
 import { getOutdatedSessionMessageKey } from "@/features/sessions/components/session-action-results";
 import type { ErrorCode } from "@/lib/errors";
+import { useFormat } from "@/lib/i18n/format/use-format";
+import { findPersonalRecords } from "@/lib/metrics/personal-records";
 import { triggerHapticFeedback } from "@/lib/utils/haptics";
 
 import { reloadLoggedExercises } from "../reload-logged-exercises";
@@ -13,6 +15,7 @@ import { deleteSet, logSet, logSets, updateSet } from "../set-actions";
 
 import type {
   DisplayedSet,
+  ParticipantPersonalBest,
   SessionLogEntry,
   SetChange,
   SetChangeRequest,
@@ -43,6 +46,11 @@ import type {
  * change (E08-T07) never shows this device's set twice: the server's set
  * with that id takes the place of the new one. Failed changes are sent
  * again once the browser is back online.
+ *
+ * Each set says which personal record it beats (E08-T08, from the page's
+ * previous bests), so the chip shows while it saves and goes when it is
+ * edited down. A new set this device logged that is a record says so in a
+ * toast once it is saved: only here, never on a reload or an edit.
  */
 export function useSetLog({
   entries,
@@ -50,6 +58,7 @@ export function useSetLog({
   entries: readonly SessionLogEntry[];
 }): SetLogActions & { getSets: SetLookup } {
   const translate = useTranslations();
+  const format = useFormat();
   const currentUserId = useCurrentUser()?.id ?? null;
   const [changes, setChanges] = useState<ReadonlyMap<string, SetChange>>(
     () => new Map(),
@@ -122,6 +131,7 @@ export function useSetLog({
     );
     if (current.length === 0) return;
     if (error === null) {
+      announcePersonalRecord(current);
       const reloadNumber = reloadSets();
       writeChanges((changes) => {
         for (const [setId, change] of current) {
@@ -160,6 +170,45 @@ export function useSetLog({
       }
     });
     showToast(translate("logging.setSaveFailed"));
+  };
+
+  // The last of the saved new sets that beat a record (Copy all could hold
+  // several), as the sets are shown now: still saving, so they count.
+  const announcePersonalRecord = (
+    saved: readonly (readonly [string, SetChange])[],
+  ) => {
+    const records = saved.flatMap(([setId, { request }]) => {
+      if (request.kind !== "add") return [];
+      const set = latestGetSetsRef
+        .current(request.sessionExerciseId, request.participantId)
+        .find((shown) => shown.id === setId);
+      return set === undefined || set.personalRecord === null ? [] : [set];
+    });
+    const record = records.at(-1);
+    if (record === undefined) return;
+    showToast(
+      translate("logging.personalRecordToast", {
+        record: describePersonalRecord(record),
+      }),
+    );
+  };
+
+  // "62,5 kg" for a heavier weight, "57,5 kg × 8" for a better estimated
+  // one-rep max, "15 reps" for more bodyweight reps.
+  const describePersonalRecord = ({
+    weightKg,
+    reps,
+    personalRecord,
+  }: DisplayedSet) => {
+    const weight = format.weight(Number(weightKg));
+    switch (personalRecord) {
+      case "reps":
+        return translate("logging.personalRecordReps", { reps });
+      case "estimated_one_rep_max":
+        return translate("logging.setValues", { weight, reps });
+      default:
+        return weight;
+    }
   };
 
   const createChange = (request: SetChangeRequest): SetChange => {
@@ -220,6 +269,11 @@ export function useSetLog({
     () => createSetLookup(entries, changes, currentUserId),
     [entries, changes, currentUserId],
   );
+  // The answer handlers run after renders they didn't see.
+  const latestGetSetsRef = useRef(getSets);
+  useEffect(() => {
+    latestGetSetsRef.current = getSets;
+  }, [getSets]);
 
   return {
     getSets,
@@ -298,13 +352,20 @@ const createSetLookup = (
   currentUserId: string | null,
 ): SetLookup => {
   const setsByKey = new Map<string, DisplayedSet[]>();
+  const bestsByKey = new Map<string, ParticipantPersonalBest>();
   const knownIds = new Set<string>();
-  const append = (key: string, set: Omit<DisplayedSet, "setNumber">) => {
+  const append = (
+    key: string,
+    set: Omit<DisplayedSet, "setNumber" | "personalRecord">,
+  ) => {
     const sets = setsByKey.get(key) ?? [];
-    sets.push({ ...set, setNumber: sets.length + 1 });
+    sets.push({ ...set, setNumber: sets.length + 1, personalRecord: null });
     setsByKey.set(key, sets);
   };
   for (const entry of entries) {
+    for (const best of entry.previousBests) {
+      bestsByKey.set(toLookupKey(entry.id, best.userId), best);
+    }
     for (const set of entry.sets) {
       knownIds.add(set.id);
       const change = changes.get(set.id);
@@ -331,8 +392,28 @@ const createSetLookup = (
       recordedBy: currentUserId,
     });
   }
+  for (const [key, sets] of setsByKey) {
+    setsByKey.set(key, markPersonalRecords(sets, bestsByKey.get(key) ?? null));
+  }
   return (entryId, participantId) =>
     setsByKey.get(toLookupKey(entryId, participantId)) ?? NO_SETS;
+};
+
+// A set that failed to save isn't logged: it neither is a record nor
+// raises one.
+const markPersonalRecords = (
+  sets: readonly DisplayedSet[],
+  previousBest: ParticipantPersonalBest | null,
+): DisplayedSet[] => {
+  const counted = sets.filter((set) => set.status !== "failed");
+  const records = findPersonalRecords(counted, previousBest);
+  const recordById = new Map(
+    counted.map((set, index) => [set.id, records[index] ?? null]),
+  );
+  return sets.map((set) => ({
+    ...set,
+    personalRecord: recordById.get(set.id) ?? null,
+  }));
 };
 
 const toLookupKey = (entryId: string, participantId: string) =>

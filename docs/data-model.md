@@ -254,6 +254,7 @@ Realtime (E08-T07): no table of its own. Each write action dispatches `events.Se
 | Query | Purpose |
 |---|---|
 | last attempt | Sets of the user's most recent other session for an exercise (D6). Built (E08-T03): `actions.LastAttemptsSQL`, one query for every (exercise, user) pair: the latest non-cancelled session other than the one being logged (by `coalesce(started_at, scheduled_at)`, then id) among the sessions of the user's sets of that exercise (index `session_sets (user_id, exercise_id, session_id)`), with that session's sets of theirs and their note. Sets of a session the user left still count (their history). |
+| previous bests | A participant's best at an exercise before a session (E08-T08, for the PR chip): `actions.PreviousBestsSQL`, one query for every (session exercise, lifter) pair (accepted members and anyone with sets there): their sets of that exercise grouped per session through the `(user_id, exercise_id, session_id)` index, sessions earlier than this one by `(coalesce(started_at, scheduled_at), id)` and not cancelled; the heaviest weight, the best `estimated_one_rep_max(weight_kg, reps)` of a weighted set and the most reps at 0 kg. Answered as `previousBests` on the session page's `loggedExercises`. |
 | exercise progress | Per session: max weight, best est. 1RM, total volume, total reps |
 | session summary | Per exercise: sets, volume, comparison to last attempt, PR flags |
 

@@ -66,6 +66,7 @@ export const CONTRAST_PAIRS: ContrastPair[] = [
   textPair("accent-foreground", "accent", "highlighted item text"),
   textPair("success-foreground", "success", "success message"),
   textPair("warning-foreground", "warning", "warning message"),
+  textPair("warning-soft-foreground", "warning-soft", "PR badge"),
   textPair("destructive-foreground", "destructive", "destructive button label"),
   textPair("destructive", "background", "error text"),
   textPair("destructive", "surface", "error text on surfaces"),

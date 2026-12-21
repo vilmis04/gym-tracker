@@ -34,6 +34,9 @@
   --success-foreground: var(--foreground);
   --warning: hsl(40.7 52.5% 68.6%);
   --warning-foreground: var(--foreground);
+  /* The PR badge (E08-T08): the Session mock-up's ochre tint and text. */
+  --warning-soft: hsl(42.4 60.7% 89%);
+  --warning-soft-foreground: hsl(40.8 54.9% 27.8%);
   --destructive: hsl(18.1 45.8% 42%);
   --destructive-foreground: var(--background);
   --ring: hsl(96.9 13.3% 38.4%);
@@ -85,6 +88,8 @@
   --success-foreground: var(--background);
   --warning: hsl(40.7 52.5% 52%);
   --warning-foreground: var(--background);
+  --warning-soft: hsl(40 26.1% 18%);
+  --warning-soft-foreground: hsl(41.9 58.9% 72.4%);
   --destructive: hsl(18.1 45.8% 68%);
   --destructive-foreground: var(--background);
   --ring: hsl(87.9 19.2% 71.4%);
@@ -143,6 +148,8 @@
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-soft-foreground: var(--warning-soft-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-scrim: var(--scrim);

@@ -3,12 +3,17 @@ import { type ComponentProps } from "react";
 import { cn } from "@/lib/utils/cn";
 
 type BadgeVariant =
-  "neutral" | "primary" | "success" | "warning" | "destructive";
+  | "neutral"
+  | "primary"
+  | "success"
+  | "warning"
+  | "warning-soft"
+  | "destructive";
 
 /**
- * Small status label (E02-T03), e.g. "PR" next to a set or "Planned" on a
- * session row: 12 px semibold pill. Not interactive; for removable tags use
- * Chip. Never used as a count on navigation (docs/design-system.md).
+ * Small status label (E02-T03), e.g. "PR" next to a set (`warning-soft`)
+ * or "Planned" on a session row: 12 px semibold pill. Not interactive; for
+ * removable tags use Chip. Never used as a count on navigation (docs/design-system.md).
  */
 export function Badge({
   variant = "neutral",
@@ -32,5 +37,7 @@ const VARIANT_CLASS_NAMES: Record<BadgeVariant, string> = {
   primary: "bg-primary-soft text-primary",
   success: "bg-success text-success-foreground",
   warning: "bg-warning text-warning-foreground",
+  // The muted ochre of the PR badge (E08-T08).
+  "warning-soft": "bg-warning-soft text-warning-soft-foreground",
   destructive: "bg-destructive text-destructive-foreground",
 };

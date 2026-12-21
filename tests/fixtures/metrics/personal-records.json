@@ -1,0 +1,97 @@
+{
+  "about": "Shared cases of the metrics library (E09-T01, built early for E08-T08): resources/js/lib/metrics/metrics.test.ts runs them through the TypeScript definitions, tests/feature/personal_records_test.go through SQL (estimated_one_rep_max and the previous bests of the session page). Sets are \"weight×reps\" in kg. earlierSessions are the participant's sessions before the one being logged, oldest first; ignoredSessions (cancelled, or dated after it) only reach the SQL test: the page never sees them. records says, per set of the session, which record it beats.",
+  "estimatedOneRepMax": [
+    { "set": "100×5", "expectedKg": "116.67" },
+    { "set": "100×1", "expectedKg": "100.00" },
+    { "set": "60×12", "expectedKg": "84.00" },
+    { "set": "60×13", "expectedKg": null },
+    { "set": "62.5×8", "expectedKg": "79.17" },
+    { "set": "57.5×7", "expectedKg": "70.92" },
+    { "set": "0.05×3", "expectedKg": "0.06" },
+    { "set": "0.33×3", "expectedKg": "0.36" },
+    { "set": "9999.99×12", "expectedKg": "13999.99" },
+    { "set": "0×10", "expectedKg": "0.00" }
+  ],
+  "personalRecords": [
+    {
+      "name": "the first time is never a record",
+      "earlierSessions": [],
+      "ignoredSessions": [],
+      "sets": ["60×8", "62.5×8"],
+      "previousBest": null,
+      "records": [null, null]
+    },
+    {
+      "name": "a heavier weight is a record once",
+      "earlierSessions": [["60×8", "60×8", "57.5×7"]],
+      "ignoredSessions": [["100×5"]],
+      "sets": ["60×8", "62.5×5", "62.5×5"],
+      "previousBest": {
+        "heaviestWeightKg": "60.00",
+        "bestEstimatedOneRepMaxKg": "76.00",
+        "mostBodyweightReps": null
+      },
+      "records": [null, "weight", null]
+    },
+    {
+      "name": "a better estimated one-rep max counts",
+      "earlierSessions": [["60×5"]],
+      "ignoredSessions": [],
+      "sets": ["57.5×8", "55×12", "55×13"],
+      "previousBest": {
+        "heaviestWeightKg": "60.00",
+        "bestEstimatedOneRepMaxKg": "70.00",
+        "mostBodyweightReps": null
+      },
+      "records": ["estimated_one_rep_max", "estimated_one_rep_max", null]
+    },
+    {
+      "name": "the best of all earlier sessions",
+      "earlierSessions": [["80×3"], ["70×5"]],
+      "ignoredSessions": [],
+      "sets": ["75×5", "80×4"],
+      "previousBest": {
+        "heaviestWeightKg": "80.00",
+        "bestEstimatedOneRepMaxKg": "88.00",
+        "mostBodyweightReps": null
+      },
+      "records": [null, "estimated_one_rep_max"]
+    },
+    {
+      "name": "bodyweight sets beat the most reps",
+      "earlierSessions": [["0×10", "0×12"]],
+      "ignoredSessions": [["0×30"]],
+      "sets": ["0×12", "0×15", "0×14"],
+      "previousBest": {
+        "heaviestWeightKg": "0.00",
+        "bestEstimatedOneRepMaxKg": null,
+        "mostBodyweightReps": 12
+      },
+      "records": [null, "reps", null]
+    },
+    {
+      "name": "the first added weight after bodyweight sets",
+      "earlierSessions": [["0×10"]],
+      "ignoredSessions": [],
+      "sets": ["5×8", "0×11"],
+      "previousBest": {
+        "heaviestWeightKg": "0.00",
+        "bestEstimatedOneRepMaxKg": null,
+        "mostBodyweightReps": 10
+      },
+      "records": ["weight", "reps"]
+    },
+    {
+      "name": "high-rep sets give no estimated one-rep max to beat",
+      "earlierSessions": [["20×15"]],
+      "ignoredSessions": [],
+      "sets": ["20×10", "22.5×10", "0×20"],
+      "previousBest": {
+        "heaviestWeightKg": "20.00",
+        "bestEstimatedOneRepMaxKg": null,
+        "mostBodyweightReps": null
+      },
+      "records": [null, "weight", null]
+    }
+  ]
+}

@@ -94,7 +94,10 @@ const JONAS_FIRST = createSet(
   10,
 );
 
-const createEntry = (sets: readonly SessionLogSet[]): SessionLogEntry => ({
+const createEntry = (
+  sets: readonly SessionLogSet[],
+  previousBests: SessionLogEntry["previousBests"] = [],
+): SessionLogEntry => ({
   id: "e0000000-0000-4000-8000-000000000002",
   position: 1,
   exercise: PRESS,
@@ -102,6 +105,7 @@ const createEntry = (sets: readonly SessionLogSet[]): SessionLogEntry => ({
   hasFormerParticipantData: false,
   sets,
   notes: [],
+  previousBests,
 });
 
 const ENTRY = createEntry([RUTA_FIRST, RUTA_SECOND, JONAS_FIRST]);
@@ -765,5 +769,215 @@ describe("Last attempt", () => {
     expect(
       within(rutaColumn).getByRole("spinbutton", { name: "Weight, kg" }),
     ).toHaveValue("60");
+  });
+});
+
+describe("Personal records", () => {
+  // Rūta's best before this session: 82,5 kg × 8 (an estimated one-rep max
+  // of 104,5 kg).
+  const RUTA_BEST = {
+    userId: RUTA.id,
+    heaviestWeightKg: "82.50",
+    bestEstimatedOneRepMaxKg: "104.50",
+    mostBodyweightReps: null,
+  };
+
+  it("marks a heavier weight than ever at once and toasts once it is saved", async () => {
+    const answer = deferResult<SessionLogSet>();
+    vi.mocked(logSet).mockReturnValue(answer.promise);
+    const entry = createEntry([RUTA_FIRST, RUTA_SECOND], [RUTA_BEST]);
+    const { user, finishReload } = renderLog({ entries: [entry] });
+    await openCard(user);
+    expect(getSetRows(RUTA.displayName)).toEqual([
+      "180 kg × 8",
+      "282.5 kg × 8",
+    ]);
+
+    await user.click(
+      screen.getByRole("button", { name: "Increase by 2.5 kg" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Add set 3" }));
+
+    expect(getSetRows(RUTA.displayName).at(2)).toBe("385 kg × 8PR");
+    expect(
+      screen.getByRole("button", {
+        name: "Edit set 3: 85 kg × 8 Saving… Personal record.",
+      }),
+    ).toBeInTheDocument();
+    expect(showToast).not.toHaveBeenCalled();
+
+    await act(async () => answer.resolve(SAVED));
+    expect(showToast).toHaveBeenCalledExactlyOnceWith(
+      "New personal record: 85 kg",
+    );
+
+    // The reload, and the next one another member's change brings, keep
+    // the chip without another toast.
+    const setId = vi.mocked(logSet).mock.calls[0]?.[0].setId ?? "";
+    const saved = createEntry(
+      [...entry.sets, createSet(setId, RUTA.id, 3, "85.00", 8)],
+      [RUTA_BEST],
+    );
+    finishReload([saved]);
+    finishReload([saved]);
+    expect(getSetRows(RUTA.displayName).at(2)).toBe("385 kg × 8PR");
+    expect(showToast).toHaveBeenCalledOnce();
+  });
+
+  it("marks only the first set that beats the record, and takes the chip away once edited down", async () => {
+    vi.mocked(updateSet).mockResolvedValue(SAVED);
+    const heavier = createSet(
+      "5e7c0000-0000-4000-8000-000000000004",
+      RUTA.id,
+      3,
+      "85.00",
+      8,
+    );
+    const again = createSet(
+      "5e7c0000-0000-4000-8000-000000000005",
+      RUTA.id,
+      4,
+      "85.00",
+      8,
+    );
+    const { user } = renderLog({
+      entries: [
+        createEntry([RUTA_FIRST, RUTA_SECOND, heavier, again], [RUTA_BEST]),
+      ],
+    });
+    await openCard(user);
+    expect(getSetRows(RUTA.displayName)).toEqual([
+      "180 kg × 8",
+      "282.5 kg × 8",
+      "385 kg × 8PR",
+      "485 kg × 8",
+    ]);
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Edit set 3: 85 kg × 8 Personal record.",
+      }),
+    );
+    const form = screen.getByRole("form", { name: "Edit set 3: 85 kg × 8" });
+    await user.click(
+      within(form).getByRole("button", { name: "Decrease by 2.5 kg" }),
+    );
+    await user.click(
+      within(form).getByRole("button", { name: "Decrease by 2.5 kg" }),
+    );
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+
+    // 80 kg now: the next 85 kg is the record.
+    expect(getSetRows(RUTA.displayName)).toEqual([
+      "180 kg × 8",
+      "282.5 kg × 8",
+      "380 kg × 8",
+      "485 kg × 8PR",
+    ]);
+    await waitFor(() => expect(updateSet).toHaveBeenCalled());
+    expect(showToast).not.toHaveBeenCalled();
+  });
+
+  it("counts a better estimated one-rep max", async () => {
+    vi.mocked(logSet).mockResolvedValue(SAVED);
+    const { user } = renderLog({
+      entries: [createEntry([RUTA_FIRST], [RUTA_BEST])],
+    });
+    await openCard(user);
+
+    // 80 kg × 10: an estimated 106,67 kg.
+    await user.click(screen.getByRole("button", { name: "Increase by 1" }));
+    await user.click(screen.getByRole("button", { name: "Increase by 1" }));
+    await user.click(screen.getByRole("button", { name: "Add set 2" }));
+
+    expect(getSetRows(RUTA.displayName).at(1)).toBe("280 kg × 10PR");
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith("New personal record: 80 kg × 10"),
+    );
+  });
+
+  it("uses the most reps for bodyweight sets", async () => {
+    vi.mocked(logSet).mockResolvedValue(SAVED);
+    const pushUp = createSet(
+      "5e7c0000-0000-4000-8000-000000000006",
+      RUTA.id,
+      1,
+      "0.00",
+      12,
+    );
+    const { user } = renderLog({
+      entries: [
+        createEntry(
+          [pushUp],
+          [
+            {
+              userId: RUTA.id,
+              heaviestWeightKg: "0.00",
+              bestEstimatedOneRepMaxKg: null,
+              mostBodyweightReps: 12,
+            },
+          ],
+        ),
+      ],
+    });
+    await openCard(user);
+    expect(getSetRows(RUTA.displayName)).toEqual(["10 kg × 12"]);
+
+    await user.click(screen.getByRole("button", { name: "Increase by 1" }));
+    await user.click(screen.getByRole("button", { name: "Add set 2" }));
+
+    expect(getSetRows(RUTA.displayName).at(1)).toBe("20 kg × 13PR");
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith("New personal record: 13 reps"),
+    );
+  });
+
+  it("never marks the first time at an exercise", async () => {
+    vi.mocked(logSet).mockResolvedValue(SAVED);
+    const { user, reload } = renderLog({
+      entries: [createEntry([RUTA_FIRST])],
+    });
+    await openCard(user);
+
+    await user.click(
+      screen.getByRole("button", { name: "Increase by 2.5 kg" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Add set 2" }));
+
+    expect(getSetRows(RUTA.displayName).at(1)).toBe("282.5 kg × 8");
+    await waitFor(() => expect(reload).toHaveBeenCalled());
+    expect(showToast).not.toHaveBeenCalled();
+  });
+
+  it("shows another member's record without a toast", () => {
+    showDesktopLayout();
+    renderLog({
+      entries: [
+        createEntry(
+          [
+            RUTA_FIRST,
+            createSet(
+              "5e7c0000-0000-4000-8000-000000000007",
+              JONAS.id,
+              1,
+              "100.00",
+              5,
+            ),
+          ],
+          [
+            {
+              userId: JONAS.id,
+              heaviestWeightKg: "97.50",
+              bestEstimatedOneRepMaxKg: "113.75",
+              mostBodyweightReps: null,
+            },
+          ],
+        ),
+      ],
+    });
+
+    expect(getSetRows(JONAS.displayName)).toEqual(["1100 kg × 5PR"]);
+    expect(getSetRows(RUTA.displayName)).toEqual(["180 kg × 8"]);
+    expect(showToast).not.toHaveBeenCalled();
   });
 });

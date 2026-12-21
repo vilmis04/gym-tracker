@@ -316,6 +316,37 @@ func TestLastAttemptsAreFastWithTwoYearsOfData(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("plan:\n%s", strings.Join(plan, "\n"))
+
+	// The session page's log with each participant's best before the
+	// session (E08-T08), read on every set change of anyone in it.
+	durations = durations[:0]
+	for range rounds {
+		started := time.Now()
+		entries, err := actions.ViewSessionLog(client.Context(), jonas.ID, today.ID, "en")
+		durations = append(durations, time.Since(started))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, entry := range entries {
+			if len(entry.PreviousBests) != 2 {
+				t.Fatalf("%v has %d previous bests, want 2", entry.Exercise.ID, len(entry.PreviousBests))
+			}
+		}
+	}
+	slices.Sort(durations)
+	p50, p95 = durations[len(durations)/2], durations[len(durations)*95/100]
+	t.Logf("%d session log reads with previous bests: p50 %v, p95 %v, max %v",
+		len(durations), p50, p95, durations[len(durations)-1])
+	if p95 > 50*time.Millisecond {
+		t.Errorf("session log p95 is %v, want under 50ms", p95)
+	}
+
+	plan, err = db.Select[string](client.Context(), "explain (analyze, buffers, costs off, summary on) "+actions.PreviousBestsSQL,
+		today.ID, today.ID, today.ID, today.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("previous bests plan:\n%s", strings.Join(plan, "\n"))
 }
 
 // seedTwoYearsOfTraining gives user 2 years of completed sessions of their

@@ -26,6 +26,9 @@ type SessionLogEntry struct {
 	HasFormerParticipantData bool             `json:"hasFormerParticipantData"`
 	Sets                     []SessionLogSet  `json:"sets"`
 	Notes                    []SessionLogNote `json:"notes"`
+	// PreviousBests are the lifters' bests before this session (E08-T08),
+	// by user id; whoever has none is doing it for the first time.
+	PreviousBests []PersonalBest `json:"previousBests"`
 }
 
 // SessionLogSet is a member's set, by participant, then set number.
@@ -59,8 +62,9 @@ func ViewSessionLog(ctx context.Context, userID int64, sessionID uuid.UUID, loca
 		logged      []LoggedExercise
 		summaries   []sessionExerciseSummary
 		noteEditors []noteEditor
+		bests       map[uuid.UUID][]PersonalBest
 	)
-	// The summaries and note editors read nothing a non-member may not see
+	// The summaries, note editors and bests read nothing a non-member may not see
 	// unless the log's membership check passed: their result is dropped
 	// with its error.
 	err := task.Run(ctx,
@@ -78,6 +82,10 @@ func ViewSessionLog(ctx context.Context, userID int64, sessionID uuid.UUID, loca
 				from session_exercise_notes as noted
 				join users as editor on editor.id = noted.updated_by
 				where noted.session_id = ?`, sessionID)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			bests, err = findPreviousBests(ctx, sessionID)
 			return err
 		},
 	)
@@ -110,6 +118,7 @@ func ViewSessionLog(ctx context.Context, userID int64, sessionID uuid.UUID, loca
 			HasFormerParticipantData: summary.HasFormerParticipantData,
 			Sets:                     toSessionLogSets(exercise.Sets),
 			Notes:                    toSessionLogNotes(exercise.Notes, editorsByID),
+			PreviousBests:            previousBestsOf(bests, exercise.ID),
 		})
 	}
 

@@ -21,6 +21,7 @@ var All = []db.Migration{
 	{Name: "2026_12_18_000001_add_session_edit_lock", Run: addSessionEditLock},
 	{Name: "2026_12_18_000002_create_session_logging_tables", Run: createSessionLoggingTables},
 	{Name: "2026_12_18_000003_add_session_sets_exercise_id", Run: addSessionSetsExerciseID},
+	{Name: "2026_12_18_000004_add_estimated_one_rep_max", Run: addEstimatedOneRepMax},
 }
 
 func createTableIfMissing(ctx context.Context, name string, define func(*schema.Blueprint)) error {

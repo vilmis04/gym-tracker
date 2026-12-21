@@ -55,6 +55,7 @@ The table below is the source the tokens were derived from; the **final values**
 | `--accent` | Dusty Blue 300 (20% tint) | Dusty Blue 300 (15% tint) |
 | `--success` | Sage 300 | Sage 500 |
 | `--warning` | Ochre 300 | Ochre 300 (darkened) |
+| `--warning-soft` | Ochre tint (PR badge, E08-T08) | Ochre tint (dark) |
 | `--destructive` | Terracotta 400 | Terracotta 400 (softened) |
 | `--ring` | Moss 600 | Sage 300 |
 | `--chart-1..5` | Sage 500, Dusty Blue 300, Mauve 300, Ochre 300, Clay 400 | lighter variants of the same |
@@ -82,6 +83,7 @@ Defined once in [`resources/css/app.css`](../resources/css/app.css) as complete 
 | `--accent` / `--accent-foreground` | `hsl(60 4.5% 91.4%)` `#EAEAE8` (Dusty Blue 300 20% over Sand 50) / foreground | `hsl(120 1% 19.4%)` `#313231` (15% over Charcoal 950) / foreground | the tint reads almost neutral grey |
 | `--success` / `--success-foreground` | `hsl(87.9 19.2% 71.4%)` `#B7C4A8` Sage 300 / foreground | `hsl(95.6 12.7% 50.6%)` `#7E9171` Sage 500 / background | fills with their foreground text, not text colors |
 | `--warning` / `--warning-foreground` | `hsl(40.7 52.5% 68.6%)` `#D9BE85` Ochre 300 / foreground | `hsl(40.7 52.5% 52%)` `#C59C44` Ochre darkened / background | fills, not text colors |
+| `--warning-soft` / `--warning-soft-foreground` | `hsl(42.4 60.7% 89%)` `#F4EAD2` / `hsl(40.8 54.9% 27.8%)` `#6E5520` | `hsl(40 26.1% 18%)` `#3A3222` / `hsl(41.9 58.9% 72.4%)` `#E2C98F` | **new** (E08-T08), the Session mock-up's `--ochre-soft` / `--ochre-fg`: the muted PR badge (`Badge variant="warning-soft"`), 5.9:1 / 7.8:1 |
 | `--destructive` / `--destructive-foreground` | `hsl(18.1 45.8% 42%)` `#9C583A` / Sand 50 | `hsl(18.1 45.8% 68%)` `#D39F88` / Charcoal 950 | light *adjusted*: Terracotta 400 (`#C8876B`) is 2.8:1 on Sand 50, too low for error text and button labels; dark is Terracotta lightened ("softened") |
 | `--scrim` (`bg-scrim`) | `hsl(33.3 10.8% 16.3% / 0.36)` | `hsl(0 0% 0% / 0.6)` | **new**, overlay behind dialogs and sheets (mock-ups); use instead of `bg-black/50` |
 | `--chart-1` | `hsl(95.6 12.7% 48%)` `#778A6B` Sage 500 *adjusted* | `hsl(87.9 19.2% 71.4%)` `#B7C4A8` Sage 300 | |
@@ -174,7 +176,7 @@ Code: [`resources/js/components/ui/`](../resources/js/components/ui/), previewed
 | SegmentedControl | `segmented-control.tsx` · `SegmentedControl` | Native radios in a `fieldset` (arrow keys, announced as a radio group); pill with `border-input` (frame radius 24 px, so options that wrap onto a second row at 360 px stay inside a rounded box, E04-T04), checked = `bg-primary-soft`; options take an `icon` (lucide icon or small Avatar) and a `lang` (label in another language, E03-T02). `ThemeToggle` and `LanguageSwitcher` are built on it. |
 | Toast | `toast.tsx` · `Toaster` (root layout), `showToast(message, { description, action, id })` (`id` replaces the toast with that id instead of stacking, E04-T04), `TOAST_DURATION_MS` | [sonner](https://sonner.emilkowal.ski/), unstyled + token classes: inverted (foreground fill, background text) like the mock-ups, radius 14, bottom center (96 px up on mobile, clear of the bottom nav), **4 s**, polite live region, Alt+T focuses it. |
 | Avatar, AvatarStack | `avatar.tsx` · `Avatar`, `getInitials`, `getAvatarFillClassName`; `avatar-stack.tsx` · `AvatarStack` | Photo or up to two initials on one of the new `--avatar-1..5` fills (the 300 pastels, Bark 900 text, same in both themes; picked from the name). Sizes 26 / 40 / 44 / 72 px (`xl`, E05-T05: the inviter on an invite page). `isDecorative` when the name is written next to it. AvatarStack: labelled list, overlap with a ring in `--avatar-ring` (set it to the surface color on cards), "+N" with screen-reader text. |
-| Chip, Badge | `chip.tsx` · `Chip`; `badge.tsx` · `Badge` | Chip: 40 px `bg-primary-soft` pill, optional `icon`, `onRemove` adds a × (32 px visual, 44 px hit area via a transparent `::after`; Enter / Space / Delete / Backspace). Badge: 20 px status label in neutral / primary / success / warning / destructive (the PR badge is `warning`). |
+| Chip, Badge | `chip.tsx` · `Chip`; `badge.tsx` · `Badge` | Chip: 40 px `bg-primary-soft` pill, optional `icon`, `onRemove` adds a × (32 px visual, 44 px hit area via a transparent `::after`; Enter / Space / Delete / Backspace). Badge: 20 px status label in neutral / primary / success / warning / warning-soft / destructive (the PR badge is `warning-soft`, E08-T08: the mock-up's muted ochre tint; `warning`'s fill is louder, in dark mode especially). |
 | Skeleton | `skeleton.tsx` · `Skeleton` | `bg-muted` pulsing block, `aria-hidden`; mark the region `aria-busy` and say "Loading" once. |
 | EmptyState | `empty-state.tsx` · `EmptyState` | `icon` + one-sentence `message` + optional `action`, centered, no illustration. |
 
@@ -546,6 +548,16 @@ No mock-up draws presence, the offline state or who logged a set; they follow th
 - **Logged by**: a set typed by someone other than its participant shows that person's 26 px avatar before the ×, decorative, with "Logged by Rūta." / "Užregistravo: Rūta." for screen readers (like a note saved by someone else).
 - **Deviations:** all three are ours (the epic asks for them; no mock-up). On desktop participant columns (1280 px) a set row with the avatar wraps sooner ("62.5 kg / × 8"); rows already wrapped there before T07.
 - Checked at 390 px (EN light and dark, offline and back online), 360 × 640 (LT light and dark, offline dark) and 1280 px (EN light, LT dark); no horizontal scroll.
+
+### Personal records (E08-T08)
+
+From the canvas's "Session" (`Session.dc.html`: an ochre "PR" pill after a row's values, `--ochre-soft` fill and `--ochre-fg` text, 11 px semibold; the toast "New personal record: 62.5 kg" when a set beats last time's heaviest weight). Components: `SetRow` (`features/logging/components/`), `Badge`; rules in `resources/js/lib/metrics`.
+
+- **Chip**: `Badge variant="warning-soft"` "PR" (both languages; 20 px, 12 px semibold, the new `--warning-soft` / `--warning-soft-foreground` tokens = the mock-up's ochre tint) right after the values ("62.5 kg × 8 PR"), before the recorder's avatar (E08-T07) and the ×. Decorative; the values button is named "Edit set 2: 62.5 kg × 8 Personal record." / "… Asmeninis rekordas.". No animation.
+- **Which sets**: a set that beats the participant's best before this session *and* the sets before it here: a heavier weight, else a better estimated 1RM (≤ 12 reps); at 0 kg, more reps. Only the first of two equal record sets has it; the first time at an exercise never does. It shows while the set saves, goes as soon as it is edited below the record, and every member sees it after the live reload.
+- **Toast**: the usual one, only on the phone that added the set, once the server saved it: "New personal record: 62.5 kg" / "Naujas asmeninis rekordas: 62,5 kg"; a better estimated 1RM "… 57.5 kg × 8", bodyweight "… 13 reps" / "… 13 kartojimų". None for edits, reloads or other members' sets.
+- **Deviations:** the core components table said the PR badge is `warning` (the Ochre 300 fill, loud in dark mode); it uses the mock-up's softer tint instead (new tokens). The mock-up's chip sits at the row's right edge; here it follows the values (the right edge holds the recorder's avatar and the ×). On a 1280 px desktop column the chip sits beside the wrapped values.
+- Checked at 390 px (EN light: add 62.5 kg → chip and toast; the other member's page shows the chip after the live reload, no toast; page reload keeps the chip, no toast; edits down remove it; EN dark), 360 × 640 (LT light with the toast, LT dark) and 1280 px (EN light, LT dark); no horizontal scroll, no console errors.
 
 ## Iconography
 

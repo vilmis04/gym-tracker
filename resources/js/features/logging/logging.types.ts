@@ -3,6 +3,10 @@ import type { ExercisePickerSelectDetails } from "@/features/exercises/component
 import type { ExerciseSummary } from "@/features/exercises/exercises.types";
 import type { SessionMenuItem } from "@/features/sessions/sessions.types";
 import type { FormatPresets } from "@/lib/i18n/format/format.types";
+import type {
+  PersonalBest,
+  PersonalRecordKind,
+} from "@/lib/metrics/metrics.types";
 
 import type { DragEvent, KeyboardEvent, ReactNode, RefObject } from "react";
 import type { createTranslator, Messages } from "use-intl";
@@ -145,6 +149,16 @@ export interface SessionLogEntry {
   /** Current members' sets, by participant, then set number. */
   sets: readonly SessionLogSet[];
   notes: readonly SessionLogNote[];
+  /**
+   * The lifters' bests before this session (E08-T08), by user id; someone
+   * without one is doing it for the first time.
+   */
+  previousBests: readonly ParticipantPersonalBest[];
+}
+
+/** A lifter's best before the session (actions.PersonalBest in Go). */
+export interface ParticipantPersonalBest extends PersonalBest {
+  userId: string;
 }
 
 export interface AddSessionExerciseInput {
@@ -294,6 +308,12 @@ export interface DisplayedSet extends SetValues {
    * `null` once that user is gone.
    */
   recordedBy: string | null;
+  /**
+   * The record it beats (E08-T08: the participant's best before the
+   * session and of the sets before it here); `null` for none or a set that
+   * failed to save.
+   */
+  personalRecord: PersonalRecordKind | null;
 }
 
 /** What a change of a set asks the server for. */

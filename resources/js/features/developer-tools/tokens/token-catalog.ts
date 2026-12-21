@@ -73,7 +73,12 @@ export const COLOR_GROUPS: ColorGroup[] = [
       {
         token: "warning",
         className: "bg-warning text-warning-foreground",
-        usage: "Warnings, PR badge",
+        usage: "Warnings",
+      },
+      {
+        token: "warning-soft",
+        className: "bg-warning-soft text-warning-soft-foreground",
+        usage: "PR badge",
       },
       {
         token: "destructive",
