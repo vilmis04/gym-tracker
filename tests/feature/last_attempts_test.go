@@ -265,13 +265,13 @@ func TestLastAttemptsAreFastWithTwoYearsOfData(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The write triggers' queries (the next set number, membership) run per
+	// row with cached plans; planned while the tables were nearly empty they
+	// would scan them whole for every row (minutes). Fresh statistics after
+	// each user make them plan again.
 	for _, user := range users {
 		seedTwoYearsOfTraining(t, client, user, exerciseIDs)
-	}
-	for _, table := range []string{"gym_sessions", "session_participants", "session_exercises", "session_sets", "session_exercise_notes"} {
-		if _, err := db.Exec(client.Context(), "analyze "+table); err != nil {
-			t.Fatal(err)
-		}
+		analyzeLoggingTables(t, client)
 	}
 
 	today := createSession(t, client, jonas, models.SessionActive)
@@ -349,6 +349,7 @@ func seedTwoYearsOfTraining(t *testing.T, client *laraveltest.Client, user model
 			cross join generate_series(1, 6) as slot
 			join jsonb_array_elements_text(?::jsonb) with ordinality as exercise(value, place)
 				on exercise.place = 1 + (slot - 1 + 6 * (session.number % 2))`, []any{user.ID, string(exercises)}},
+		{"analyze session_exercises", nil},
 		{`insert into session_sets (id, session_exercise_id, session_id, user_id, set_number, weight_kg, reps, created_at, updated_at)
 			select gen_random_uuid(), session_exercise.id, session_exercise.session_id, ?, set_number,
 				40 + 2.5 * (set_number % 3), 8, session_exercise.created_at, session_exercise.created_at
@@ -361,6 +362,24 @@ func seedTwoYearsOfTraining(t *testing.T, client *laraveltest.Client, user model
 	}
 	for _, statement := range statements {
 		if _, err := db.Exec(client.Context(), statement.sql, statement.bindings...); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func analyzeLoggingTables(t *testing.T, client *laraveltest.Client) {
+	t.Helper()
+
+	execStatements(t, client,
+		"analyze gym_sessions", "analyze session_participants", "analyze session_exercises",
+		"analyze session_sets", "analyze session_exercise_notes")
+}
+
+func execStatements(t *testing.T, client *laraveltest.Client, statements ...string) {
+	t.Helper()
+
+	for _, statement := range statements {
+		if _, err := db.Exec(client.Context(), statement); err != nil {
 			t.Fatal(err)
 		}
 	}
