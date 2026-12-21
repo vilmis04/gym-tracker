@@ -18,6 +18,7 @@ tests/
                        exercise_tags_test.go (saving an exercise's tags with their source),
                        exercise_form_test.go (exercise create / edit / read endpoints, validation, duplicates, owner only, tag list),
                        machines_test.go (machine search, suggestions, create-or-select, rename by the creator only),
+                       sessions_test.go (gym session lifecycle, visibility, invitations, owner rules, buddy removal),
                        app_test.go (locales, page head, preferences, channels, health, dev pages)
   helpers/             Vitest helpers: renderWithIntl(), stubInertiaPage() / createPage(), createTestUser()
   setup/unit.ts        Vitest setup: jest-dom, an Inertia mock, browser APIs jsdom lacks

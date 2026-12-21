@@ -32,6 +32,8 @@
 
 **Depends on:** E07-T01, E06-T01
 
+**Note from E07-T01:** sessions are authorized in Go actions (`actions/sessions.go`) with database triggers as the backstop, not RLS. Members = `is_session_member(session_id, user_id)` (accepted participants); the edit window = `is_within_session_edit_window(completed_at)` (E07-T06 adds `is_session_editable`). Never check `buddy_connections` for logged data, and extend `TestRemovingABuddyKeepsSharedSessions` (`tests/feature/sessions_test.go`) so both users still see the shared session's sets after a buddy removal (E05-T04's deferred criterion).
+
 ### E08-T02 · Add exercise to session — `S`
 **Why:** A session is a list of exercises; adding one must be quick and lead straight into logging.
 
