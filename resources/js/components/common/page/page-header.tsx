@@ -9,11 +9,17 @@ import { cn } from "@/lib/utils/cn";
 import type { PageHeaderProps } from "./page-header.types";
 
 /**
- * The header of every app page (E02-T06): the title as `<h1>`, a back button
- * on detail pages, an optional page action (E05-T02) and the avatar menu
- * (user, language, theme, settings, sign out) on the right.
+ * The header of every app page (E02-T06): the title as `<h1>` (with an
+ * optional line under it), a back button on detail pages, an optional page
+ * action (E05-T02) and the avatar menu (user, language, theme, settings,
+ * sign out) on the right.
  */
-export function PageHeader({ title, backHref, action }: PageHeaderProps) {
+export function PageHeader({
+  title,
+  backHref,
+  subtitle,
+  action,
+}: PageHeaderProps) {
   const translate = useTranslations("common");
   const isDetailPage = backHref !== undefined;
 
@@ -26,14 +32,17 @@ export function PageHeader({ title, backHref, action }: PageHeaderProps) {
           </Link>
         </Button>
       )}
-      <h1
-        className={cn(
-          "min-w-0 flex-1 font-semibold tracking-tight break-words",
-          isDetailPage ? "text-lg lg:text-2xl" : "text-2xl lg:text-3xl",
-        )}
-      >
-        {title}
-      </h1>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 lg:gap-1.5">
+        <h1
+          className={cn(
+            "font-semibold tracking-tight break-words",
+            isDetailPage ? "text-lg lg:text-2xl" : "text-2xl lg:text-3xl",
+          )}
+        >
+          {title}
+        </h1>
+        {subtitle}
+      </div>
       {action}
       <AccountMenu />
     </header>

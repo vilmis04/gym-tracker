@@ -2,8 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   answerSessionInvitation,
+  changeSessionStatus,
   createSession,
+  inviteBuddiesToSession,
   leaveSession,
+  removeSessionParticipant,
+  updateSessionDetails,
 } from "./session-actions";
 
 import type { SessionFormValues } from "./sessions.types";
@@ -127,6 +131,122 @@ describe.each([
 
   it("sends nothing for something that isn't a session id", async () => {
     expect(await sendWithBadId()).toEqual({ ok: false, error: "NOT_FOUND" });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe.each([
+  {
+    name: "edit details",
+    send: () =>
+      updateSessionDetails({
+        sessionId: SESSION_ID,
+        title: "  Leg day ",
+        location: " ",
+        scheduledAt: "2026-12-24T16:00:00.000Z",
+      }),
+    sendWithBadId: () =>
+      updateSessionDetails({ sessionId: "x", title: "", location: "" }),
+    method: "PATCH",
+    path: "",
+    body: {
+      title: "Leg day",
+      location: null,
+      scheduledAt: "2026-12-24T16:00:00.000Z",
+    },
+  },
+  {
+    name: "status",
+    send: () =>
+      changeSessionStatus({ sessionId: SESSION_ID, status: "completed" }),
+    sendWithBadId: () =>
+      changeSessionStatus({ sessionId: "x", status: "completed" }),
+    method: "POST",
+    path: "/status",
+    body: { status: "completed" },
+  },
+  {
+    name: "invite",
+    send: () =>
+      inviteBuddiesToSession({ sessionId: SESSION_ID, buddyIds: ["3", "4"] }),
+    sendWithBadId: () =>
+      inviteBuddiesToSession({ sessionId: "x", buddyIds: ["3"] }),
+    method: "POST",
+    path: "/participants",
+    body: { buddyIds: ["3", "4"] },
+  },
+  {
+    name: "remove",
+    send: () =>
+      removeSessionParticipant({ sessionId: SESSION_ID, userId: "42" }),
+    sendWithBadId: () =>
+      removeSessionParticipant({ sessionId: "x", userId: "42" }),
+    method: "DELETE",
+    path: "/participants/42",
+    body: undefined,
+  },
+])("the $name endpoint", ({ send, sendWithBadId, method, path, body }) => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("sends the change to the session's path", async () => {
+    respondWith({ ok: true, data: null });
+
+    expect(await send()).toEqual({ ok: true, data: undefined });
+    expect(fetch).toHaveBeenCalledWith(
+      `/actions/sessions/${SESSION_ID}${path}`,
+      expect.objectContaining({ method }),
+    );
+    expect(sentBody()).toEqual(body);
+  });
+
+  it("passes the server's error code on", async () => {
+    respondWith({ ok: false, error: "FORBIDDEN" }, 403);
+    expect(await send()).toEqual({ ok: false, error: "FORBIDDEN" });
+  });
+
+  it("sends nothing for something that isn't a session id", async () => {
+    expect(await sendWithBadId()).toEqual({ ok: false, error: "NOT_FOUND" });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("the management endpoints' checks", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    () => inviteBuddiesToSession({ sessionId: SESSION_ID, buddyIds: [] }),
+    () =>
+      updateSessionDetails({
+        sessionId: SESSION_ID,
+        title: "x".repeat(81),
+        location: "",
+      }),
+    () =>
+      updateSessionDetails({
+        sessionId: SESSION_ID,
+        title: "",
+        location: "",
+        scheduledAt: "2026-12-24T16:00",
+      }),
+  ])("refuses invalid input without sending (%#)", async (send) => {
+    expect(await send()).toEqual({ ok: false, error: "VALIDATION" });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing to remove someone who isn't a user id", async () => {
+    expect(
+      await removeSessionParticipant({ sessionId: SESSION_ID, userId: "../1" }),
+    ).toEqual({ ok: false, error: "NOT_FOUND" });
     expect(fetch).not.toHaveBeenCalled();
   });
 });

@@ -1,52 +1,97 @@
+import { CalendarClock, Dumbbell } from "lucide-react";
 import { useRef } from "react";
-import { useLocale } from "use-intl";
+import { useLocale, useTranslations } from "use-intl";
 
 import { getAppPath } from "@/components/common/app-shell/nav-items";
 import { PageHeader } from "@/components/common/page/page-header";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { InvitationBanner } from "@/features/sessions/components/invitation-banner";
-import { SessionActionsMenu } from "@/features/sessions/components/session-actions-menu";
+import { SessionControls } from "@/features/sessions/components/session-controls";
 import { SessionOverview } from "@/features/sessions/components/session-overview";
+import { useSessionManagement } from "@/features/sessions/components/use-session-management";
 import { useSessionParticipation } from "@/features/sessions/components/use-session-participation";
+import { useSessionTime } from "@/features/sessions/components/use-session-time";
 import { useSessionTitles } from "@/features/sessions/components/use-session-titles";
 import type { SessionPageProps } from "@/features/sessions/sessions.types";
 
 /**
- * A session's page, where the new session form lands. Minimal for now
- * (title, status, participants); E07-T05 builds the session hub.
+ * A session's page, the hub of a workout (E07-T05): the title with the
+ * status and time under it ("Active · 42 min"; from 1024 px also "with
+ * Jonas and Ona"), the member's controls in the header (SessionControls),
+ * then the logging area (E08; a placeholder until then, with **Start
+ * session** while planned). A cancelled session is read-only under a
+ * banner.
  *
- * An invitee sees a read-only preview under "Jonas invited you. Join?"
- * with **Decline** / **Accept** while the session is open (E07-T04); a
- * participant who joined finds **Leave session** in the header's ⋯ menu.
+ * An invitee sees a read-only preview (details and participants) under
+ * "Jonas invited you. Join?" with **Decline** / **Accept** while the
+ * session is open (E07-T04).
  */
 export default function SessionPage({
   session,
   isOwner,
   inviteStatus,
+  canReopen,
+  buddies,
+  recentLocations,
 }: SessionPageProps) {
   const locale = useLocale();
+  const translate = useTranslations("sessions");
   const { getTitle } = useSessionTitles();
   const contentRef = useRef<HTMLDivElement>(null);
   const title = getTitle(session);
+  const time = useSessionTime(session);
   const { pendingAnswer, answer, leave } = useSessionParticipation({
     sessionId: session.id,
     title,
     contentRef,
   });
+  const { pendingAction, runStatusAction, removeParticipant } =
+    useSessionManagement({ sessionId: session.id, contentRef });
   const owner = session.participants.find(({ role }) => role === "owner");
-  const isOpen = session.status === "planned" || session.status === "active";
-  const isInvited = inviteStatus === "invited";
+  const { status } = session;
+  const isOpen = status === "planned" || status === "active";
+  const isMember = inviteStatus === "accepted";
 
   return (
     <>
       <PageHeader
         title={title}
         backHref={getAppPath(locale, "sessions")}
+        subtitle={
+          <p className="text-sm lg:text-base">
+            <span
+              className={
+                status === "active"
+                  ? "font-medium text-primary"
+                  : "text-muted-foreground"
+              }
+            >
+              {time.status}
+            </span>
+            {time.companions !== null && (
+              <span className="hidden text-muted-foreground lg:inline">
+                {` · ${time.companions}`}
+              </span>
+            )}
+          </p>
+        }
         action={
-          <SessionActionsMenu
-            title={title}
-            canLeave={!isOwner && inviteStatus === "accepted"}
-            onLeave={leave}
-          />
+          isMember && (
+            <SessionControls
+              session={session}
+              title={title}
+              isOwner={isOwner}
+              canReopen={canReopen}
+              buddies={buddies}
+              recentLocations={recentLocations}
+              completeSummary={time.summary}
+              pendingAction={pendingAction}
+              onStatusAction={(action) => void runStatusAction(action)}
+              onRemove={(participant) => void removeParticipant(participant)}
+              onLeave={() => void leave()}
+            />
+          )
         }
       />
       <div
@@ -54,15 +99,43 @@ export default function SessionPage({
         tabIndex={-1}
         className="flex flex-col gap-6 outline-none"
       >
-        {isInvited && isOpen && owner !== undefined && (
+        {status === "cancelled" && (
+          <p className="max-w-2xl rounded-xl bg-surface p-4.5 font-medium">
+            {translate("cancelledBanner")}
+          </p>
+        )}
+        {!isMember && isOpen && owner !== undefined && (
           <InvitationBanner
             inviter={owner.user}
             title={title}
-            onAnswer={answer}
+            onAnswer={(invitationAnswer) => void answer(invitationAnswer)}
             pendingAnswer={pendingAnswer}
           />
         )}
-        <SessionOverview session={session} />
+        {!isMember && <SessionOverview session={session} />}
+        {isMember && status === "planned" && (
+          <EmptyState
+            icon={
+              <CalendarClock aria-hidden="true" size={20} strokeWidth={1.5} />
+            }
+            message={translate("startHint")}
+            action={
+              <Button
+                onClick={() => void runStatusAction("start")}
+                isLoading={pendingAction === "start"}
+                loadingLabel={translate("starting")}
+              >
+                {translate("startSession")}
+              </Button>
+            }
+          />
+        )}
+        {isMember && (status === "active" || status === "completed") && (
+          <EmptyState
+            icon={<Dumbbell aria-hidden="true" size={20} strokeWidth={1.5} />}
+            message={translate("comingSoon")}
+          />
+        )}
       </div>
     </>
   );

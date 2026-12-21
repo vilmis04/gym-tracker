@@ -1,7 +1,7 @@
 // Package sessions serves the Sessions page (E07-T03), the new session form
-// (E07-T02) with the endpoint that creates a session, the session page
-// (minimal until E07-T05) and the endpoints that answer an invitation or
-// leave a session (E07-T04).
+// (E07-T02) with the endpoint that creates a session, the session page with
+// the endpoints that change a session (E07-T05) and those that answer an
+// invitation or leave a session (E07-T04).
 package sessions
 
 import (
@@ -160,9 +160,11 @@ func Store(r *web.Request) *web.Response {
 }
 
 // Show is a session's page for its members and invitees (anyone else gets
-// 404). Minimal for now: E07-T05 builds the session page. inviteStatus is
-// the reader's own: "invited" (a read-only preview with Accept / Decline)
-// or "accepted". Only the owner sees who declined, left or was removed.
+// 404), the hub of a workout (E07-T05). inviteStatus is the reader's own:
+// "invited" (a read-only preview with Accept / Decline) or "accepted". Only
+// the owner sees who declined, left or was removed, and gets the optional
+// buddies and recentLocations props (partial reloads only). canReopen: a
+// completed session still inside its edit window.
 func Show(r *web.Request) *web.Response {
 	sessionID, err := uuid.Parse(r.PathValue("session"))
 	if err != nil {
@@ -177,13 +179,30 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	isReopenable, err := actions.IsSessionReopenable(r, details.GymSession)
+	if err != nil {
+		return web.Fail(err)
+	}
 	pagehead.Text(r, sessionTitle(r, details.GymSession))
 
-	return inertia.Render("Session", inertia.Props{
+	props := inertia.Props{
 		"session":      details.VisibleTo(userID),
 		"isOwner":      details.IsOwnedBy(userID),
 		"inviteStatus": details.InviteStatusOf(userID),
-	})
+		"canReopen":    isReopenable,
+	}
+	if details.IsOwnedBy(userID) {
+		// Only the owner's **Invite buddies** and **Edit details** sheets
+		// need these; they ask for them when they open.
+		props["buddies"] = inertia.Optional(func(ctx context.Context) ([]actions.Buddy, error) {
+			return actions.ListBuddies(ctx, userID)
+		})
+		props["recentLocations"] = inertia.Optional(func(ctx context.Context) ([]string, error) {
+			return actions.ListRecentLocations(ctx, userID, actions.RecentLocationsLimit)
+		})
+	}
+
+	return inertia.Render("Session", props)
 }
 
 // sessionTitle is the session's title, else the generated one in the page's

@@ -10,6 +10,11 @@ export interface PageHeaderProps {
    */
   backHref?: string;
   /**
+   * A line under the title, e.g. a session's "Active · 42 min" (E07-T05).
+   * Not part of the heading.
+   */
+  subtitle?: ReactNode;
+  /**
    * The page's main action, next to the avatar menu, e.g. the Buddies
    * page's round "Add buddy" button (E05-T02).
    */

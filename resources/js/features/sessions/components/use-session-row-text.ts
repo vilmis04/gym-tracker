@@ -1,8 +1,9 @@
 import { useMemo } from "react";
-import { useLocale, useNow, useTranslations } from "use-intl";
+import { useNow, useTranslations } from "use-intl";
 
 import { useFormat } from "@/lib/i18n/format/use-format";
 
+import { useCompanionsText } from "./use-companions-text";
 import { useSessionTitles } from "./use-session-titles";
 
 import type {
@@ -33,11 +34,10 @@ export function useSessionRowText(): (
   const translate = useTranslations("sessions");
   const format = useFormat();
   const { getTitle } = useSessionTitles();
-  const locale = useLocale();
+  const getCompanionsText = useCompanionsText();
   const now = useNow();
 
   return useMemo(() => {
-    const listFormat = new Intl.ListFormat(locale, { type: "conjunction" });
     const today = format.date(now);
 
     const describePeople = (session: SessionListItem, tab: SessionsTab) => {
@@ -49,12 +49,9 @@ export function useSessionRowText(): (
       const { companionNames, invitedCount } = session;
       const hasPendingInvites = tab === "upcoming" && invitedCount > 0;
       const people: string[] = [];
-      if (companionNames.length > 0) {
-        people.push(
-          translate("withCompanions", {
-            names: listFormat.format(shortenNames(companionNames)),
-          }),
-        );
+      const companionsText = getCompanionsText(companionNames);
+      if (companionsText !== null) {
+        people.push(companionsText);
       } else if (!hasPendingInvites) {
         people.push(translate("solo"));
       }
@@ -62,15 +59,6 @@ export function useSessionRowText(): (
         people.push(translate("invitedCount", { count: invitedCount }));
       }
       return people;
-    };
-
-    const shortenNames = (names: readonly string[]) => {
-      if (names.length <= COMPANION_NAMES_SHOWN_MAX) return names;
-      const shownCount = COMPANION_NAMES_SHOWN_MAX - 1;
-      return [
-        ...names.slice(0, shownCount),
-        translate("moreCompanions", { count: names.length - shownCount }),
-      ];
     };
 
     const getLabel = (session: SessionListItem, tab: SessionsTab) => {
@@ -100,10 +88,7 @@ export function useSessionRowText(): (
         isMuted: session.status === "cancelled",
       };
     };
-  }, [translate, format, getTitle, locale, now]);
+  }, [translate, format, getTitle, getCompanionsText, now]);
 }
-
-// "with Jonas, Ona and 3 more": two names and the rest counted.
-const COMPANION_NAMES_SHOWN_MAX = 3;
 
 const DETAILS_SEPARATOR = " · ";

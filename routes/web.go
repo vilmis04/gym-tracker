@@ -104,6 +104,10 @@ func actions(route *routing.Router) {
 	session.Post("/accept", sessions.Accept)
 	session.Post("/decline", sessions.Decline)
 	session.Post("/leave", sessions.Leave)
+	session.Patch("/", sessions.Update)
+	session.Post("/status", sessions.ChangeStatus)
+	session.Post("/participants", sessions.Invite)
+	session.Delete("/participants/{user}", sessions.RemoveParticipant).Where("user", routing.Number)
 
 	route.Get("/machines/search", machines.Search)
 	route.Get("/machines/suggestions", machines.Suggestions)

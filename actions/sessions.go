@@ -120,7 +120,9 @@ func CreateSession(ctx context.Context, ownerID int64, fields SessionFields, sta
 }
 
 // UpdateSessionDetails changes the title, location and time of a session;
-// only its owner may, and not once it is cancelled.
+// only its owner may, and not once it is cancelled. A zero ScheduledAt keeps
+// the time; only a planned session can be moved to another time (once it
+// started, its time is when it started: ErrSessionClosed).
 func UpdateSessionDetails(ctx context.Context, userID int64, sessionID uuid.UUID, fields SessionFields) (models.GymSession, error) {
 	return db.TransactionValue(ctx, func(ctx context.Context) (models.GymSession, error) {
 		session, err := lockOwnSession(ctx, userID, sessionID)
@@ -131,11 +133,17 @@ func UpdateSessionDetails(ctx context.Context, userID int64, sessionID uuid.UUID
 			return models.GymSession{}, ErrSessionClosed
 		}
 
-		err = model.Update(ctx, &session, db.Values{
-			"title":        canonicalOptionalText(fields.Title),
-			"location":     canonicalOptionalText(fields.Location),
-			"scheduled_at": fields.ScheduledAt.UTC(),
-		})
+		values := db.Values{
+			"title":    canonicalOptionalText(fields.Title),
+			"location": canonicalOptionalText(fields.Location),
+		}
+		if !fields.ScheduledAt.IsZero() {
+			if session.Status != models.SessionPlanned {
+				return models.GymSession{}, ErrSessionClosed
+			}
+			values["scheduled_at"] = fields.ScheduledAt.UTC()
+		}
+		err = model.Update(ctx, &session, values)
 
 		return session, err
 	})

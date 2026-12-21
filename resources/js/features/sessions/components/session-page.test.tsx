@@ -1,20 +1,33 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { showToast } from "@/components/ui/toast";
+import type { Buddy } from "@/features/buddies/buddies.types";
 import type { Locale } from "@/lib/i18n/i18n.types";
 import SessionPage from "@/pages/Session";
 import { stubInertiaPage } from "@tests/helpers/inertia-page";
 import { renderWithIntl } from "@tests/helpers/render-with-intl";
+import { createTestUser } from "@tests/helpers/test-user";
 
-import { answerSessionInvitation, leaveSession } from "../session-actions";
+import {
+  answerSessionInvitation,
+  changeSessionStatus,
+  inviteBuddiesToSession,
+  leaveSession,
+  removeSessionParticipant,
+  updateSessionDetails,
+} from "../session-actions";
 
 import type { SessionPageProps, SessionParticipant } from "../sessions.types";
 
 vi.mock("../session-actions", () => ({
   answerSessionInvitation: vi.fn(),
   leaveSession: vi.fn(),
+  changeSessionStatus: vi.fn(),
+  updateSessionDetails: vi.fn(),
+  inviteBuddiesToSession: vi.fn(),
+  removeSessionParticipant: vi.fn(),
 }));
 vi.mock(import("@/components/ui/toast"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -35,6 +48,12 @@ const INVITEE: SessionParticipant = {
   respondedAt: null,
 };
 
+const JOINED: SessionParticipant = {
+  ...INVITEE,
+  inviteStatus: "accepted",
+  respondedAt: "2026-12-18T11:00:00Z",
+};
+
 const SESSION: SessionPageProps["session"] = {
   id: "0f8b0c3e-4a2b-4c3d-8e4f-5a6b7c8d9e0f",
   title: "Leg day",
@@ -46,26 +65,88 @@ const SESSION: SessionPageProps["session"] = {
   participants: [OWNER, INVITEE],
 };
 
+// Tuesday 22 December 2026, 12:42 UTC: 42 minutes into an active session.
+const NOW = new Date("2026-12-22T12:42:00Z");
+
+const ACTIVE: SessionPageProps["session"] = {
+  ...SESSION,
+  status: "active",
+  startedAt: "2026-12-22T12:00:00Z",
+  participants: [OWNER, JOINED],
+};
+
+const BUDDIES: Buddy[] = [
+  {
+    connectionId: "c-2",
+    user: { id: "2", displayName: "Rūta", avatarUrl: null },
+    buddiesSince: "2026-01-01T10:00:00Z",
+    lastTrainedTogetherAt: null,
+  },
+  {
+    connectionId: "c-3",
+    user: { id: "3", displayName: "Ona", avatarUrl: null },
+    buddiesSince: "2026-01-01T10:00:00Z",
+    lastTrainedTogetherAt: null,
+  },
+];
+
+type RenderOptions = Partial<SessionPageProps> & {
+  locale?: Locale;
+  /** The signed-in user's id (Jonas, the owner, is "1"). */
+  readerId?: string;
+};
+
 const renderPage = ({
   session = SESSION,
   isOwner = false,
   inviteStatus = "invited",
+  canReopen = false,
+  buddies,
+  recentLocations,
   locale = "en",
-}: Partial<SessionPageProps> & { locale?: Locale } = {}) => {
-  const router = stubInertiaPage({ url: `/${locale}/sessions/${session.id}` });
+  readerId = isOwner ? "1" : "2",
+}: RenderOptions = {}) => {
+  const router = stubInertiaPage({
+    url: `/${locale}/sessions/${session.id}`,
+    user: createTestUser({ id: readerId }),
+  });
   const user = userEvent.setup();
   renderWithIntl(
     <SessionPage
       session={session}
       isOwner={isOwner}
       inviteStatus={inviteStatus}
+      canReopen={canReopen}
+      buddies={buddies}
+      recentLocations={recentLocations}
     />,
     { locale },
   );
   return { user, ...router };
 };
 
+const renderOwnerPage = (options: RenderOptions = {}) =>
+  renderPage({ isOwner: true, inviteStatus: "accepted", ...options });
+
+const renderParticipantPage = (options: RenderOptions = {}) =>
+  renderPage({ inviteStatus: "accepted", ...options });
+
 const getBanner = (name: string) => screen.getByRole("region", { name });
+
+const openMenu = async (
+  user: ReturnType<typeof userEvent.setup>,
+  name = "Session actions",
+) => {
+  await user.click(screen.getByRole("button", { name }));
+  return screen.findByRole("menu");
+};
+
+const getMenuItemNames = (menu: HTMLElement) =>
+  within(menu)
+    .getAllByRole("menuitem")
+    .map((item) => item.textContent);
+
+const succeed = () => ({ ok: true as const, data: undefined });
 
 describe("SessionPage for an invitee", () => {
   it.each([
@@ -104,10 +185,7 @@ describe("SessionPage for an invitee", () => {
   );
 
   it("joins on Accept and shows the member's view", async () => {
-    vi.mocked(answerSessionInvitation).mockResolvedValue({
-      ok: true,
-      data: undefined,
-    });
+    vi.mocked(answerSessionInvitation).mockResolvedValue(succeed());
     const { user, reload, visit } = renderPage();
 
     await user.click(
@@ -126,10 +204,7 @@ describe("SessionPage for an invitee", () => {
   });
 
   it("goes back to the invitations on Decline", async () => {
-    vi.mocked(answerSessionInvitation).mockResolvedValue({
-      ok: true,
-      data: undefined,
-    });
+    vi.mocked(answerSessionInvitation).mockResolvedValue(succeed());
     const { user, visit } = renderPage({ locale: "lt" });
 
     await user.click(
@@ -167,30 +242,241 @@ describe("SessionPage for an invitee", () => {
   it("offers no answer once the session is over", () => {
     renderPage({ session: { ...SESSION, status: "cancelled" } });
 
-    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: /invited you/ }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /invitation/ }),
     ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "This session was cancelled. It can’t be changed any more.",
+      ),
+    ).toBeVisible();
+  });
+});
+
+describe("SessionPage header", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    { locale: "en", before: "Active · 42 min", after: "Active · 1 h 3 min" },
+    {
+      locale: "lt",
+      before: "Vyksta · 42 min.",
+      after: "Vyksta · 1 val. 3 min.",
+    },
+  ] as const)(
+    "shows how long an active session has run, following the clock, in $locale",
+    ({ locale, before, after }) => {
+      vi.useFakeTimers({
+        now: NOW,
+        toFake: ["Date", "setInterval", "clearInterval"],
+      });
+      renderParticipantPage({ session: ACTIVE, locale });
+
+      expect(screen.getByText(before)).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(21 * 60_000));
+      expect(screen.getByText(after)).toBeInTheDocument();
+    },
+  );
+
+  it("names who the reader trains with, for wide screens", () => {
+    renderParticipantPage({
+      session: {
+        ...ACTIVE,
+        participants: [
+          OWNER,
+          JOINED,
+          {
+            user: { id: "3", displayName: "Ona", avatarUrl: null },
+            role: "participant",
+            inviteStatus: "accepted",
+            respondedAt: "2026-12-18T11:00:00Z",
+          },
+        ],
+      },
+    });
+
+    // Rūta (the reader) isn't named.
+    expect(screen.getByText("· with Jonas and Ona")).toBeInTheDocument();
   });
 });
 
 describe("SessionPage for a participant who joined", () => {
-  const JOINED = {
-    ...SESSION,
-    participants: [OWNER, { ...INVITEE, inviteStatus: "accepted" }],
-  } as const satisfies SessionPageProps["session"];
-
-  it("leaves after confirming and goes to the Sessions page", async () => {
-    vi.mocked(leaveSession).mockResolvedValue({ ok: true, data: undefined });
-    const { user, visit } = renderPage({
-      session: JOINED,
-      inviteStatus: "accepted",
+  it("offers Start, the details and Leave, none of the owner's actions", async () => {
+    const { user } = renderParticipantPage({
+      session: { ...SESSION, participants: [OWNER, JOINED] },
     });
 
-    expect(screen.queryByRole("region")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Session actions" }));
+    const menu = await openMenu(user);
+
+    expect(getMenuItemNames(menu)).toEqual([
+      "Start session",
+      "Participants and details",
+      "Leave session",
+    ]);
+  });
+
+  it("starts a planned session for everyone", async () => {
+    vi.mocked(changeSessionStatus).mockResolvedValue(succeed());
+    const { user, reload } = renderParticipantPage({
+      session: { ...SESSION, participants: [OWNER, JOINED] },
+      locale: "lt",
+    });
+
+    expect(
+      screen.getByText(
+        "Pradėkite treniruotę, kai būsite pasiruošę užrašyti pratimus.",
+      ),
+    ).toBeVisible();
     await user.click(
-      await screen.findByRole("menuitem", { name: "Leave session" }),
+      screen.getByRole("button", { name: "Pradėti treniruotę" }),
+    );
+
+    expect(changeSessionStatus).toHaveBeenCalledWith({
+      sessionId: SESSION.id,
+      status: "active",
+    });
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith("Treniruotė pradėta."),
+    );
+    expect(reload).toHaveBeenCalled();
+  });
+
+  it.each([
+    { locale: "en", summary: "42 min · with Jonas" },
+    { locale: "lt", summary: "42 min. · kartu: Jonas" },
+  ] as const)(
+    "completes after a confirmation with a short summary in $locale",
+    async ({ locale, summary }) => {
+      vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+      vi.mocked(changeSessionStatus).mockResolvedValue(succeed());
+      const { user, reload, visit } = renderParticipantPage({
+        session: ACTIVE,
+        locale,
+      });
+      const labels = COMPLETE_LABELS[locale];
+
+      const menu = await openMenu(user, labels.menu);
+      await user.click(
+        within(menu).getByRole("menuitem", { name: labels.complete }),
+      );
+      const dialog = await screen.findByRole("alertdialog", {
+        name: labels.title,
+      });
+      expect(dialog).toHaveTextContent(summary);
+      expect(changeSessionStatus).not.toHaveBeenCalled();
+      await user.click(
+        within(dialog).getByRole("button", { name: labels.confirm }),
+      );
+
+      await waitFor(() =>
+        expect(changeSessionStatus).toHaveBeenCalledWith({
+          sessionId: SESSION.id,
+          status: "completed",
+        }),
+      );
+      await waitFor(() => expect(showToast).toHaveBeenCalledWith(labels.toast));
+      // The completed session's page (E09-T02's summary takes its place).
+      expect(reload).toHaveBeenCalled();
+      expect(visit).not.toHaveBeenCalled();
+      vi.useRealTimers();
+    },
+  );
+
+  it("keeps training when the confirmation is cancelled, focus back on the button", async () => {
+    const { user } = renderParticipantPage({ session: ACTIVE });
+
+    // The desktop header's button.
+    const completeButton = screen.getByRole("button", {
+      name: "Complete session",
+    });
+    await user.click(completeButton);
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "Complete this session?",
+    });
+    await user.click(
+      within(dialog).getByRole("button", { name: "Keep training" }),
+    );
+
+    await waitFor(() => expect(completeButton).toHaveFocus());
+    expect(changeSessionStatus).not.toHaveBeenCalled();
+  });
+
+  it("reopens a completed session only inside the edit window", async () => {
+    vi.mocked(changeSessionStatus).mockResolvedValue(succeed());
+    const completed = {
+      ...ACTIVE,
+      status: "completed",
+      completedAt: "2026-12-22T13:05:00Z",
+    } as const;
+    const { user } = renderParticipantPage({
+      session: completed,
+      canReopen: true,
+    });
+
+    expect(screen.getByText("Completed · 1 h 5 min")).toBeInTheDocument();
+    const menu = await openMenu(user);
+    await user.click(
+      within(menu).getByRole("menuitem", { name: "Reopen session" }),
+    );
+
+    expect(changeSessionStatus).toHaveBeenCalledWith({
+      sessionId: SESSION.id,
+      status: "active",
+    });
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith("Session reopened."),
+    );
+  });
+
+  it("offers no Reopen after the edit window", async () => {
+    const { user } = renderParticipantPage({
+      session: {
+        ...ACTIVE,
+        status: "completed",
+        completedAt: NOW.toISOString(),
+      },
+      canReopen: false,
+    });
+
+    const menu = await openMenu(user);
+
+    expect(getMenuItemNames(menu)).toEqual([
+      "Participants and details",
+      "Leave session",
+    ]);
+  });
+
+  it("says the session changed when someone else got there first", async () => {
+    vi.mocked(changeSessionStatus).mockResolvedValue({
+      ok: false,
+      error: "CONFLICT",
+    });
+    const { user, reload } = renderParticipantPage({
+      session: { ...SESSION, participants: [OWNER, JOINED] },
+    });
+
+    await user.click(screen.getByRole("button", { name: "Start session" }));
+
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(
+        "This session changed meanwhile. The page is up to date now.",
+      ),
+    );
+    expect(reload).toHaveBeenCalled();
+  });
+
+  it("leaves after confirming and goes to the Sessions page", async () => {
+    vi.mocked(leaveSession).mockResolvedValue(succeed());
+    const { user, visit } = renderParticipantPage({ session: ACTIVE });
+
+    const menu = await openMenu(user);
+    await user.click(
+      within(menu).getByRole("menuitem", { name: "Leave session" }),
     );
     const dialog = await screen.findByRole("alertdialog", {
       name: "Leave this session?",
@@ -209,12 +495,8 @@ describe("SessionPage for a participant who joined", () => {
     expect(showToast).toHaveBeenCalledWith("You left Leg day.");
   });
 
-  it("stays when the confirmation is cancelled, focus back on ⋯", async () => {
-    const { user } = renderPage({
-      session: JOINED,
-      inviteStatus: "accepted",
-      locale: "lt",
-    });
+  it("stays when leaving is cancelled, focus back on ⋯", async () => {
+    const { user } = renderParticipantPage({ session: ACTIVE, locale: "lt" });
 
     const menuButton = screen.getByRole("button", {
       name: "Treniruotės veiksmai",
@@ -234,14 +516,11 @@ describe("SessionPage for a participant who joined", () => {
 
   it("says why when leaving fails and stays", async () => {
     vi.mocked(leaveSession).mockResolvedValue({ ok: false, error: "UNKNOWN" });
-    const { user, visit, reload } = renderPage({
-      session: JOINED,
-      inviteStatus: "accepted",
-    });
+    const { user, visit, reload } = renderParticipantPage({ session: ACTIVE });
 
-    await user.click(screen.getByRole("button", { name: "Session actions" }));
+    const menu = await openMenu(user);
     await user.click(
-      await screen.findByRole("menuitem", { name: "Leave session" }),
+      within(menu).getByRole("menuitem", { name: "Leave session" }),
     );
     await user.click(await screen.findByRole("button", { name: "Leave" }));
 
@@ -256,41 +535,306 @@ describe("SessionPage for a participant who joined", () => {
 });
 
 describe("SessionPage for the owner", () => {
-  it("shows where each participant stands and offers no Leave", () => {
-    renderPage({
-      isOwner: true,
-      inviteStatus: "accepted",
-      session: {
-        ...SESSION,
-        participants: [
-          OWNER,
-          { ...INVITEE, inviteStatus: "declined" },
-          {
-            user: { id: "3", displayName: "Ona", avatarUrl: null },
-            role: "participant",
-            inviteStatus: "left",
-            respondedAt: "2026-12-18T11:00:00Z",
-          },
-          {
-            user: { id: "4", displayName: "Petras", avatarUrl: null },
-            role: "participant",
-            inviteStatus: "accepted",
-            respondedAt: "2026-12-18T11:00:00Z",
-          },
-        ],
+  const MIXED = {
+    ...SESSION,
+    participants: [
+      OWNER,
+      { ...INVITEE, inviteStatus: "declined" },
+      {
+        user: { id: "3", displayName: "Ona", avatarUrl: null },
+        role: "participant",
+        inviteStatus: "left",
+        respondedAt: "2026-12-18T11:00:00Z",
       },
+      {
+        user: { id: "4", displayName: "Petras", avatarUrl: null },
+        role: "participant",
+        inviteStatus: "accepted",
+        respondedAt: "2026-12-18T11:00:00Z",
+      },
+    ],
+  } as const satisfies SessionPageProps["session"];
+
+  it.each([
+    {
+      locale: "en",
+      items: [
+        "Start session",
+        "Participants and details",
+        "Edit details",
+        "Invite buddies",
+        "Cancel session",
+      ],
+    },
+    {
+      locale: "lt",
+      items: [
+        "Pradėti treniruotę",
+        "Dalyviai ir informacija",
+        "Redaguoti informaciją",
+        "Pakviesti draugų",
+        "Atšaukti treniruotę",
+      ],
+    },
+  ] as const)(
+    "offers edit, invite and cancel, and no Leave, in $locale",
+    async ({ locale, items }) => {
+      const { user } = renderOwnerPage({ locale });
+
+      const menu = await openMenu(
+        user,
+        locale === "en" ? "Session actions" : "Treniruotės veiksmai",
+      );
+
+      expect(getMenuItemNames(menu)).toEqual(items);
+    },
+  );
+
+  it("shows where each participant stands in the details", async () => {
+    const { user } = renderOwnerPage({ session: MIXED });
+
+    const menu = await openMenu(user);
+    await user.click(
+      within(menu).getByRole("menuitem", { name: "Participants and details" }),
+    );
+    const sheet = await screen.findByRole("dialog", {
+      name: "Participants and details",
     });
 
-    const rows = screen.getAllByRole("listitem").map((row) => row.textContent);
+    const rows = within(sheet)
+      .getAllByRole("listitem")
+      .map((row) => row.textContent);
     expect(rows).toEqual([
       "JJonasOrganizer",
       "RRūtaDeclined",
       "OOnaLeft",
       "PPetrasJoined",
     ]);
+    // Only someone in or invited can be removed; never the owner.
     expect(
-      screen.queryByRole("button", { name: "Session actions" }),
-    ).not.toBeInTheDocument();
-    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+      within(sheet)
+        .getAllByRole("button", { name: /^Remove/ })
+        .map((button) => button.getAttribute("aria-label")),
+    ).toEqual(["Remove Petras"]);
   });
+
+  it("removes a participant after confirming", async () => {
+    vi.mocked(removeSessionParticipant).mockResolvedValue(succeed());
+    const { user, reload } = renderOwnerPage({ session: MIXED });
+
+    const menu = await openMenu(user);
+    await user.click(
+      within(menu).getByRole("menuitem", { name: "Participants and details" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Remove Petras" }),
+    );
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "Remove participant?",
+    });
+    expect(dialog).toHaveTextContent(
+      "Petras won’t see this session any more. Sets they’ve already logged stay in their history.",
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Remove" }));
+
+    await waitFor(() =>
+      expect(removeSessionParticipant).toHaveBeenCalledWith({
+        sessionId: SESSION.id,
+        userId: "4",
+      }),
+    );
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(
+        "Petras was removed from the session.",
+      ),
+    );
+    expect(reload).toHaveBeenCalled();
+  });
+
+  it("cancels the session after confirming", async () => {
+    vi.mocked(changeSessionStatus).mockResolvedValue(succeed());
+    const { user } = renderOwnerPage({ locale: "lt" });
+
+    const menu = await openMenu(user, "Treniruotės veiksmai");
+    await user.click(
+      within(menu).getByRole("menuitem", { name: "Atšaukti treniruotę" }),
+    );
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "Atšaukti šią treniruotę?",
+    });
+    await user.click(
+      within(dialog).getByRole("button", { name: "Atšaukti treniruotę" }),
+    );
+
+    await waitFor(() =>
+      expect(changeSessionStatus).toHaveBeenCalledWith({
+        sessionId: SESSION.id,
+        status: "cancelled",
+      }),
+    );
+    expect(showToast).toHaveBeenCalledWith("Treniruotė atšaukta.");
+  });
+
+  it("edits the title and location without moving the time", async () => {
+    vi.mocked(updateSessionDetails).mockResolvedValue(succeed());
+    const { user, reload } = renderOwnerPage({
+      recentLocations: ["Home gym"],
+    });
+
+    const menu = await openMenu(user);
+    await user.click(
+      within(menu).getByRole("menuitem", { name: "Edit details" }),
+    );
+    const sheet = await screen.findByRole("dialog", { name: "Edit details" });
+    const titleField = within(sheet).getByRole("textbox", { name: "Title" });
+    expect(titleField).toHaveValue("Leg day");
+    await user.clear(titleField);
+    await user.type(titleField, "Push day");
+    await user.click(within(sheet).getByRole("button", { name: "Home gym" }));
+    await user.click(within(sheet).getByRole("button", { name: "Save" }));
+
+    expect(updateSessionDetails).toHaveBeenCalledWith({
+      sessionId: SESSION.id,
+      title: "Push day",
+      location: "Home gym",
+      scheduledAt: undefined,
+    });
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith("Details saved."),
+    );
+    expect(reload).toHaveBeenCalled();
+  });
+
+  it("asks for a time in the future when moving a planned session", async () => {
+    const { user } = renderOwnerPage({ recentLocations: [] });
+
+    const menu = await openMenu(user);
+    await user.click(
+      within(menu).getByRole("menuitem", { name: "Edit details" }),
+    );
+    const sheet = await screen.findByRole("dialog", { name: "Edit details" });
+    const whenField = within(sheet).getByLabelText("When");
+    // No "Use now": starting is Start session.
+    expect(
+      within(sheet).queryByRole("button", { name: "Use now" }),
+    ).not.toBeInTheDocument();
+    await user.clear(whenField);
+    await user.type(whenField, "2020-01-01T10:00");
+    await user.click(within(sheet).getByRole("button", { name: "Save" }));
+
+    expect(
+      await within(sheet).findByText("Choose a time in the future."),
+    ).toBeVisible();
+    expect(updateSessionDetails).not.toHaveBeenCalled();
+  });
+
+  it("loads the recent locations when Edit details opens", async () => {
+    const { user, reload } = renderOwnerPage();
+
+    const menu = await openMenu(user);
+    await user.click(
+      within(menu).getByRole("menuitem", { name: "Edit details" }),
+    );
+
+    await waitFor(() =>
+      expect(reload).toHaveBeenCalledWith({ only: ["recentLocations"] }),
+    );
+  });
+
+  it("invites buddies who aren't in the session yet", async () => {
+    vi.mocked(inviteBuddiesToSession).mockResolvedValue(succeed());
+    const { user, reload } = renderOwnerPage({ buddies: BUDDIES });
+
+    const menu = await openMenu(user);
+    await user.click(
+      within(menu).getByRole("menuitem", { name: "Invite buddies" }),
+    );
+    const sheet = await screen.findByRole("dialog", { name: "Invite buddies" });
+    // Rūta is already invited.
+    expect(
+      within(sheet).queryByRole("button", { name: /Rūta/ }),
+    ).not.toBeInTheDocument();
+    const invite = within(sheet).getByRole("button", { name: "Invite" });
+    expect(invite).toBeDisabled();
+    await user.click(within(sheet).getByRole("button", { name: /Ona/ }));
+    await user.click(invite);
+
+    expect(inviteBuddiesToSession).toHaveBeenCalledWith({
+      sessionId: SESSION.id,
+      buddyIds: ["3"],
+    });
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith("Invitation sent."),
+    );
+    expect(reload).toHaveBeenCalled();
+  });
+
+  it("loads the buddies when Invite buddies opens", async () => {
+    const { user, reload } = renderOwnerPage();
+
+    const menu = await openMenu(user);
+    await user.click(
+      within(menu).getByRole("menuitem", { name: "Invite buddies" }),
+    );
+
+    expect(
+      await screen.findByRole("status", { name: "Loading your buddies" }),
+    ).toBeInTheDocument();
+    expect(reload).toHaveBeenCalledWith({ only: ["buddies"] });
+  });
+
+  it.each([
+    {
+      locale: "en",
+      banner: "This session was cancelled. It can’t be changed any more.",
+      details: "Participants and details",
+      menu: "Session actions",
+    },
+    {
+      locale: "lt",
+      banner: "Ši treniruotė atšaukta. Jos nebegalima keisti.",
+      details: "Dalyviai ir informacija",
+      menu: "Treniruotės veiksmai",
+    },
+  ] as const)(
+    "keeps a cancelled session read-only under a banner in $locale",
+    async ({ locale, banner, details, menu: menuName }) => {
+      const { user } = renderOwnerPage({
+        session: { ...MIXED, status: "cancelled" },
+        locale,
+      });
+
+      expect(screen.getByText(banner)).toBeVisible();
+      expect(
+        screen.queryByRole("button", { name: /Start|Pradėti/ }),
+      ).not.toBeInTheDocument();
+      const menu = await openMenu(user, menuName);
+      expect(getMenuItemNames(menu)).toEqual([details]);
+      await user.click(within(menu).getByRole("menuitem", { name: details }));
+      const sheet = await screen.findByRole("dialog", { name: details });
+      expect(
+        within(sheet).queryByRole("button", { name: /Remove|Pašalinti/ }),
+      ).not.toBeInTheDocument();
+      expect(
+        within(sheet).queryByRole("button", { name: /Invite|Pakviesti/ }),
+      ).not.toBeInTheDocument();
+    },
+  );
 });
+
+const COMPLETE_LABELS = {
+  en: {
+    menu: "Session actions",
+    complete: "Complete session",
+    title: "Complete this session?",
+    confirm: "Complete",
+    toast: "Session completed.",
+  },
+  lt: {
+    menu: "Treniruotės veiksmai",
+    complete: "Baigti treniruotę",
+    title: "Baigti šią treniruotę?",
+    confirm: "Baigti",
+    toast: "Treniruotė baigta.",
+  },
+} as const;
