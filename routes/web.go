@@ -18,6 +18,7 @@ import (
 	"app/handlers/machines"
 	"app/handlers/preferences"
 	"app/handlers/sections"
+	"app/handlers/sessions"
 	"app/handlers/settings"
 	"app/handlers/signin"
 	"app/handlers/sociallogin"
@@ -63,6 +64,8 @@ func pages(localized *routing.Router) {
 	app := localized.Middleware(auth.Authenticate{})
 	app.Get("/dashboard", home.Show)
 	app.Get("/sessions", sections.Sessions)
+	app.Get("/sessions/new", sessions.New)
+	app.Get("/sessions/{session}", sessions.Show).Where("session", routing.UUID)
 	app.Get("/progress", sections.Progress)
 	app.Get("/buddies", buddies.Index)
 	app.Get("/buddies/add/{code}", invites.Show)
@@ -95,6 +98,8 @@ func actions(route *routing.Router) {
 	route.Patch("/exercises/{exercise}", exercises.Update).Where("exercise", routing.UUID)
 	route.Delete("/exercises/{exercise}", exercises.Destroy).Where("exercise", routing.UUID)
 	route.Get("/tags", exercises.Tags)
+
+	route.Post("/sessions", sessions.Store)
 
 	route.Get("/machines/search", machines.Search)
 	route.Get("/machines/suggestions", machines.Suggestions)

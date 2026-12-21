@@ -1,4 +1,5 @@
-import { Ellipsis, Trash2 } from "lucide-react";
+import { Link } from "@inertiajs/react";
+import { ChevronRight, Ellipsis, Trash2 } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
 
@@ -10,9 +11,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { FOCUS_RING_CLASS_NAME } from "@/components/ui/focus-ring";
 import { Input } from "@/components/ui/input";
 import { useLongPress } from "@/components/ui/use-long-press";
+import { getNewSessionPath } from "@/features/sessions/session-paths";
 import { useFormat } from "@/lib/i18n/format/use-format";
+import { cn } from "@/lib/utils/cn";
 import { normalizeSearchText } from "@/lib/utils/normalize-search-text";
 
 import { RemoveBuddyDialog } from "./remove-buddy-dialog";
@@ -25,15 +29,13 @@ import type { BuddyListProps, BuddyRowProps } from "../buddies.types";
  * avatar, name, "Last trained together {when}" / "Not trained together
  * yet" and "Buddies since {date}", dividers between rows. Whoever you
  * trained with most recently comes first, then by name in the user's
- * language. Each row has a ⋯ menu (also opened by a long press) with
- * **Remove buddy**, which asks for confirmation first.
+ * language. Each row's avatar and text link to the new session form with
+ * the buddy chosen ("Start session with…", E07-T02, with the mock-up's
+ * muted chevron); the ⋯ menu beside the link (also opened by a long press)
+ * has **Remove buddy**, which asks for confirmation first.
  *
  * With more than 10 buddies a filter field appears above the list (name,
  * ignoring case and accents, in the browser).
- *
- * Rows aren't links yet: "Start session with…" opens the create-session form
- * (E07-T02), which doesn't exist; see the E07-T02 note in
- * docs/epics/E07-gym-sessions.md.
  */
 export function BuddyList({ buddies, onRemove }: BuddyListProps) {
   const translate = useTranslations("buddies");
@@ -113,7 +115,9 @@ const FILTER_MINIMUM_BUDDY_COUNT = 10;
 
 const BuddyRow = ({ buddy, onRemove }: BuddyRowProps) => {
   const translate = useTranslations("buddies");
+  const locale = useLocale();
   const format = useFormat();
+  const detailsId = useId();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -125,24 +129,47 @@ const BuddyRow = ({ buddy, onRemove }: BuddyRowProps) => {
     <li
       {...longPressHandlers}
       // No text selection or iOS callout: a long press opens the ⋯ menu.
-      className="flex min-h-17 items-center gap-3.5 border-b border-border py-3 select-none [-webkit-touch-callout:none] last:border-b-0"
+      className="flex min-h-17 items-center gap-1 border-b border-border select-none [-webkit-touch-callout:none] last:border-b-0"
     >
-      <Avatar name={name} imageUrl={user.avatarUrl} isDecorative />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate font-medium">{name}</span>
-        <span className="text-sm text-muted-foreground">
-          {lastTrainedTogetherAt === null
-            ? translate("notTrainedTogether")
-            : translate("lastTrainedTogether", {
-                when: format.relative(new Date(lastTrainedTogetherAt)),
+      <Link
+        href={getNewSessionPath(locale, user.id)}
+        aria-label={translate("startSessionWith", { name })}
+        aria-describedby={detailsId}
+        // The finger lifting after a long press mustn't open the form
+        // under the ⋯ menu it opened.
+        onClick={(event) => {
+          if (isMenuOpen) event.preventDefault();
+        }}
+        className={cn(
+          "flex min-w-0 flex-1 items-center gap-3.5 rounded-sm py-3",
+          FOCUS_RING_CLASS_NAME,
+        )}
+      >
+        <Avatar name={name} imageUrl={user.avatarUrl} isDecorative />
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate font-medium">{name}</span>
+          <span id={detailsId} className="flex flex-col gap-0.5">
+            <span className="text-sm text-muted-foreground">
+              {lastTrainedTogetherAt === null
+                ? translate("notTrainedTogether")
+                : translate("lastTrainedTogether", {
+                    when: format.relative(new Date(lastTrainedTogetherAt)),
+                  })}
+            </span>
+            <span className="text-sm text-muted-foreground">
+              {translate("buddiesSince", {
+                date: format.date(new Date(buddy.buddiesSince)),
               })}
-        </span>
-        <span className="text-sm text-muted-foreground">
-          {translate("buddiesSince", {
-            date: format.date(new Date(buddy.buddiesSince)),
-          })}
-        </span>
-      </div>
+            </span>
+          </span>
+        </div>
+        <ChevronRight
+          aria-hidden="true"
+          size={18}
+          strokeWidth={1.5}
+          className="shrink-0 text-muted-foreground"
+        />
+      </Link>
       <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
         <DropdownMenuTrigger ref={menuButtonRef} asChild>
           <Button

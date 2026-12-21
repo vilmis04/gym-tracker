@@ -1,0 +1,79 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { createSession } from "./session-actions";
+
+import type { SessionFormValues } from "./sessions.types";
+
+const SESSION_ID = "0f8b0c3e-4a2b-4c3d-8e4f-5a6b7c8d9e0f";
+
+const respondWith = (body: unknown, status = 200) =>
+  vi
+    .mocked(fetch)
+    .mockResolvedValueOnce(new Response(JSON.stringify(body), { status }));
+
+const sentBody = () => {
+  const [, init] = vi.mocked(fetch).mock.calls[0] ?? [];
+  return typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+};
+
+const VALUES: SessionFormValues = {
+  status: "active",
+  scheduledAt: null,
+  title: "",
+  location: "",
+  buddyIds: [],
+};
+
+describe("createSession", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("posts the form with blank text as null and returns the new id", async () => {
+    respondWith({ ok: true, data: { id: SESSION_ID } });
+
+    const result = await createSession({
+      ...VALUES,
+      title: "  Leg day ",
+      location: "   ",
+      buddyIds: ["42"],
+    });
+
+    expect(result).toEqual({ ok: true, data: { id: SESSION_ID } });
+    expect(fetch).toHaveBeenCalledWith(
+      "/actions/sessions",
+      expect.objectContaining({ method: "POST" }),
+    );
+    expect(sentBody()).toEqual({
+      status: "active",
+      scheduledAt: null,
+      title: "Leg day",
+      location: null,
+      buddyIds: ["42"],
+    });
+  });
+
+  it.each([
+    { title: "ė".repeat(81) },
+    { location: "ė".repeat(81) },
+    { buddyIds: ["not-an-id"] },
+    { scheduledAt: "2026-12-22T18:00" },
+  ])("refuses %j without sending", async (change) => {
+    expect(await createSession({ ...VALUES, ...change })).toEqual({
+      ok: false,
+      error: "VALIDATION",
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("passes on the server's error", async () => {
+    respondWith({ ok: false, error: "FORBIDDEN" }, 403);
+    expect(await createSession(VALUES)).toEqual({
+      ok: false,
+      error: "FORBIDDEN",
+    });
+  });
+});
