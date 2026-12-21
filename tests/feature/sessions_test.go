@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -333,8 +334,8 @@ func TestASessionCanOnlyBeReopenedInsideTheEditWindow(t *testing.T) {
 }
 
 // E07-T06: a session takes changes until it is cancelled, or for 7 days after
-// it was completed (D7). Sets, exercises and notes (E08) are guarded by the
-// same check as the details and participants here.
+// it was completed (D7): its details, participants and (E08-T01) logged
+// exercises, sets and notes.
 func TestASessionIsEditableUntilSevenDaysAfterItsCompletion(t *testing.T) {
 	client := tests.New(t)
 	jonas, ruta, ona := createUser(client, "Jonas"), createUser(client, "Rūta"), createUser(client, "Ona")
@@ -352,12 +353,13 @@ func TestASessionIsEditableUntilSevenDaysAfterItsCompletion(t *testing.T) {
 		t.Fatal("a planned session should be editable")
 	}
 	changeStatus(t, client, jonas, session, models.SessionActive)
+	squat := addSessionExercise(t, client, jonas, session, createExercise(t, client, jonas, "Belt squat", nil).ID)
 	changeStatus(t, client, jonas, session, models.SessionCompleted)
 	if !isSessionEditable(t, client, session.ID) {
 		t.Fatal("a session completed just now should be editable")
 	}
 
-	// 6 days after: still editable, details and participants change.
+	// 6 days after: still editable, details, participants and sets change.
 	backdateCompletion(t, client, session, 6)
 	if !isSessionEditable(t, client, session.ID) {
 		t.Fatal("a session completed 6 days ago should be editable")
@@ -366,6 +368,10 @@ func TestASessionIsEditableUntilSevenDaysAfterItsCompletion(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := actions.RemoveSessionParticipant(client.Context(), jonas.ID, session.ID, ona.ID); err != nil {
+		t.Fatal(err)
+	}
+	forgotten := logSet(t, client, ruta, squat, ruta, "60", 8)
+	if _, err := actions.UpdateSet(client.Context(), jonas.ID, forgotten.ID, setValues("62.5", 8)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -379,7 +385,13 @@ func TestASessionIsEditableUntilSevenDaysAfterItsCompletion(t *testing.T) {
 	assertError(t, actions.LeaveSession(client.Context(), ruta.ID, session.ID), actions.ErrSessionLocked)
 	_, err := actions.ChangeSessionStatus(client.Context(), ruta.ID, session.ID, models.SessionActive)
 	assertError(t, err, actions.ErrSessionLocked)
+	_, err = actions.LogSet(client.Context(), ruta.ID, squat.ID, ruta.ID, setValues("60", 8))
+	assertError(t, err, actions.ErrSessionLocked)
+	_, err = actions.UpdateSet(client.Context(), ruta.ID, forgotten.ID, setValues("65", 8))
+	assertError(t, err, actions.ErrSessionLocked)
 	client.AssertDatabaseHas("gym_sessions", db.Values{"id": session.ID, "title": "Typo fixed", "status": models.SessionCompleted})
+	client.AssertDatabaseCount("session_sets", 1)
+	client.AssertDatabaseHas("session_sets", db.Values{"id": forgotten.ID, "weight_kg": 62.5})
 	assertInviteStatus(t, client, session, ruta, models.InviteAccepted)
 	assertInviteStatus(t, client, session, ona, models.InviteRemoved)
 }
@@ -546,16 +558,19 @@ func TestLeavingASession(t *testing.T) {
 }
 
 // E05-T04's deferred criterion: removing a buddy leaves past shared sessions
-// as they were for both users. Logged sets arrive with E08, which extends
-// this test to them.
+// and what both logged in them (E08-T01) as they were for both users.
 func TestRemovingABuddyKeepsSharedSessions(t *testing.T) {
 	client := tests.New(t)
 	ruta, jonas := createUser(client, "Rūta"), createUser(client, "Jonas")
 	makeBuddies(t, client, ruta, jonas)
 	session := createSession(t, client, ruta, models.SessionActive)
 	joinSession(t, client, session, jonas)
+	squat := addSessionExercise(t, client, ruta, session, createExercise(t, client, ruta, "Belt squat", nil).ID)
+	logSet(t, client, ruta, squat, ruta, "60", 8)
+	logSet(t, client, ruta, squat, jonas, "80", 6)
 	changeStatus(t, client, jonas, session, models.SessionCompleted)
 	before := findSession(t, client, ruta, session.ID)
+	setsBefore := loggedSets(t, client, ruta, session)
 
 	connectionID, err := db.SelectOne[string](client.Context(), "select id::text from buddy_connections")
 	if err != nil {
@@ -582,5 +597,10 @@ func TestRemovingABuddyKeepsSharedSessions(t *testing.T) {
 		if !isSessionMember(t, client, session, user) {
 			t.Errorf("%s should still be a member", user.Name)
 		}
+		if sets := loggedSets(t, client, user, session); len(sets) != 2 || !slices.Equal(sets, setsBefore) {
+			t.Errorf("%s sees the sets %q, was %q", user.Name, sets, setsBefore)
+		}
 	}
+	// Inside the edit window they still log for each other: buddies aren't checked.
+	logSet(t, client, jonas, squat, ruta, "60", 7)
 }

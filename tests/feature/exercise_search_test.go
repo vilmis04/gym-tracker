@@ -85,32 +85,15 @@ func assertFinds(t *testing.T, rows []exerciseRow, displayName string) exerciseR
 	return rows[index]
 }
 
-// standInExerciseUsage puts a table behind the exercise_usage view, with the
-// columns E08-T01's view over logged sets will have. The test's transaction
-// rolls both back.
-func standInExerciseUsage(t *testing.T, client *laraveltest.Client) {
-	t.Helper()
-
-	statements := []string{
-		`create table exercise_usage_stand_in (
-			user_id bigint not null references users on delete cascade,
-			exercise_id uuid not null references exercises on delete cascade,
-			used_at timestamp not null)`,
-		"create or replace view exercise_usage as select user_id, exercise_id, used_at from exercise_usage_stand_in",
-	}
-	for _, statement := range statements {
-		if _, err := db.Exec(client.Context(), statement); err != nil {
-			t.Fatal(err)
-		}
-	}
-}
-
+// recordExerciseUse logs a set of the exercise for user, in a session of
+// their own, dated usedAt: exercise_usage is the logged sets (E08-T01).
 func recordExerciseUse(t *testing.T, client *laraveltest.Client, user models.User, exerciseID uuid.UUID, usedAt time.Time) {
 	t.Helper()
 
-	_, err := db.Exec(client.Context(),
-		"insert into exercise_usage_stand_in (user_id, exercise_id, used_at) values (?, ?, ?)", user.ID, exerciseID, usedAt)
-	if err != nil {
+	session := createSession(t, client, user, models.SessionActive)
+	set := logSet(t, client, user, addSessionExercise(t, client, user, session, exerciseID), user, "20", 10)
+	actAs(t, client, &user)
+	if _, err := db.Exec(client.Context(), "update session_sets set created_at = ? where id = ?", usedAt.UTC(), set.ID); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -168,7 +151,6 @@ func TestSearchRanksExactThenPrefixThenTrigramThenDescription(t *testing.T) {
 func TestAnExactMatchIsAlwaysFirst(t *testing.T) {
 	client := tests.New(t).Seed("catalog")
 	ruta := createUser(client, "Rūta")
-	standInExerciseUsage(t, client)
 	// Used recently, yet only a word prefix match of "squat".
 	recordExerciseUse(t, client, ruta, seededExerciseID(t, client, "Front squat", "Barbell"), time.Now())
 
@@ -259,7 +241,6 @@ func TestSearchLimitsTheResults(t *testing.T) {
 func TestEqualScoresRankRecentlyUsedThenAlphabetically(t *testing.T) {
 	client := tests.New(t).Seed("catalog")
 	ruta, jonas := createUser(client, "Rūta"), createUser(client, "Jonas")
-	standInExerciseUsage(t, client)
 	barbellBench := seededExerciseID(t, client, "Bench press", "Barbell")
 	smithBench := seededExerciseID(t, client, "Bench press", "Smith machine")
 
@@ -287,7 +268,6 @@ func TestEqualScoresRankRecentlyUsedThenAlphabetically(t *testing.T) {
 func TestRecentExercisesAreTheCallersNewestFirstWithoutDuplicates(t *testing.T) {
 	client := tests.New(t).Seed("catalog")
 	ruta, jonas := createUser(client, "Rūta"), createUser(client, "Jonas")
-	standInExerciseUsage(t, client)
 	squat := seededExerciseID(t, client, "Squat", "Barbell")
 	deadlift := seededExerciseID(t, client, "Deadlift", "Barbell")
 	curl := seededExerciseID(t, client, "Barbell curl", "Barbell")
@@ -443,7 +423,6 @@ func TestNewUsersAreSuggestedPopularSeededExercises(t *testing.T) {
 func TestUsersWhoLoggedExercisesAreSuggestedTheirRecentOnes(t *testing.T) {
 	client := tests.New(t).Seed("catalog")
 	ruta, jonas := createUser(client, "Rūta"), createUser(client, "Jonas")
-	standInExerciseUsage(t, client)
 	curl := seededExerciseID(t, client, "Hammer curl", "Dumbbells")
 	plank := createExercise(t, client, ruta, "Side plank", nil)
 	now := time.Now()

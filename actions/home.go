@@ -45,21 +45,24 @@ func FindHomeSessions(ctx context.Context, userID int64) (HomeSessions, error) {
 }
 
 // OnboardingProgress is the new-user steps on Home (E07-T07), which show
-// until the user has completed a session: whether they have a buddy and
-// have started a session. Logging a set comes with E08, so that step has no
-// progress yet.
+// until the user has completed a session: whether they have a buddy, have
+// started a session and have a logged set (E08-T01: one of their own, by
+// whoever typed it, in any session).
 type OnboardingProgress struct {
 	HasBuddy          bool `json:"hasBuddy"`
 	HasStartedSession bool `json:"hasStartedSession"`
+	HasLoggedSet      bool `json:"hasLoggedSet"`
 }
 
 // FindOnboardingProgress is the user's OnboardingProgress, nil once they
 // have completed a session they took part in (accepted): they aren't new
-// any more.
+// any more. Onboarding ends there rather than at the first logged set, so the
+// "Log your first set" step shows its check before the card goes.
 func FindOnboardingProgress(ctx context.Context, userID int64) (*OnboardingProgress, error) {
 	type row struct {
 		HasBuddy            bool `db:"has_buddy"`
 		HasStartedSession   bool `db:"has_started_session"`
+		HasLoggedSet        bool `db:"has_logged_set"`
 		HasCompletedSession bool `db:"has_completed_session"`
 	}
 	progress, err := db.SelectOne[row](ctx, `
@@ -69,8 +72,9 @@ func FindOnboardingProgress(ctx context.Context, userID int64) (*OnboardingProgr
 				where (requester_id = ? or addressee_id = ?) and status = 'accepted'
 			) as has_buddy,
 			exists (`+acceptedSessionSQL+` and session.started_at is not null) as has_started_session,
+			exists (select 1 from session_sets where user_id = ?) as has_logged_set,
 			exists (`+acceptedSessionSQL+` and session.status = 'completed') as has_completed_session`,
-		userID, userID, userID, userID)
+		userID, userID, userID, userID, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +82,11 @@ func FindOnboardingProgress(ctx context.Context, userID int64) (*OnboardingProgr
 		return nil, nil
 	}
 
-	return &OnboardingProgress{HasBuddy: progress.HasBuddy, HasStartedSession: progress.HasStartedSession}, nil
+	return &OnboardingProgress{
+		HasBuddy:          progress.HasBuddy,
+		HasStartedSession: progress.HasStartedSession,
+		HasLoggedSet:      progress.HasLoggedSet,
+	}, nil
 }
 
 // acceptedSessionSQL selects the sessions the user (one binding) takes

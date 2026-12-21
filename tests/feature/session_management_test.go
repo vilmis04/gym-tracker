@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 
+	"app/actions"
 	"app/models"
 	"app/tests"
 )
@@ -117,19 +118,29 @@ func TestRemovingAParticipantRevokesTheirAccess(t *testing.T) {
 	session := createSession(t, client, jonas, models.SessionActive)
 	joinSession(t, client, session, ruta)
 	invite(t, client, session, ona)
+	squat := addSessionExercise(t, client, jonas, session, createExercise(t, client, jonas, "Belt squat", nil).ID)
+	rutasSet := logSet(t, client, jonas, squat, ruta, "60", 8)
+	logSet(t, client, jonas, squat, jonas, "100", 5)
 
 	removeParticipant(client, jonas, session, ruta).AssertOK()
 
-	// Gone for her: no page, not in Upcoming, no more logging (E08 checks
-	// is_session_member). Only her participant row changes: nothing she
-	// logged is deleted, so her sets stay in her own history (Q4; E08-T01
-	// extends this test with sets).
+	// Gone for her: no page, not in Upcoming, no more logging
+	// (is_session_member). Only her participant row changes: nothing she logged is
+	// deleted, so her sets stay in her own history, hidden from the session's
+	// log for the others (Q4).
 	sessionPage(client, ruta, session).AssertNotFound()
 	if got := sessionRowIDs(sessionsPage(client, ruta, nil).Prop[[]sessionRow]("upcoming")); len(got) != 0 {
 		t.Errorf("upcoming = %q, want nothing", got)
 	}
 	if isSessionMember(t, client, session, ruta) {
 		t.Error("ruta is still a member after removal")
+	}
+	_, err := actions.LogSet(client.Context(), ruta.ID, squat.ID, ruta.ID, setValues("60", 8))
+	assertError(t, err, actions.ErrSessionNotFound)
+	assertError(t, actions.DeleteSet(client.Context(), jonas.ID, rutasSet.ID), actions.ErrParticipantNotMember)
+	client.AssertDatabaseHas("session_sets", db.Values{"id": rutasSet.ID, "user_id": ruta.ID})
+	if sets := loggedSets(t, client, jonas, session); len(sets) != 1 {
+		t.Errorf("jonas sees %q, want only his own set", sets)
 	}
 	setSessionStatus(client, ruta, session, models.SessionCompleted).AssertJSONPath("error", "NOT_FOUND")
 	sessionPage(client, jonas, session).AssertProp("session.participants.1.inviteStatus", "removed")

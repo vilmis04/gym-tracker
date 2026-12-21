@@ -23,6 +23,7 @@ tests/
                        session_lists_test.go (Sessions page: Upcoming, Invitations and their count, History pages),
                        session_invitations_test.go (accept / decline / leave endpoints, who sees which participants),
                        session_management_test.go (session page: edit, start / complete / reopen / cancel, invite, remove, LOCKED),
+                       session_logging_test.go (session exercises, sets and notes: members only, D2, acting user, renumbering, edit lock, checks, exercise_usage),
                        home_test.go (Home: active session, Up next, pending counts matching their pages, onboarding),
                        app_test.go (locales, page head, preferences, channels, health, dev pages)
   helpers/             Vitest helpers: renderWithIntl(), stubInertiaPage() / createPage(), createTestUser()
@@ -41,7 +42,8 @@ tests/
 - Broadcasts: `broadcasttest.New(client).AssertBroadcasted(func(e events.X, b broadcasttest.Broadcast) bool { … })`.
 - Time: `client.FreezeSecond()`, `client.Travel(…)`.
 - Seeded data: `client.Seed("catalog")` adds the exercise catalog (tags, machines, exercises) for the test; other tests start with an empty catalog.
-- Tables of later epics: a test may create a stand-in in its own transaction (rolled back with it), e.g. `standInExerciseUsage` behind the `exercise_usage` view until E08 logs sets. A regular table, not a temporary one: Postgres won't let a temporary table reference a permanent one.
+- Tables of later epics: a test may create a stand-in in its own transaction (rolled back with it), as E06 did for `exercise_usage` until E08-T01 (now `recordExerciseUse` logs a real, dated set). A regular table, not a temporary one: Postgres won't let a temporary table reference a permanent one.
+- Logged data (sets, notes, session exercises) is written as an acting user: the actions set it; raw SQL in a test calls `actAs(t, client, &user)` first (`session_logging_test.go`), or the triggers refuse (`GS006`). The setting lasts until the test's transaction ends.
 - Load test: `TestExerciseSearchIsFastWithTenThousandExercises` seeds 10 000 exercises and checks the search's p95; `go test -short` skips it. Inside a test's transaction autovacuum can't run, so it flushes the GIN indexes' pending lists and analyzes the tables itself.
 - Actions can be called directly with `client.Context()` (see `catalog_test.go`); their writes run as savepoints, so a rejected write (unique or foreign key violation) doesn't break the test's transaction.
 
