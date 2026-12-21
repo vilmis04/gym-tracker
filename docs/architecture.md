@@ -55,13 +55,15 @@
 
 Buddy connection changes dispatch an event (`events/buddies.go`) that is broadcast **through the queue** to the private channels `users.{id}` of both users. `routes/channels.go` authorizes a channel only for its own user (`POST /broadcasting/auth`). In the browser `BuddyNotifications` (mounted by the signed-in layout) listens with Echo, reloads the page's props (throttled, and again when the tab returns or the socket reconnects, since missed events are not replayed), and shows a toast for a new request or an accepted one.
 
+A gym session is synced live between its accepted members (E08-T07). Every write in `actions/session_logging.go` and `actions/sessions.go` (exercises added, moved, removed; sets; notes; status and details; invitations, leaving, removal) dispatches `events.SessionChanged` (`{sessionId, change, actorId, sessionExerciseId, setIds, participantId}`: ids only) inside its transaction, so it goes out only after the commit, through the queue, to the **presence channel** `presence-sessions.{id}`. `routes/channels.go` lets a user join it only while they are an accepted member (`sessions.ChannelMember` → `actions.IsSessionMember` → `is_session_member()`); the member info is the user id. `requestJson()` sends the tab's socket id (`X-Socket-ID`) and the event is sent with `broadcast.ToOthers`, so the tab that made the change doesn't get its own echo. In the browser `useSessionSync` (mounted by `pages/Session.tsx`) reloads `loggedExercises` (and the session's own props for status and participant changes), throttled to one reload per 500 ms, and again on focus, `online` and a reconnect; `useSetLog` and `useNoteLog` keep this device's pending changes on top of a reload. The channel's presence list is the "Here now" avatars; "Offline – changes will sync" shows while the browser or the socket is offline. To stay under 2 s the queue worker polls every second (`queue:work --sleep=1`).
+
 ## Code structure
 
 ```
 main.go, bootstrap/        app setup (providers, middleware)
 routes/                    web.go (pages, actions, dev pages), api.go (/api/health), channels.go
 handlers/<area>/           HTTP handlers → Inertia pages or JSON results
-actions/                   business rules (buddies, exercise catalog, exercise and machine search, gym sessions, session logging)
+actions/                   business rules (buddies, exercise catalog, exercise and machine search, gym sessions, session logging, session sync: IsSessionMember)
 models/                    User, BuddyConnection, Machine, Exercise, Tag, GymSession, SessionExercise, SessionSet, SessionExerciseNote
 events/ listeners/ jobs/   broadcast events and queue wiring
 database/                  migrations, factories, seeders (catalog.json: the seeded exercise catalog), schema

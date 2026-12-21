@@ -1,7 +1,8 @@
 import { router } from "@inertiajs/react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 
+import { useCurrentUser } from "@/components/common/auth/account-context";
 import { showToast } from "@/components/ui/toast";
 import { getOutdatedSessionMessageKey } from "@/features/sessions/components/session-action-results";
 import type { ErrorCode } from "@/lib/errors";
@@ -38,8 +39,10 @@ import type {
  * each shows as its own change, and a Retry sends the batch's failed sets
  * together again, so they keep their order.
  *
- * Changes are keyed by set id, which E08-T07 can match realtime echoes of
- * this device's own sets with.
+ * Changes are keyed by set id, so a reload brought by another member's
+ * change (E08-T07) never shows this device's set twice: the server's set
+ * with that id takes the place of the new one. Failed changes are sent
+ * again once the browser is back online.
  */
 export function useSetLog({
   entries,
@@ -47,6 +50,7 @@ export function useSetLog({
   entries: readonly SessionLogEntry[];
 }): SetLogActions & { getSets: SetLookup } {
   const translate = useTranslations();
+  const currentUserId = useCurrentUser()?.id ?? null;
   const [changes, setChanges] = useState<ReadonlyMap<string, SetChange>>(
     () => new Map(),
   );
@@ -182,9 +186,39 @@ export function useSetLog({
     void sendBatch(started);
   };
 
+  const retrySet = (setId: string) => {
+    const change = changesRef.current.get(setId);
+    if (change === undefined || change.status !== "failed") return;
+    const { request } = change;
+    if (request.kind !== "add" || request.batchSetIds === undefined) {
+      startChange(setId, request);
+      return;
+    }
+    // The batch's other failed sets go with it, in their order.
+    startBatch(
+      request.batchSetIds.flatMap((batchSetId) => {
+        const batchChange = changesRef.current.get(batchSetId);
+        return batchChange?.status === "failed"
+          ? [[batchSetId, batchChange.request] as const]
+          : [];
+      }),
+    );
+  };
+
+  // Back online: what couldn't be saved goes again ("changes will sync").
+  // A batch goes once: its first failed set takes the others along.
+  const retryFailedSets = useEffectEvent(() => {
+    for (const setId of changesRef.current.keys()) retrySet(setId);
+  });
+  useEffect(() => {
+    const handleOnline = () => retryFailedSets();
+    window.addEventListener("online", handleOnline);
+    return () => window.removeEventListener("online", handleOnline);
+  }, []);
+
   const getSets = useMemo(
-    () => createSetLookup(entries, changes),
-    [entries, changes],
+    () => createSetLookup(entries, changes, currentUserId),
+    [entries, changes, currentUserId],
   );
 
   return {
@@ -233,24 +267,7 @@ export function useSetLog({
       }
       startChange(setId, { kind: "delete" });
     },
-    retrySet: (setId: string) => {
-      const change = changesRef.current.get(setId);
-      if (change === undefined || change.status !== "failed") return;
-      const { request } = change;
-      if (request.kind !== "add" || request.batchSetIds === undefined) {
-        startChange(setId, request);
-        return;
-      }
-      // The batch's other failed sets go with it, in their order.
-      startBatch(
-        request.batchSetIds.flatMap((batchSetId) => {
-          const batchChange = changesRef.current.get(batchSetId);
-          return batchChange?.status === "failed"
-            ? [[batchSetId, batchChange.request] as const]
-            : [];
-        }),
-      );
-    },
+    retrySet,
     discardSet: (setId: string) =>
       writeChanges((current) => current.delete(setId)),
   };
@@ -273,11 +290,12 @@ const sendRequest = (setId: string, request: SetChangeRequest) => {
 };
 
 // The sets each participant has in each exercise as shown: the server's
-// (a deleted one left out, an edited one with its new values), then the
-// new ones not reloaded yet, numbered 1..n.
+// (a deleted one left out, an edited one with its new values, typed here),
+// then the new ones not reloaded yet, numbered 1..n.
 const createSetLookup = (
   entries: readonly SessionLogEntry[],
   changes: ReadonlyMap<string, SetChange>,
+  currentUserId: string | null,
 ): SetLookup => {
   const setsByKey = new Map<string, DisplayedSet[]>();
   const knownIds = new Set<string>();
@@ -299,6 +317,7 @@ const createSetLookup = (
         reps: update?.values.reps ?? set.reps,
         status: update === undefined ? "saved" : (change?.status ?? "saved"),
         isNew: false,
+        recordedBy: update === undefined ? set.recordedBy : currentUserId,
       });
     }
   }
@@ -309,6 +328,7 @@ const createSetLookup = (
       ...request.values,
       status,
       isNew: true,
+      recordedBy: currentUserId,
     });
   }
   return (entryId, participantId) =>

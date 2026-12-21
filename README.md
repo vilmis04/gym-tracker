@@ -35,32 +35,33 @@ go run . serve
 npm run dev
 ```
 
-Open [http://localhost:8000](http://localhost:8000): it redirects to `/lt` or `/en` (your browser language) and shows the landing page. With `APP_ENV=local`, [/dev/sign-in](http://localhost:8000/dev/sign-in) signs you in as the seeded `test@example.com` without Google (`?email=` picks another seeded user). Real Google sign-in needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` ([Authentication](#authentication-google)).
+Open [http://localhost:8000](http://localhost:8000): it redirects to `/lt` or `/en` (your browser language) and shows the landing page. With `APP_ENV=local`, [/dev/sign-in](http://localhost:8000/dev/sign-in) signs you in as the seeded `test@example.com` without Google (`?email=` picks another seeded user; with `&name=` a missing one is created, for browser scripts). Real Google sign-in needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` ([Authentication](#authentication-google)).
 
-Live buddy updates need Reverb and a queue worker: set `BROADCAST_CONNECTION=reverb` and the `REVERB_APP_*` values in `.env`, then also run `go run . reverb:start` and `go run . queue:work`. With `BROADCAST_CONNECTION=log` the app works the same, and pages update when they reload.
+Live updates (buddies, and a session between its members) need Reverb and a queue worker: set `BROADCAST_CONNECTION=reverb` and the `REVERB_APP_*` values in `.env`, then also run `go run . reverb:start` and `go run . queue:work --sleep=1`. With `BROADCAST_CONNECTION=log` the app works the same, and pages update when they reload.
 
 ## Scripts
 
-| Command                    | What it does                                                                                            |
-| -------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `go run . serve`           | Serve the app on port 8000 (`SERVER_PORT`)                                                              |
-| `go run . migrate`         | Run pending migrations (`--seed` seeds, `migrate:fresh --seed` rebuilds and reseeds)                    |
-| `go run . db:seed catalog` | (Re)seed the exercise catalog from `database/seeders/catalog.json`; idempotent, deploys run it          |
-| `go run . queue:work`      | Run queued jobs (broadcasts)                                                                            |
-| `go run . reverb:start`    | WebSocket server for live updates (port 8080)                                                           |
-| `go test ./...`            | Go feature tests (needs Postgres; see [Tests](#tests))                                                  |
-| `npm run dev`              | Vite dev server (hot reload)                                                                            |
-| `npm run build`            | Build assets into `public/build`                                                                        |
-| `npm run docker:build`     | Build the production image `gym-tracker` ([Docker](#docker))                                            |
-| `npm run lint`             | ESLint; fails on any warning                                                                            |
-| `npm run typecheck`        | `tsc --noEmit`                                                                                          |
-| `npm run format`           | Format with Prettier (sorts Tailwind classes); `format:check` only checks                               |
-| `npm run check:contrast`   | WCAG contrast of the key design-token pairs in both themes                                              |
-| `npm run check:colors`     | Fail on raw hex/`rgb()`/`hsl()` colors in `resources/` outside `resources/css/app.css`                  |
-| `npm run i18n:check`       | Missing keys, empty values and ICU errors in `messages/*.json`                                          |
-| `npm test`                 | Frontend unit and component tests (Vitest + Testing Library, jsdom)                                     |
-| `npm run test:coverage`    | The same with a coverage report in `coverage/`                                                          |
-| `npm run og:images`        | Screenshot the link preview images into `public/og-image-{lt,en}.png` ([Link previews](#link-previews)) |
+| Command                    | What it does                                                                                                               |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `go run . serve`           | Serve the app on port 8000 (`SERVER_PORT`)                                                                                 |
+| `go run . migrate`         | Run pending migrations (`--seed` seeds, `migrate:fresh --seed` rebuilds and reseeds)                                       |
+| `go run . db:seed catalog` | (Re)seed the exercise catalog from `database/seeders/catalog.json`; idempotent, deploys run it                             |
+| `go run . queue:work`      | Run queued jobs (broadcasts)                                                                                               |
+| `go run . reverb:start`    | WebSocket server for live updates (port 8080)                                                                              |
+| `go test ./...`            | Go feature tests (needs Postgres; see [Tests](#tests))                                                                     |
+| `npm run dev`              | Vite dev server (hot reload)                                                                                               |
+| `npm run build`            | Build assets into `public/build`                                                                                           |
+| `npm run docker:build`     | Build the production image `gym-tracker` ([Docker](#docker))                                                               |
+| `npm run lint`             | ESLint; fails on any warning                                                                                               |
+| `npm run typecheck`        | `tsc --noEmit`                                                                                                             |
+| `npm run format`           | Format with Prettier (sorts Tailwind classes); `format:check` only checks                                                  |
+| `npm run check:contrast`   | WCAG contrast of the key design-token pairs in both themes                                                                 |
+| `npm run check:colors`     | Fail on raw hex/`rgb()`/`hsl()` colors in `resources/` outside `resources/css/app.css`                                     |
+| `npm run i18n:check`       | Missing keys, empty values and ICU errors in `messages/*.json`                                                             |
+| `npm test`                 | Frontend unit and component tests (Vitest + Testing Library, jsdom)                                                        |
+| `npm run test:coverage`    | The same with a coverage report in `coverage/`                                                                             |
+| `npm run og:images`        | Screenshot the link preview images into `public/og-image-{lt,en}.png` ([Link previews](#link-previews))                    |
+| `npm run e2e`              | Two-browser check of a session's live sync against the running local stack ([tests/README.md](tests/README.md#end-to-end)) |
 
 Before opening a PR run `npm run lint && npm run typecheck && npm run format:check && npm run check:contrast && npm run check:colors && npm run i18n:check && npm test && npm run build && go vet ./... && go test ./...`.
 

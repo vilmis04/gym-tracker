@@ -81,6 +81,7 @@ export function DesktopExerciseLog({
               <ParticipantSetLog
                 entry={entry}
                 participant={participant}
+                participants={participants}
                 sets={sets}
                 lastAttempt={lastAttempt}
                 canEdit={canEdit}

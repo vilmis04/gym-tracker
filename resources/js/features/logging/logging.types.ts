@@ -289,6 +289,11 @@ export interface DisplayedSet extends SetValues {
   status: SetSaveStatus;
   /** Not on the server yet: a failed one was never logged. */
   isNew: boolean;
+  /**
+   * Who typed the values shown (this device's user for its own changes);
+   * `null` once that user is gone.
+   */
+  recordedBy: string | null;
 }
 
 /** What a change of a set asks the server for. */
@@ -363,6 +368,8 @@ export interface ParticipantSwitcherProps {
 export interface ParticipantSetLogProps {
   entry: SessionLogEntry;
   participant: BuddyUser;
+  /** Everyone logging, to show who typed a set for someone else. */
+  participants: readonly BuddyUser[];
   sets: readonly DisplayedSet[];
   /** Pre-fills the Add set row (`getNextSetDefaults`). */
   lastAttempt: LastAttemptStatus;
@@ -475,6 +482,11 @@ export interface SetLogActions {
 
 export interface SetRowProps {
   set: DisplayedSet;
+  /**
+   * Who typed the set when that wasn't its participant (E08-T07): their
+   * avatar shows on the row; `null` otherwise.
+   */
+  recorder: BuddyUser | null;
   canEdit: boolean;
   layout: "card" | "column";
   onUpdate: (values: SetValues) => void;

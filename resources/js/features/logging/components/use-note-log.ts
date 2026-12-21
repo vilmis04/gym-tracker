@@ -1,5 +1,5 @@
 import { router } from "@inertiajs/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 
 import { useCurrentUser } from "@/components/common/auth/account-context";
@@ -29,7 +29,8 @@ import type {
  * away, when the newest is sent at once). Between people the
  * last save wins. Saves are kept-alive requests (`saveNote`), so the last
  * one still arrives when it was sent as the page goes away; nothing is
- * reloaded then.
+ * reloaded then. A note that couldn't be saved is sent again once the
+ * browser is back online (E08-T07).
  */
 export function useNoteLog({
   entries,
@@ -146,6 +147,24 @@ export function useNoteLog({
     void send(key, change);
   };
 
+  const retryNote = (entryId: string, participantId: string) => {
+    const change = changesRef.current.get(toNoteKey(entryId, participantId));
+    if (change?.status !== "failed") return;
+    startSave(entryId, participantId, change.note);
+  };
+
+  // Back online: what couldn't be saved goes again ("changes will sync").
+  const retryFailedNotes = useEffectEvent(() => {
+    for (const { entryId, participantId } of changesRef.current.values()) {
+      retryNote(entryId, participantId);
+    }
+  });
+  useEffect(() => {
+    const handleOnline = () => retryFailedNotes();
+    window.addEventListener("online", handleOnline);
+    return () => window.removeEventListener("online", handleOnline);
+  }, []);
+
   const editor = useMemo<BuddyUser | null>(
     () =>
       currentUser === null
@@ -167,11 +186,7 @@ export function useNoteLog({
     getNoteStatus: (entryId, participantId) =>
       changes.get(toNoteKey(entryId, participantId))?.status,
     saveNote: startSave,
-    retryNote: (entryId, participantId) => {
-      const change = changesRef.current.get(toNoteKey(entryId, participantId));
-      if (change?.status !== "failed") return;
-      startSave(entryId, participantId, change.note);
-    },
+    retryNote,
     editingNote,
     openNoteEditor: (entryId, participantId) =>
       setEditingNote({ entryId, participantId }),

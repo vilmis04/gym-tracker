@@ -415,3 +415,21 @@ export interface SessionParticipationOptions {
   /** Gets focus once an accepted invitation's banner is gone. */
   contentRef: RefObject<HTMLElement | null>;
 }
+
+/** What an open session page knows of the others live (`useSessionSync`). */
+export interface SessionSync {
+  /** Ids of the members who have the session open now, the reader too. */
+  viewerIds: ReadonlySet<string>;
+  /** The browser is offline, or the live connection can't be reached. */
+  isOffline: boolean;
+}
+
+export interface SessionSyncOptions {
+  sessionId: string;
+  /** Only accepted members may subscribe; others get nothing live. */
+  isEnabled: boolean;
+}
+
+export interface SessionSyncStatusProps extends SessionSync {
+  participants: readonly SessionParticipant[];
+}

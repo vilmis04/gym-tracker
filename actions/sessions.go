@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/model"
 	"uuid"
 
+	"app/events"
 	"app/models"
 )
 
@@ -145,9 +146,11 @@ func UpdateSessionDetails(ctx context.Context, userID int64, sessionID uuid.UUID
 			}
 			values["scheduled_at"] = fields.ScheduledAt.UTC()
 		}
-		err = model.Update(ctx, &session, values)
+		if err := model.Update(ctx, &session, values); err != nil {
+			return models.GymSession{}, err
+		}
 
-		return session, err
+		return session, dispatchSessionChange(ctx, events.NewSessionChanged(sessionID, userID, events.SessionDetailsChanged))
 	})
 }
 
@@ -174,8 +177,11 @@ func ChangeSessionStatus(ctx context.Context, userID int64, sessionID uuid.UUID,
 		if err := model.Update(ctx, &session, db.Values{"status": status}); err != nil {
 			return models.GymSession{}, statusChangeError(err, previous, status)
 		}
+		if err := model.Refresh(ctx, &session); err != nil {
+			return models.GymSession{}, err
+		}
 
-		return session, model.Refresh(ctx, &session)
+		return session, dispatchSessionChange(ctx, events.NewSessionChanged(sessionID, userID, events.SessionDetailsChanged))
 	})
 }
 
@@ -271,8 +277,11 @@ func InviteToSession(ctx context.Context, ownerID int64, sessionID uuid.UUID, in
 		default:
 			err = setInviteStatus(ctx, sessionID, inviteeID, models.InviteInvited, &ownerID)
 		}
+		if err != nil {
+			return err
+		}
 
-		return err
+		return dispatchParticipantChange(ctx, sessionID, ownerID, inviteeID)
 	})
 }
 
@@ -306,7 +315,11 @@ func LeaveSession(ctx context.Context, userID int64, sessionID uuid.UUID) error 
 			}
 		}
 
-		return setInviteStatus(ctx, sessionID, userID, models.InviteLeft, nil)
+		if err := setInviteStatus(ctx, sessionID, userID, models.InviteLeft, nil); err != nil {
+			return err
+		}
+
+		return dispatchParticipantChange(ctx, sessionID, userID, userID)
 	})
 }
 
@@ -334,7 +347,11 @@ func RemoveSessionParticipant(ctx context.Context, ownerID int64, sessionID uuid
 			return ErrParticipantNotFound
 		}
 
-		return setInviteStatus(ctx, sessionID, participantID, models.InviteRemoved, nil)
+		if err := setInviteStatus(ctx, sessionID, participantID, models.InviteRemoved, nil); err != nil {
+			return err
+		}
+
+		return dispatchParticipantChange(ctx, sessionID, ownerID, participantID)
 	})
 }
 
@@ -351,8 +368,16 @@ func answerSessionInvitation(ctx context.Context, userID int64, sessionID uuid.U
 			return ErrSessionClosed
 		}
 
-		return setInviteStatus(ctx, sessionID, userID, answer, nil)
+		if err := setInviteStatus(ctx, sessionID, userID, answer, nil); err != nil {
+			return err
+		}
+
+		return dispatchParticipantChange(ctx, sessionID, userID, userID)
 	})
+}
+
+func dispatchParticipantChange(ctx context.Context, sessionID uuid.UUID, actorID, participantID int64) error {
+	return dispatchSessionChange(ctx, events.NewSessionChanged(sessionID, actorID, events.SessionParticipantsChanged).ForParticipant(participantID))
 }
 
 // lockSessionFor locks the session row, which every change of a session or

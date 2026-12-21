@@ -99,3 +99,17 @@ func TestDeveloperPagesRenderWhenEnabled(t *testing.T) {
 	client.Get("/dev/og-image/lt").AssertOK().AssertInertia("Dev/OpenGraph").AssertProp("locale", "lt")
 	client.Get("/dev/og-image/de").AssertNotFound()
 }
+
+func TestLocalSignInCreatesANamedUserForBrowserScripts(t *testing.T) {
+	client := tests.New(t, laraveltest.Env(map[string]string{"APP_ENV": "local"}))
+
+	client.Get("/dev/sign-in?email=nobody@example.com").AssertNotFound()
+	client.Get("/dev/sign-in?email=e2e-a@example.com&name=Jonas+E2E").AssertRedirect("/lt/dashboard")
+	client.AssertDatabaseHas("users", db.Values{"email": "e2e-a@example.com", "name": "Jonas E2E"})
+
+	client.Get("/dev/sign-in?email=e2e-b@example.com&name=Ruta+E2E").AssertRedirect("/lt/dashboard")
+
+	// Once there, the name changes nothing.
+	client.Get("/dev/sign-in?email=e2e-a@example.com&name=Someone").AssertRedirect("/lt/dashboard")
+	client.AssertDatabaseCount("users", 2)
+}
