@@ -1,4 +1,5 @@
 import type { Buddy, BuddyUser } from "@/features/buddies/buddies.types";
+import type { SessionLogEntry } from "@/features/logging/logging.types";
 
 import type {
   sessionFormSchema,
@@ -103,6 +104,11 @@ export interface SessionPageProps {
   buddies?: readonly Buddy[];
   /** The owner's recent locations, for **Edit details**; optional like `buddies`. */
   recentLocations?: readonly string[];
+  /**
+   * The session's exercises with what the members logged, in its order
+   * (E08-T02); empty for an invitee. Changes reload it alone.
+   */
+  loggedExercises: readonly SessionLogEntry[];
 }
 
 /** What **Start**, **Complete**, **Reopen** and **Cancel session** send. */
@@ -281,6 +287,8 @@ export interface SessionActionsMenuProps {
   items: readonly SessionMenuItem[];
   /** The ⋯ button, where focus returns from what an item opened. */
   triggerRef: RefObject<HTMLButtonElement | null>;
+  /** The ⋯ button's name; defaults to "Session actions". */
+  label?: string;
 }
 
 /** What a member does to a session's status from its page. */

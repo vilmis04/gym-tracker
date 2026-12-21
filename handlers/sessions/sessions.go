@@ -166,6 +166,8 @@ func Store(r *web.Request) *web.Response {
 // buddies and recentLocations props (partial reloads only). A completed
 // session inside its edit window can be reopened (canReopen); past it, it is
 // locked (isLocked, E07-T06): no more edits. A cancelled one is neither.
+// loggedExercises is the session's exercises with what the members logged
+// (E08-T02), in the session's order; reloads ask for it alone.
 func Show(r *web.Request) *web.Response {
 	sessionID, err := uuid.Parse(r.PathValue("session"))
 	if err != nil {
@@ -185,6 +187,7 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	isCompleted := details.Status == models.SessionCompleted
+	locale := localization.Of(r)
 	pagehead.Text(r, sessionTitle(r, details.GymSession))
 
 	props := inertia.Props{
@@ -193,6 +196,13 @@ func Show(r *web.Request) *web.Response {
 		"inviteStatus": details.InviteStatusOf(userID),
 		"canReopen":    isCompleted && isEditable,
 		"isLocked":     isCompleted && !isEditable,
+		// What the members logged (E08-T02); an invitee's preview has none.
+		"loggedExercises": inertia.Lazy(func(ctx context.Context) ([]actions.SessionLogEntry, error) {
+			if details.InviteStatusOf(userID) != models.InviteAccepted {
+				return []actions.SessionLogEntry{}, nil
+			}
+			return actions.ViewSessionLog(ctx, userID, sessionID, locale)
+		}),
 	}
 	if details.IsOwnedBy(userID) {
 		// Only the owner's **Invite buddies** and **Edit details** sheets

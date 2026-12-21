@@ -1,4 +1,4 @@
-import { CalendarClock, Dumbbell } from "lucide-react";
+import { CalendarClock } from "lucide-react";
 import { useRef } from "react";
 import { useLocale, useTranslations } from "use-intl";
 
@@ -6,6 +6,7 @@ import { getAppPath } from "@/components/common/app-shell/nav-items";
 import { PageHeader } from "@/components/common/page/page-header";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { SessionExerciseList } from "@/features/logging/components/session-exercise-list";
 import { InvitationBanner } from "@/features/sessions/components/invitation-banner";
 import { SessionControls } from "@/features/sessions/components/session-controls";
 import { SessionOverview } from "@/features/sessions/components/session-overview";
@@ -19,10 +20,10 @@ import type { SessionPageProps } from "@/features/sessions/sessions.types";
  * A session's page, the hub of a workout (E07-T05): the title with the
  * status and time under it ("Active · 42 min"; from 1024 px also "with
  * Jonas and Ona"), the member's controls in the header (SessionControls),
- * then the logging area (E08; a placeholder until then, with **Start
- * session** while planned). A cancelled session is read-only under a
- * banner; a locked one (completed more than 7 days ago, E07-T06) says
- * "Locked · completed {date}" instead of its status and shows no edit
+ * then the session's exercises (SessionExerciseList, E08-T02; while
+ * planned, **Start session** instead). A cancelled session is read-only
+ * under a banner; a locked one (completed more than 7 days ago, E07-T06)
+ * says "Locked · completed {date}" instead of its status and shows no edit
  * controls.
  *
  * An invitee sees a read-only preview (details and participants) under
@@ -37,6 +38,7 @@ export default function SessionPage({
   isLocked,
   buddies,
   recentLocations,
+  loggedExercises,
 }: SessionPageProps) {
   const locale = useLocale();
   const translate = useTranslations("sessions");
@@ -55,6 +57,9 @@ export default function SessionPage({
   const { status } = session;
   const isOpen = status === "planned" || status === "active";
   const isMember = inviteStatus === "accepted";
+  // Cancelled and locked sessions show what was logged, read-only.
+  const canLog =
+    isMember && !isLocked && (status === "active" || status === "completed");
 
   return (
     <>
@@ -134,10 +139,11 @@ export default function SessionPage({
             }
           />
         )}
-        {isMember && (status === "active" || status === "completed") && (
-          <EmptyState
-            icon={<Dumbbell aria-hidden="true" size={20} strokeWidth={1.5} />}
-            message={translate("comingSoon")}
+        {isMember && status !== "planned" && (
+          <SessionExerciseList
+            sessionId={session.id}
+            entries={loggedExercises}
+            canEdit={canLog}
           />
         )}
       </div>

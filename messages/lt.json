@@ -79,7 +79,6 @@
     "inviteStatusDeclined": "Atsisakė",
     "inviteStatusLeft": "Išėjo",
     "inviteStatusRemoved": "Pašalinta",
-    "comingSoon": "Čia bus pratimai ir serijos.",
     "tabsLabel": "Treniruočių sąrašai",
     "tabUpcoming": "Artėjančios",
     "tabInvitations": "Kvietimai",
@@ -273,7 +272,25 @@
     "lastAttemptOn": "Paskutinį kartą darėte {date}"
   },
   "logging": {
-    "addSet": "Pridėti seriją"
+    "addSet": "Pridėti seriją",
+    "exerciseList": "Pratimai",
+    "emptyList": "Pratimų dar nėra. Pridėkite pirmąjį ir pradėkite registruoti.",
+    "emptyListReadOnly": "Šioje treniruotėje pratimų neužregistruota.",
+    "addExercise": "Pridėti pratimą",
+    "addingExercise": "Pridedamas pratimas",
+    "exerciseActions": "Veiksmai: {name}",
+    "moveUp": "Perkelti aukštyn",
+    "moveDown": "Perkelti žemyn",
+    "reorderExercise": "Keisti eilę: {name}",
+    "reorderHint": "Tempkite arba naudokite rodyklių aukštyn ir žemyn klavišus.",
+    "exerciseMoved": "{name}: {position} vieta iš {count}.",
+    "removeExercise": "Pašalinti pratimą",
+    "removeExerciseTitle": "Pašalinti pratimą?",
+    "removeExerciseDescription": "Pratimas „{name}“ ir {count, plural, one {# jo serija} few {# jo serijos} many {# jo serijos} other {# jo serijų}} bus pašalinti visiems šios treniruotės dalyviams.",
+    "remove": "Pašalinti",
+    "exerciseRemoved": "Pašalinta: {name}.",
+    "removeExerciseBlocked": "Pratimo „{name}“ pašalinti negalima: jame serijas užregistravo iš treniruotės išėjęs dalyvis.",
+    "setsComingSoon": "Čia bus rodomos serijos."
   },
   "progress": {
     "emptyState": "Čia matysite kiekvieno pratimo pažangą.",

@@ -1,9 +1,11 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { type ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { showToast } from "@/components/ui/toast";
 import type { Buddy } from "@/features/buddies/buddies.types";
+import type { SessionLogEntry } from "@/features/logging/logging.types";
 import type { Locale } from "@/lib/i18n/i18n.types";
 import SessionPage from "@/pages/Session";
 import { stubInertiaPage } from "@tests/helpers/inertia-page";
@@ -28,6 +30,11 @@ vi.mock("../session-actions", () => ({
   updateSessionDetails: vi.fn(),
   inviteBuddiesToSession: vi.fn(),
   removeSessionParticipant: vi.fn(),
+}));
+// The picker loads suggestions when it mounts; the exercise list's own
+// tests cover adding (features/logging).
+vi.mock("@/features/exercises/components/add-exercise", () => ({
+  AddExercise: ({ trigger }: { trigger: ReactElement }) => trigger,
 }));
 vi.mock(import("@/components/ui/toast"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -112,6 +119,7 @@ const renderPage = ({
   isLocked = false,
   buddies,
   recentLocations,
+  loggedExercises = [],
   locale = "en",
   readerId = isOwner ? "1" : "2",
 }: RenderOptions = {}) => {
@@ -129,6 +137,7 @@ const renderPage = ({
       isLocked={isLocked}
       buddies={buddies}
       recentLocations={recentLocations}
+      loggedExercises={loggedExercises}
     />,
     { locale },
   );
@@ -312,6 +321,82 @@ describe("SessionPage header", () => {
 
     // Rūta (the reader) isn't named.
     expect(screen.getByText("· with Jonas and Ona")).toBeInTheDocument();
+  });
+});
+
+const LOGGED_SQUAT: SessionLogEntry = {
+  id: "e0000000-0000-4000-8000-000000000001",
+  position: 1,
+  exercise: {
+    id: "a1b2c3d4-0000-4000-8000-000000000001",
+    name: "Squat",
+    displayName: "Squat",
+    machineId: null,
+    machineName: null,
+    tags: [],
+  },
+  addedBy: "1",
+  hasFormerParticipantData: false,
+  sets: [],
+  notes: [],
+};
+
+describe("SessionPage's exercises", () => {
+  it("lists them with Add exercise while the session is active", () => {
+    renderParticipantPage({ session: ACTIVE, loggedExercises: [LOGGED_SQUAT] });
+
+    const list = screen.getByRole("region", { name: "Exercises" });
+    expect(
+      within(list).getByRole("heading", { level: 2, name: "Squat" }),
+    ).toBeVisible();
+    expect(
+      within(list).getByRole("button", { name: "Add exercise" }),
+    ).toBeVisible();
+    expect(
+      within(list).getByRole("button", { name: "Actions for Squat" }),
+    ).toBeVisible();
+  });
+
+  it("offers Start instead while the session is planned", () => {
+    renderParticipantPage({
+      session: { ...SESSION, participants: [OWNER, JOINED] },
+    });
+
+    expect(
+      screen.queryByRole("region", { name: "Exercises" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button", { name: "Start session" }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it.each([
+    { name: "locked", session: LOCKED_SESSION, isLocked: true },
+    {
+      name: "cancelled",
+      session: { ...ACTIVE, status: "cancelled" as const },
+      isLocked: false,
+    },
+  ])("shows them read-only once $name", ({ session, isLocked }) => {
+    renderParticipantPage({
+      session,
+      isLocked,
+      loggedExercises: [LOGGED_SQUAT],
+    });
+
+    const list = screen.getByRole("region", { name: "Exercises" });
+    expect(within(list).getByRole("heading", { name: "Squat" })).toBeVisible();
+    expect(
+      within(list).queryByRole("button", { name: /Add exercise|Actions for/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows an invitee none", () => {
+    renderPage({ session: ACTIVE, loggedExercises: [LOGGED_SQUAT] });
+
+    expect(
+      screen.queryByRole("region", { name: "Exercises" }),
+    ).not.toBeInTheDocument();
   });
 });
 

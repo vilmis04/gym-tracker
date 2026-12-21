@@ -24,6 +24,7 @@ tests/
                        session_invitations_test.go (accept / decline / leave endpoints, who sees which participants),
                        session_management_test.go (session page: edit, start / complete / reopen / cancel, invite, remove, LOCKED),
                        session_logging_test.go (session exercises, sets and notes: members only, D2, acting user, renumbering, edit lock, checks, exercise_usage),
+                       session_exercises_test.go (session page's exercise list: add / remove / move endpoints, loggedExercises prop, LOCKED / cancelled),
                        home_test.go (Home: active session, Up next, pending counts matching their pages, onboarding),
                        app_test.go (locales, page head, preferences, channels, health, dev pages)
   helpers/             Vitest helpers: renderWithIntl(), stubInertiaPage() / createPage(), createTestUser()

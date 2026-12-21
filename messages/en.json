@@ -79,7 +79,6 @@
     "inviteStatusDeclined": "Declined",
     "inviteStatusLeft": "Left",
     "inviteStatusRemoved": "Removed",
-    "comingSoon": "Exercises and sets will appear here.",
     "tabsLabel": "Session lists",
     "tabUpcoming": "Upcoming",
     "tabInvitations": "Invitations",
@@ -273,7 +272,25 @@
     "lastAttemptOn": "Last done on {date}"
   },
   "logging": {
-    "addSet": "Add set"
+    "addSet": "Add set",
+    "exerciseList": "Exercises",
+    "emptyList": "No exercises yet. Add the first one to start logging.",
+    "emptyListReadOnly": "No exercises were logged in this session.",
+    "addExercise": "Add exercise",
+    "addingExercise": "Adding the exercise",
+    "exerciseActions": "Actions for {name}",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "reorderExercise": "Reorder {name}",
+    "reorderHint": "Drag to move it, or use the up and down arrow keys.",
+    "exerciseMoved": "{name} moved to position {position} of {count}.",
+    "removeExercise": "Remove exercise",
+    "removeExerciseTitle": "Remove exercise?",
+    "removeExerciseDescription": "{name} and its {count, plural, one {# set} other {# sets}} will be removed for everyone in this session.",
+    "remove": "Remove",
+    "exerciseRemoved": "{name} removed.",
+    "removeExerciseBlocked": "{name} can’t be removed: someone who left this session logged sets in it.",
+    "setsComingSoon": "Sets will appear here."
   },
   "progress": {
     "emptyState": "Your progress in each exercise will appear here.",

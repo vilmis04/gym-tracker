@@ -3,6 +3,7 @@ package actions
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -115,6 +116,40 @@ func RemoveSessionExercise(ctx context.Context, userID int64, sessionExerciseID 
 		}
 
 		_, err = db.Exec(ctx, "delete from session_exercises where id = ?", sessionExercise.ID)
+
+		return loggingWriteError(err)
+	})
+}
+
+// MoveSessionExercise moves an exercise of a session to position (1 = first)
+// in the session's order, for everyone; the others keep their order. A
+// position past the end moves it last. The positions are renumbered 1..n in
+// one statement (the unique position is deferrable to the statement's end).
+func MoveSessionExercise(ctx context.Context, userID int64, sessionExerciseID uuid.UUID, position int) error {
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		sessionExercise, err := lockSessionExerciseForLogging(ctx, userID, sessionExerciseID)
+		if err != nil {
+			return err
+		}
+
+		orderedIDs, err := db.Select[uuid.UUID](ctx,
+			"select id from session_exercises where session_id = ? order by position", sessionExercise.SessionID)
+		if err != nil {
+			return err
+		}
+		reorderedIDs := moveID(orderedIDs, sessionExercise.ID, position)
+
+		rows := make([]string, 0, len(reorderedIDs))
+		bindings := make([]any, 0, 2*len(reorderedIDs))
+		for index, id := range reorderedIDs {
+			rows = append(rows, "(?::uuid, ?::integer)")
+			bindings = append(bindings, id, index+1)
+		}
+		_, err = db.Exec(ctx, `
+			update session_exercises as moved set position = reordered.position
+			from (values `+strings.Join(rows, ", ")+`) as reordered (id, position)
+			where moved.id = reordered.id and moved.position <> reordered.position`,
+			bindings...)
 
 		return loggingWriteError(err)
 	})
@@ -404,4 +439,18 @@ func loggingWriteError(err error) error {
 	default:
 		return err
 	}
+}
+
+// moveID is ids with id taken out and put back at position (1-based,
+// clamped to the list).
+func moveID(ids []uuid.UUID, id uuid.UUID, position int) []uuid.UUID {
+	others := make([]uuid.UUID, 0, len(ids))
+	for _, candidate := range ids {
+		if candidate != id {
+			others = append(others, candidate)
+		}
+	}
+	index := min(max(position-1, 0), len(others))
+
+	return slices.Insert(others, index, id)
 }

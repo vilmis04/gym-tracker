@@ -108,6 +108,11 @@ func actions(route *routing.Router) {
 	session.Post("/status", sessions.ChangeStatus)
 	session.Post("/participants", sessions.Invite)
 	session.Delete("/participants/{user}", sessions.RemoveParticipant).Where("user", routing.Number)
+	session.Post("/exercises", sessions.AddExercise)
+
+	sessionExercise := route.Prefix("/session-exercises/{sessionExercise}").Where("sessionExercise", routing.UUID)
+	sessionExercise.Delete("/", sessions.RemoveExercise)
+	sessionExercise.Post("/position", sessions.MoveExercise)
 
 	route.Get("/machines/search", machines.Search)
 	route.Get("/machines/suggestions", machines.Suggestions)

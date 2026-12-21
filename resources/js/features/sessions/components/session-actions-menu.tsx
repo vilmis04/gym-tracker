@@ -17,11 +17,13 @@ import type { SessionActionsMenuProps } from "../sessions.types";
  * The session page header's ⋯ ("Session actions", as on the Session
  * mock-up) with the actions the reader may take, in order; destructive ones
  * (Cancel session, Leave session) last, after a divider. Without any action
- * there is no button.
+ * there is no button. The session page's exercise cards use it too, with
+ * their own `label` ("Actions for Bench press", E08-T02).
  */
 export function SessionActionsMenu({
   items,
   triggerRef,
+  label,
 }: SessionActionsMenuProps) {
   const translate = useTranslations("sessions");
 
@@ -36,7 +38,7 @@ export function SessionActionsMenu({
         <Button
           variant="ghost"
           size="icon"
-          aria-label={translate("sessionActions")}
+          aria-label={label ?? translate("sessionActions")}
         >
           <Ellipsis aria-hidden="true" size={22} strokeWidth={1.75} />
         </Button>

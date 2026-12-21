@@ -19,7 +19,9 @@ func Error(err error) *web.Response {
 	switch {
 	case errors.Is(err, actions.ErrBuddyRequestToSelf),
 		errors.Is(err, actions.ErrUnknownTag),
-		errors.Is(err, actions.ErrInvalidTagSource):
+		errors.Is(err, actions.ErrInvalidTagSource),
+		errors.Is(err, actions.ErrInvalidSetValues),
+		errors.Is(err, actions.ErrNoteTooLong):
 		return result.Fail(result.Validation)
 	case errors.Is(err, actions.ErrUserNotFound),
 		errors.Is(err, actions.ErrConnectionNotFound),
@@ -28,6 +30,8 @@ func Error(err error) *web.Response {
 		errors.Is(err, actions.ErrSessionNotFound),
 		errors.Is(err, actions.ErrInvitationNotFound),
 		errors.Is(err, actions.ErrParticipantNotFound),
+		errors.Is(err, actions.ErrSessionExerciseNotFound),
+		errors.Is(err, actions.ErrSetNotFound),
 		db.IsNotFound(err):
 		return result.Fail(result.NotFound)
 	case errors.Is(err, actions.ErrNotCatalogOwner),
@@ -40,7 +44,10 @@ func Error(err error) *web.Response {
 		errors.Is(err, actions.ErrExerciseInUse),
 		errors.Is(err, actions.ErrInvalidSessionTransition),
 		errors.Is(err, actions.ErrSessionClosed),
-		errors.Is(err, actions.ErrOwnerCannotLeave):
+		errors.Is(err, actions.ErrOwnerCannotLeave),
+		errors.Is(err, actions.ErrExerciseAlreadyInSession),
+		errors.Is(err, actions.ErrParticipantNotMember),
+		errors.Is(err, actions.ErrFormerParticipantSets):
 		return result.Fail(result.Conflict)
 	case errors.Is(err, actions.ErrSessionLocked):
 		return result.Fail(result.Locked)
