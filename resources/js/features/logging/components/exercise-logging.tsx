@@ -21,6 +21,7 @@ export function ExerciseLogging({
   getLastAttempt,
   canEdit,
   setLog,
+  noteLog,
 }: ExerciseLoggingProps) {
   const summarize = useSetSummary();
   const participant =
@@ -54,6 +55,7 @@ export function ExerciseLogging({
         lastAttempt={lastAttempt}
         canEdit={canEdit}
         setLog={setLog}
+        noteLog={noteLog}
         layout="card"
       />
     </div>

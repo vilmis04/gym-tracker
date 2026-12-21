@@ -2,6 +2,7 @@ import { useTranslations } from "use-intl";
 
 import { getNextSetDefaults } from "../next-set-defaults";
 import { AddSetForm } from "./add-set-form";
+import { ParticipantNote } from "./participant-note";
 import { SetRow } from "./set-row";
 
 import type { LastAttemptSet, ParticipantSetLogProps } from "../logging.types";
@@ -9,7 +10,7 @@ import type { LastAttemptSet, ParticipantSetLogProps } from "../logging.types";
 /**
  * One participant's sets of an exercise and, for editors, the **Add set**
  * row under them (E08-T04): the card's selected participant on phones, a
- * column on desktop. The Add set row starts at `getNextSetDefaults`: the
+ * column on desktop. Their note (E08-T06) sits between the two. The Add set row starts at `getNextSetDefaults`: the
  * last attempt's set N, else this session's previous set (E08-T05).
  */
 export function ParticipantSetLog({
@@ -19,6 +20,7 @@ export function ParticipantSetLog({
   lastAttempt,
   canEdit,
   setLog,
+  noteLog,
   layout,
 }: ParticipantSetLogProps) {
   const translate = useTranslations("logging");
@@ -48,6 +50,13 @@ export function ParticipantSetLog({
           ))}
         </ol>
       )}
+      <ParticipantNote
+        entryId={entry.id}
+        participant={participant}
+        canEdit={canEdit}
+        noteLog={noteLog}
+        layout={layout}
+      />
       {canEdit && (
         <AddSetForm
           key={`${entry.id}:${participant.id}`}

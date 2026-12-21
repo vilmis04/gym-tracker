@@ -280,6 +280,11 @@ export interface SessionMenuItem {
   onSelect: () => void;
   /** Cancel session, Leave session: last, after a divider. */
   isDestructive?: boolean;
+  /**
+   * It opens a field that takes focus (a note, E08-T06): it runs once the
+   * menu has closed, and focus doesn't go back to the ⋯ button.
+   */
+  shouldSkipFocusReturn?: boolean;
 }
 
 export interface SessionActionsMenuProps {

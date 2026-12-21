@@ -10,6 +10,9 @@ const USER_ID_REGEX = /^[1-9]\d*$/;
 // The server's limit on one **Copy all** (handlers' maxSetsPerBatch).
 const MAX_SETS_PER_BATCH = 50;
 
+/** The longest note (session_exercise_notes' check, actions' maxNoteLength). */
+export const MAX_NOTE_LENGTH = 1000;
+
 /** A session exercise's id, as the endpoints' paths take it. */
 export const sessionExerciseIdSchema = z.uuid();
 
@@ -102,3 +105,37 @@ export const sessionLastAttemptsSchema = z.array(
     ),
   }),
 );
+
+/** A participant's id, as the note endpoint's path takes it. */
+export const participantIdSchema = z.string().regex(USER_ID_REGEX);
+
+/**
+ * The body of `PUT /actions/session-exercises/{id}/notes/{participant}`:
+ * blank deletes the note. The server counts characters (code points), the
+ * text field UTF-16 units, so the field never lets through more than this.
+ */
+export const noteBodySchema = z.strictObject({
+  note: z.string().max(MAX_NOTE_LENGTH),
+});
+
+/** A note as the page and the note endpoint have it (actions.SessionLogNote). */
+const sessionLogNoteSchema = z.object({
+  userId: z.string(),
+  note: z.string(),
+  updatedBy: z
+    .object({
+      id: z.string(),
+      displayName: z.string(),
+      avatarUrl: z.string().nullable(),
+    })
+    .nullable(),
+  updatedAt: z.string(),
+});
+
+/**
+ * What saving a note answers: the note, or `null` once a blank one deleted
+ * it (requestJson hands Go's `null` over as `undefined`).
+ */
+export const savedNoteSchema = sessionLogNoteSchema
+  .nullish()
+  .transform((note) => note ?? null);

@@ -337,3 +337,49 @@ func parseSetValues(input setInput) (actions.SetValues, error) {
 
 	return actions.SetValues{WeightKg: weightKg, Reps: input.Reps}, nil
 }
+
+// noteInput is a participant's note as the card's note field sends it; a
+// blank one deletes the note. Present is required so that a body without
+// the field can't delete a note by accident.
+type noteInput struct {
+	Note string `json:"note"`
+}
+
+func (f *noteInput) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Note, rule.Present),
+	)
+}
+
+// SaveNote sets {participant}'s note on {sessionExercise} (E08-T06) and
+// answers it as the page shows notes, or null when a blank note deleted it.
+// Any member writes any member's note (D2); the last save wins. Over 1000
+// characters (after trimming) is VALIDATION, someone who isn't a member
+// CONFLICT, a removed exercise NOT_FOUND.
+func SaveNote(r *web.Request) *web.Response {
+	sessionExerciseID, err := uuid.Parse(r.PathValue("sessionExercise"))
+	if err != nil {
+		return result.Fail(result.NotFound)
+	}
+	participantIDs, err := parseUserIDs([]string{r.PathValue("participant")})
+	if err != nil {
+		return result.Fail(result.NotFound)
+	}
+	form, err := r.Validate[noteInput]()
+	if err != nil {
+		return result.Fail(result.Validation)
+	}
+
+	user := models.CurrentUser(r)
+	note, err := actions.SaveSessionExerciseNote(r, user.ID, sessionExerciseID, participantIDs[0], form.Note)
+	if err != nil {
+		return respond.Error(err)
+	}
+	if note == nil {
+		return result.OK(nil)
+	}
+
+	editor := actions.NewBuddyUser(*user)
+
+	return result.OK(actions.NewSessionLogNote(*note, &editor))
+}

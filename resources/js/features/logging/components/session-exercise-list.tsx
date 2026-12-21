@@ -6,6 +6,7 @@ import { useCurrentUser } from "@/components/common/auth/account-context";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useMediaQuery } from "@/components/ui/use-media-query";
+import type { BuddyUser } from "@/features/buddies/buddies.types";
 import { AddExercise } from "@/features/exercises/components/add-exercise";
 import { cn } from "@/lib/utils/cn";
 
@@ -17,11 +18,16 @@ import { SessionExerciseNav } from "./session-exercise-nav";
 import { useCopyLastAttemptItems } from "./use-copy-last-attempt-items";
 import { useExerciseDrag } from "./use-exercise-drag";
 import { useLastAttempts } from "./use-last-attempts";
+import { useNoteItems } from "./use-note-items";
+import { useNoteLog } from "./use-note-log";
 import { useSessionExercises } from "./use-session-exercises";
 import { useSetLog } from "./use-set-log";
 import { useSetSummary } from "./use-set-summary";
 
-import type { SessionExerciseListProps } from "../logging.types";
+import type {
+  SessionExerciseListProps,
+  SessionLogEntry,
+} from "../logging.types";
 
 /**
  * The session page's exercises and their logging (E08-T02, E08-T04).
@@ -38,7 +44,9 @@ import type { SessionExerciseListProps } from "../logging.types";
  *
  * Each participant's last attempt is prefetched for every exercise
  * (`useLastAttempts`): the open card shows "Last time …", pre-fills the Add
- * set row from it and offers **Copy all** in the ⋯ menu (E08-T05).
+ * set row from it and offers **Copy all** in the ⋯ menu (E08-T05). The
+ * menu's **Add note** opens a participant's note field (`useNoteLog`,
+ * E08-T06).
  *
  * Sets change optimistically (`useSetLog`). **Add exercise** opens
  * AddExercise: picking an exercise adds it last, opened; one already in the
@@ -81,6 +89,7 @@ export function SessionExerciseList({
   const { draggedId, getDragProps, getHandleProps, getDropIndicator } =
     useExerciseDrag({ entryIds, onMove: moveExercise });
   const setLog = useSetLog({ entries });
+  const noteLog = useNoteLog({ entries });
   const getLastAttempt = useLastAttempts({
     sessionId,
     entries,
@@ -93,6 +102,15 @@ export function SessionExerciseList({
     getLastAttempt,
     setLog,
   });
+  const getNoteItems = useNoteItems({
+    participants,
+    noteLog,
+    onOpen: (entry) => changeExpanded(entry.id, true),
+  });
+  const getLoggingItems = (
+    entry: SessionLogEntry,
+    targets: readonly BuddyUser[],
+  ) => [...getCopyItems(entry, targets), ...getNoteItems(entry, targets)];
   const selectedParticipant =
     participants.find(({ id }) => id === selectedParticipantId) ??
     participants.at(0);
@@ -167,11 +185,12 @@ export function SessionExerciseList({
             canEdit={canEdit}
             onMove={(direction) => moveExerciseBy(selectedEntry.id, direction)}
             onRemove={() => removeExercise(selectedEntry)}
-            loggingItems={getCopyItems(selectedEntry, participants)}
+            loggingItems={getLoggingItems(selectedEntry, participants)}
             participants={participants}
             getSets={setLog.getSets}
             getLastAttempt={getLastAttempt}
             setLog={setLog}
+            noteLog={noteLog}
           />
         </div>
       );
@@ -194,7 +213,7 @@ export function SessionExerciseList({
             loggingItems={
               selectedParticipant === undefined
                 ? []
-                : getCopyItems(entry, [selectedParticipant])
+                : getLoggingItems(entry, [selectedParticipant])
             }
             summary={summarize(setLog.getSets(entry.id, currentUserId))}
             cardRef={setCardElement(entry.id)}
@@ -208,6 +227,7 @@ export function SessionExerciseList({
               getLastAttempt={getLastAttempt}
               canEdit={canEdit}
               setLog={setLog}
+              noteLog={noteLog}
             />
           </SessionExerciseItem>
         ))}

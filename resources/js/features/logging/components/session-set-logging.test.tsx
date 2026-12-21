@@ -506,15 +506,18 @@ describe("Last attempt", () => {
     expect(screen.getByRole("spinbutton", { name: "Reps" })).toHaveValue("10");
   });
 
-  it("opens to the date, the note and a link to that session", async () => {
+  it("shows last time's note, then the date and a link to that session", async () => {
     answerLastAttempts();
     const { user } = renderLog({ entries: [RUTA_FIRST_ONLY] });
     await openCard(user);
 
-    await user.click(await screen.findByText("Last time"));
+    const summary = (await screen.findByText("Last time")).closest("summary");
+    expect(summary).toHaveTextContent("Last time 60×8 · 60×8 · 57.5×7");
+    expect(summary).toHaveTextContent("Last note Seat 4");
+    expect(screen.getByText("Last note")).toBeVisible();
+    await user.click(screen.getByText("Last time"));
 
     expect(screen.getByText("Done on December 14")).toBeVisible();
-    expect(screen.getByText("Note: Seat 4")).toBeVisible();
     expect(
       screen.getByRole("link", { name: "Open that session" }),
     ).toHaveAttribute("href", `/en/sessions/${RUTA_LAST_TIME.sessionId}`);
