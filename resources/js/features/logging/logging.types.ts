@@ -1,8 +1,10 @@
+import type { BuddyUser } from "@/features/buddies/buddies.types";
 import type { ExercisePickerSelectDetails } from "@/features/exercises/components/exercise-picker.types";
 import type { ExerciseSummary } from "@/features/exercises/exercises.types";
-import type { SessionMenuItem } from "@/features/sessions/sessions.types";
+import type { FormatPresets } from "@/lib/i18n/format/format.types";
 
 import type { DragEvent, KeyboardEvent, ReactNode, RefObject } from "react";
+import type { createTranslator, Messages } from "use-intl";
 
 /** A member's set (actions.SessionLogSet in Go). */
 export interface SessionLogSet {
@@ -103,6 +105,11 @@ export interface SessionExerciseListProps {
   sessionId: string;
   entries: readonly SessionLogEntry[];
   /**
+   * Who logs in the session: its accepted participants, the signed-in
+   * user first (`orderLoggingParticipants`).
+   */
+  participants: readonly BuddyUser[];
+  /**
    * A member of an active or completed session inside its edit window: the
    * Add exercise bar, the cards' menus and drag handles. Otherwise the
    * list is read-only (cancelled, locked).
@@ -110,25 +117,14 @@ export interface SessionExerciseListProps {
   canEdit: boolean;
 }
 
-export interface SessionExerciseItemProps {
-  entry: SessionLogEntry;
-  /** 0-based, in the list as shown. */
-  index: number;
-  count: number;
+export interface SessionExerciseItemProps extends SessionExerciseMenuProps {
   isExpanded: boolean;
   onExpandedChange: (isExpanded: boolean) => void;
-  /** Read-only lists have no menu or drag handle. */
-  canEdit: boolean;
-  onMove: (direction: MoveDirection) => void;
-  onRemove: () => void;
+  /** Collapsed: the signed-in user's result ("4 × 8 · 82.5 kg"). */
+  summary: string;
+  /** The open card's logging (`ExerciseLogging`). */
+  children: ReactNode;
   cardRef: (element: HTMLElement | null) => void;
-  dragProps?: ExerciseCardDragProps;
-  handleProps?: Pick<
-    SessionExerciseDragHandleProps,
-    "onPointerDown" | "onPointerUp" | "onKeyDown"
-  >;
-  dropIndicator: DropSide | null;
-  isDragged: boolean;
 }
 
 export interface SessionExercisesOptions {
@@ -136,28 +132,22 @@ export interface SessionExercisesOptions {
   entries: readonly SessionLogEntry[];
   /** Gets focus once a removed card is gone. */
   listRef: RefObject<HTMLElement | null>;
+  /** Where an opened card is scrolled to (phones: its bottom, `end`). */
+  scrollBlock: ScrollLogicalPosition;
 }
 
 export interface SessionExerciseCardProps {
   entry: SessionLogEntry;
   isExpanded: boolean;
   onExpandedChange: (isExpanded: boolean) => void;
-  /** The ⋯ menu's items; none: no menu (read-only list). */
-  menuItems: readonly SessionMenuItem[];
-  /** The ⋯ button, where focus returns from what an item opened. */
-  menuTriggerRef: RefObject<HTMLButtonElement | null>;
-  /** From 1024 px: the drag handle (`SessionExerciseDragHandle`). */
-  dragHandle?: ReactNode;
-  /** Drag-and-drop wiring of the card's root (useExerciseDrag). */
-  dragProps?: ExerciseCardDragProps;
-  /** Where a dragged card would land: a line above or below this one. */
-  dropIndicator?: DropSide | null;
-  /** The card being dragged (dimmed). */
-  isDragged?: boolean;
-  /** The expanded card's body; E08-T04's logging goes here. */
-  children?: ReactNode;
+  /** Collapsed: the signed-in user's result ("4 × 8 · 82.5 kg"). */
+  summary: string;
+  /** The ⋯ menu (`SessionExerciseMenu`). */
+  menu: ReactNode;
+  /** The open card's body: the logging. */
+  children: ReactNode;
   /** The card's root, for scrolling to it. */
-  cardRef?: (element: HTMLElement | null) => void;
+  cardRef: (element: HTMLElement | null) => void;
 }
 
 /** Which half of a card the dragged one is over. */
@@ -196,3 +186,180 @@ export type AddExerciseHandler = (
   exercise: ExerciseSummary,
   details: ExercisePickerSelectDetails,
 ) => void;
+
+/**
+ * The ⋯ menu of an exercise (card on phones, header on desktop): the
+ * machine and tags, then Move up / Move down and Remove for editors.
+ */
+export interface SessionExerciseMenuProps {
+  entry: SessionLogEntry;
+  /** 0-based, in the list as shown. */
+  index: number;
+  count: number;
+  /** Read-only lists have no actions or drag handle. */
+  canEdit: boolean;
+  onMove: (direction: MoveDirection) => void;
+  onRemove: () => void;
+}
+
+/** Where a set shown in the log stands with the server. */
+export type SetSaveStatus = "saved" | "saving" | "failed";
+
+/**
+ * A set as the log shows it: the server's, with this device's changes on
+ * top until a reload brings them (`useSetLog`).
+ */
+export interface DisplayedSet extends SetValues {
+  /** The server's id; a new set's is chosen here (`crypto.randomUUID`). */
+  id: string;
+  /** 1..n as shown. */
+  setNumber: number;
+  status: SetSaveStatus;
+  /** Not on the server yet: a failed one was never logged. */
+  isNew: boolean;
+}
+
+/** What a change of a set asks the server for. */
+export type SetChangeRequest =
+  | {
+      kind: "add";
+      sessionExerciseId: string;
+      participantId: string;
+      values: SetValues;
+    }
+  | { kind: "update"; values: SetValues }
+  | { kind: "delete" };
+
+/** A change of a set made on this device, until a reload shows it. */
+export interface SetChange {
+  request: SetChangeRequest;
+  status: SetSaveStatus;
+  /** Tells a newer change of the same set from an older answer. */
+  version: number;
+  /** Saved: the reload that brings it; once it lands the change goes. */
+  reloadNumber?: number;
+}
+
+/** What the Add set row and an inline edit send. */
+export interface SetDraft {
+  /** `null` until a weight is chosen (no history). */
+  weightKg: number | null;
+  reps: number;
+}
+
+export interface NewSetInput {
+  sessionExerciseId: string;
+  /** Chosen on the device, so Retry can't log it twice. */
+  setId: string;
+  participantId: string;
+  values: SetValues;
+}
+
+export interface SetInput {
+  setId: string;
+}
+
+export interface SetUpdateInput extends SetInput {
+  values: SetValues;
+}
+
+/** The sets the log shows of one participant in one exercise. */
+export type SetLookup = (
+  entryId: string,
+  participantId: string,
+) => readonly DisplayedSet[];
+
+export interface ParticipantSwitcherProps {
+  participants: readonly BuddyUser[];
+  selectedId: string;
+  onSelect: (participantId: string) => void;
+}
+
+/** One participant's sets and Add set row in an exercise. */
+export interface ParticipantSetLogProps {
+  entry: SessionLogEntry;
+  participant: BuddyUser;
+  sets: readonly DisplayedSet[];
+  canEdit: boolean;
+  setLog: SetLogActions;
+  /** `column`: a desktop column, more compact. */
+  layout: "card" | "column";
+}
+
+export interface SetLogActions {
+  logSet: (entryId: string, participantId: string, values: SetValues) => void;
+  updateSet: (setId: string, values: SetValues) => void;
+  deleteSet: (setId: string) => void;
+  retrySet: (setId: string) => void;
+  discardSet: (setId: string) => void;
+}
+
+export interface SetRowProps {
+  set: DisplayedSet;
+  canEdit: boolean;
+  layout: "card" | "column";
+  onUpdate: (values: SetValues) => void;
+  onDelete: () => void;
+  onRetry: () => void;
+  onDiscard: () => void;
+}
+
+export interface SetStepperFieldsProps {
+  draft: SetDraft;
+  onChange: (draft: SetDraft) => void;
+  /** Shown under the weight when it is missing. */
+  weightError: string | null;
+  /** On a `bg-surface` desktop column. */
+  isOnSurface?: boolean;
+}
+
+export interface AddSetFormProps {
+  /** What the steppers show until changed (`getNextSetDefaults`). */
+  defaults: SetDraft;
+  nextSetNumber: number;
+  participantName: string;
+  onAdd: (values: SetValues) => void;
+  layout: "card" | "column";
+}
+
+export interface ExerciseLoggingProps {
+  entry: SessionLogEntry;
+  participants: readonly BuddyUser[];
+  selectedParticipantId: string;
+  onSelectParticipant: (participantId: string) => void;
+  getSets: SetLookup;
+  canEdit: boolean;
+  setLog: SetLogActions;
+}
+
+export interface DesktopExerciseLogProps extends SessionExerciseMenuProps {
+  participants: readonly BuddyUser[];
+  getSets: SetLookup;
+  setLog: SetLogActions;
+}
+
+export interface SessionExerciseNavProps {
+  entries: readonly SessionLogEntry[];
+  selectedId: string | null;
+  onSelect: (entryId: string) => void;
+  /** The signed-in user's short summary ("4 × 8"); `null`: not started. */
+  getSummary: (entry: SessionLogEntry) => string | null;
+  canEdit: boolean;
+  getDragProps: (entryId: string) => ExerciseCardDragProps;
+  getHandleProps: (
+    entryId: string,
+  ) => Pick<
+    SessionExerciseDragHandleProps,
+    "onPointerDown" | "onPointerUp" | "onKeyDown"
+  >;
+  getDropIndicator: (entryId: string) => DropSide | null;
+  draggedId: string | null;
+  setItemElement: (entryId: string) => (element: HTMLElement | null) => void;
+  /** Add exercise, after the list. */
+  addExercise: ReactNode;
+}
+
+export interface SetSummaryOptions {
+  format: Pick<FormatPresets, "weight">;
+  translate: ReturnType<typeof createTranslator<Messages, "logging">>;
+}

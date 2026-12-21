@@ -120,6 +120,11 @@ const PRESS_ENTRY = createEntry(
 );
 const ROW_ENTRY = createEntry("e0000000-0000-4000-8000-000000000003", ROW, 3);
 
+const PARTICIPANTS = [
+  { id: "1", displayName: "Rūta Žemaitė", avatarUrl: null },
+  { id: "2", displayName: "Jonas Jonaitis", avatarUrl: null },
+];
+
 type ReloadOptions = Parameters<typeof router.reload>[0];
 
 const renderList = ({
@@ -137,6 +142,7 @@ const renderList = ({
     <SessionExerciseList
       sessionId={SESSION_ID}
       entries={entries}
+      participants={PARTICIPANTS}
       canEdit={canEdit}
     />,
     { locale },
@@ -146,6 +152,7 @@ const renderList = ({
       <SessionExerciseList
         sessionId={SESSION_ID}
         entries={nextEntries}
+        participants={PARTICIPANTS}
         canEdit={canEdit}
       />,
     );
@@ -167,7 +174,8 @@ const getCardToggle = (name: string) =>
 const getCardNames = () =>
   within(screen.getByRole("list"))
     .getAllByRole("heading", { level: 2 })
-    .map((heading) => heading.textContent);
+    // The name, without the summary beside it.
+    .map((heading) => heading.querySelector("span")?.textContent);
 
 const openCardMenu = async (
   user: ReturnType<typeof userEvent.setup>,
@@ -177,26 +185,37 @@ const openCardMenu = async (
   return screen.findByRole("menu");
 };
 
+const showDesktopLayout = () => {
+  const matchMedia = window.matchMedia;
+  vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
+    ...matchMedia(query),
+    matches: query === "(min-width: 1024px)",
+  }));
+};
+
 const succeed = <T,>(data: T) => ({ ok: true as const, data });
 
 afterEach(() => {
   vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 
 describe("SessionExerciseList", () => {
   it("lists the exercises in order with one card open at a time", async () => {
     const { user } = renderList();
 
-    expect(getCardNames()).toEqual(["Squat", "Bench pressBarbell"]);
+    expect(getCardNames()).toEqual(["Squat", "Bench press"]);
     const squat = getCardToggle("Squat");
     const press = getCardToggle("Bench press");
     expect(squat).toHaveAttribute("aria-expanded", "false");
 
     await user.click(squat);
     expect(squat).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("region", { name: "Squat" })).toHaveTextContent(
-      "Sets will appear here.",
-    );
+    const squatRegion = screen.getByRole("region", { name: "Squat" });
+    expect(squatRegion).toHaveTextContent("Not started");
+    expect(
+      within(squatRegion).getByRole("button", { name: "Add set 1" }),
+    ).toBeVisible();
 
     await user.click(press);
     expect(press).toHaveAttribute("aria-expanded", "true");
@@ -221,7 +240,7 @@ describe("SessionExerciseList", () => {
       expect.objectContaining({ only: ["loggedExercises"] }),
     );
     finishReload([SQUAT_ENTRY, PRESS_ENTRY, ROW_ENTRY]);
-    expect(getCardNames()).toEqual(["Squat", "Bench pressBarbell", "Seal row"]);
+    expect(getCardNames()).toEqual(["Squat", "Bench press", "Seal row"]);
     expect(getCardToggle("Seal row")).toHaveAttribute("aria-expanded", "true");
   });
 
@@ -271,7 +290,7 @@ describe("SessionExerciseList", () => {
       sessionExerciseId: SQUAT_ENTRY.id,
       position: 2,
     });
-    expect(getCardNames()).toEqual(["Bench pressBarbell", "Squat", "Seal row"]);
+    expect(getCardNames()).toEqual(["Bench press", "Squat", "Seal row"]);
     expect(screen.getByRole("status")).toHaveTextContent(
       "Squat moved to position 2 of 3.",
     );
@@ -283,7 +302,7 @@ describe("SessionExerciseList", () => {
       { ...SQUAT_ENTRY, position: 2 },
       ROW_ENTRY,
     ]);
-    expect(getCardNames()).toEqual(["Bench pressBarbell", "Squat", "Seal row"]);
+    expect(getCardNames()).toEqual(["Bench press", "Squat", "Seal row"]);
 
     const lastMenu = await openCardMenu(user, "Seal row");
     expect(
@@ -308,13 +327,14 @@ describe("SessionExerciseList", () => {
         "This session is locked for editing.",
       ),
     );
-    expect(getCardNames()).toEqual(["Squat", "Bench pressBarbell"]);
+    expect(getCardNames()).toEqual(["Squat", "Bench press"]);
     expect(reload).toHaveBeenCalledWith(
       expect.not.objectContaining({ only: expect.anything() }),
     );
   });
 
-  it("moves a card with the drag handle's arrow keys and by dragging", async () => {
+  it("moves an exercise with the drag handle's arrow keys and by dragging from 1024 px", async () => {
+    showDesktopLayout();
     vi.mocked(moveSessionExercise).mockResolvedValue(succeed(undefined));
     const { user } = renderList({
       entries: [SQUAT_ENTRY, PRESS_ENTRY, ROW_ENTRY],
@@ -328,7 +348,9 @@ describe("SessionExerciseList", () => {
     });
 
     // Squat dropped on the lower half of Seal row (now last): it goes last.
-    const cards = screen.getAllByRole("listitem");
+    const cards = within(
+      screen.getByRole("navigation", { name: "Exercises" }),
+    ).getAllByRole("listitem");
     const squatCard = cards.at(0);
     const rowCard = cards.at(-1);
     if (squatCard === undefined || rowCard === undefined) {
@@ -429,14 +451,31 @@ describe("SessionExerciseList", () => {
     );
   });
 
-  it("is read-only on a cancelled or locked session", () => {
-    renderList({ canEdit: false });
+  it("is read-only on a cancelled or locked session", async () => {
+    const { user } = renderList({ canEdit: false });
 
-    expect(getCardNames()).toEqual(["Squat", "Bench pressBarbell"]);
+    expect(getCardNames()).toEqual(["Squat", "Bench press"]);
     expect(
-      screen.queryByRole("button", {
-        name: /Add exercise|Actions for|Reorder/,
-      }),
+      screen.queryByRole("button", { name: /Add exercise|Reorder/ }),
+    ).not.toBeInTheDocument();
+
+    // The menu only has the machine; the sets can't change.
+    await user.click(
+      screen.getByRole("button", { name: "Actions for Bench press" }),
+    );
+    const menu = await screen.findByRole("menu");
+    expect(menu).toHaveTextContent("Machine: Barbell");
+    expect(within(menu).queryAllByRole("menuitem")).toEqual([]);
+    await user.keyboard("{Escape}");
+    await user.click(getCardToggle("Bench press"));
+    const region = screen.getByRole("region", { name: "Bench press" });
+    expect(
+      within(region)
+        .getAllByRole("listitem")
+        .map((row) => row.textContent),
+    ).toEqual(["11. 60 kg × 8", "22. 60 kg × 8"]);
+    expect(
+      within(region).queryByRole("button", { name: /set/ }),
     ).not.toBeInTheDocument();
   });
 

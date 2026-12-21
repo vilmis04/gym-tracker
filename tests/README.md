@@ -25,6 +25,7 @@ tests/
                        session_management_test.go (session page: edit, start / complete / reopen / cancel, invite, remove, LOCKED),
                        session_logging_test.go (session exercises, sets and notes: members only, D2, acting user, renumbering, edit lock, checks, exercise_usage),
                        session_exercises_test.go (session page's exercise list: add / remove / move endpoints, loggedExercises prop, LOCKED / cancelled),
+                       session_sets_test.go (set endpoints: log / edit / delete for any member, idempotent client ids, validation, LOCKED / cancelled),
                        last_attempts_test.go (last attempt endpoint: D6, participants only, 2-year load test with EXPLAIN),
                        home_test.go (Home: active session, Up next, pending counts matching their pages, onboarding),
                        app_test.go (locales, page head, preferences, channels, health, dev pages)

@@ -99,6 +99,21 @@ func ViewSessionLog(ctx context.Context, userID int64, sessionID uuid.UUID, loca
 	return entries, nil
 }
 
+// NewSessionLogSet is a logged set as the session page shows it (the set
+// endpoints of E08-T04 answer it).
+func NewSessionLogSet(set models.SessionSet) SessionLogSet {
+	return SessionLogSet{
+		ID:         set.ID,
+		UserID:     formatID(set.UserID),
+		SetNumber:  set.SetNumber,
+		WeightKg:   set.WeightKg,
+		Reps:       set.Reps,
+		RecordedBy: formatOptionalID(set.RecordedBy),
+		CreatedAt:  set.CreatedAt,
+		UpdatedAt:  set.UpdatedAt,
+	}
+}
+
 type sessionExerciseSummary struct {
 	ExerciseSummary
 	SessionExerciseID        uuid.UUID
@@ -127,16 +142,7 @@ const sessionExerciseSummariesSQL = `
 func toSessionLogSets(sets []models.SessionSet) []SessionLogSet {
 	converted := make([]SessionLogSet, 0, len(sets))
 	for _, set := range sets {
-		converted = append(converted, SessionLogSet{
-			ID:         set.ID,
-			UserID:     formatID(set.UserID),
-			SetNumber:  set.SetNumber,
-			WeightKg:   set.WeightKg,
-			Reps:       set.Reps,
-			RecordedBy: formatOptionalID(set.RecordedBy),
-			CreatedAt:  set.CreatedAt,
-			UpdatedAt:  set.UpdatedAt,
-		})
+		converted = append(converted, NewSessionLogSet(set))
 	}
 
 	return converted

@@ -35,8 +35,11 @@ var (
 	// of someone who left or was removed: deleting it would take them out of
 	// that person's history (Q4).
 	ErrFormerParticipantSets = errors.New("a former participant logged in this exercise")
-	ErrInvalidSetValues      = errors.New("a set's weight is 0 to 9999.99 kg with at most 2 decimals and its reps 1 to 999")
-	ErrNoteTooLong           = errors.New("a note is at most 1000 characters")
+	// ErrSetIDTaken: a client-chosen set id (LogSetWithID) belongs to
+	// another exercise's or participant's set.
+	ErrSetIDTaken       = errors.New("the set id is taken")
+	ErrInvalidSetValues = errors.New("a set's weight is 0 to 9999.99 kg with at most 2 decimals and its reps 1 to 999")
+	ErrNoteTooLong      = errors.New("a note is at most 1000 characters")
 )
 
 // SetValues are what a participant lifted in a set.
@@ -159,6 +162,15 @@ func MoveSessionExercise(ctx context.Context, userID int64, sessionExerciseID uu
 // types it, may be anyone in the session (D2). The database numbers the set
 // and records userID as recorded_by.
 func LogSet(ctx context.Context, userID int64, sessionExerciseID uuid.UUID, participantID int64, values SetValues) (models.SessionSet, error) {
+	return LogSetWithID(ctx, userID, uuid.New(), sessionExerciseID, participantID, values)
+}
+
+// LogSetWithID is LogSet with the set's id chosen by the client (E08-T04), so
+// logging is idempotent: sending a set again (Retry after an answer that
+// never arrived) answers the set already saved under that id instead of
+// adding it twice, and a realtime echo of it can be matched (E08-T07). An id
+// taken by another exercise's or participant's set is ErrSetIDTaken.
+func LogSetWithID(ctx context.Context, userID int64, setID, sessionExerciseID uuid.UUID, participantID int64, values SetValues) (models.SessionSet, error) {
 	if err := validateSetValues(values); err != nil {
 		return models.SessionSet{}, err
 	}
@@ -172,11 +184,22 @@ func LogSet(ctx context.Context, userID int64, sessionExerciseID uuid.UUID, part
 			return models.SessionSet{}, err
 		}
 
+		// The session's lock serializes two sends of the same set.
+		existing, err := db.SelectOne[models.SessionSet](ctx, "select * from session_sets where id = ?", setID)
+		switch {
+		case err == nil && existing.SessionExerciseID == sessionExercise.ID && existing.UserID == participantID:
+			return existing, nil
+		case err == nil:
+			return models.SessionSet{}, ErrSetIDTaken
+		case !db.IsNotFound(err):
+			return models.SessionSet{}, err
+		}
+
 		set, err := db.SelectOne[models.SessionSet](ctx, `
 			insert into session_sets (id, session_exercise_id, user_id, weight_kg, reps)
 			values (?, ?, ?, ?, ?)
 			returning *`,
-			uuid.New(), sessionExercise.ID, participantID, values.WeightKg, values.Reps)
+			setID, sessionExercise.ID, participantID, values.WeightKg, values.Reps)
 
 		return set, loggingWriteError(err)
 	})

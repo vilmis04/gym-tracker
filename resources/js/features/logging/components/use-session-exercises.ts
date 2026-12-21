@@ -29,7 +29,8 @@ import type {
  * updates come with E08-T07). A move shows the new order at once and goes
  * back to the server's if it fails.
  *
- * Adding opens the new card and scrolls to it; an exercise already in the
+ * Opening a card scrolls it into view (`scrollBlock`). Adding opens the
+ * new card and scrolls to it; an exercise already in the
  * session (picked again, or added by someone else meanwhile) opens its
  * card instead. A change the server refuses because the page is out of
  * date (the session was cancelled or locked, the card removed) says so and
@@ -39,6 +40,7 @@ export function useSessionExercises({
   sessionId,
   entries,
   listRef,
+  scrollBlock,
 }: SessionExercisesOptions) {
   const translate = useTranslations();
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -69,7 +71,7 @@ export function useSessionExercises({
     if (element === undefined) return;
     scrollTargetIdRef.current = null;
     element.scrollIntoView({
-      block: "nearest",
+      block: scrollBlock,
       behavior: shouldReduceMotion ? "auto" : "smooth",
     });
   });

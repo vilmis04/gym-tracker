@@ -10,4 +10,4 @@
 - `navigation/` — `usePathname()` without the locale
 - `sentry/` — Sentry options and PII scrubbing
 - `tags/` — `autoTag()` and its rule dictionary `rules.ts`, the `TagSlug` / `TagSource` enums, `tagSlugSchema`, and the form helpers `applyTagSuggestions()` / `addTag()` / `removeTag()`
-- `utils/` — `cn()`, `createThrottle()`, `normalizeSearchText()`
+- `utils/` — `cn()`, `createThrottle()`, `normalizeSearchText()`, `triggerHapticFeedback()` (a short `navigator.vibrate` where supported)

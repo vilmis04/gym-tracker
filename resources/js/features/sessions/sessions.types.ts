@@ -289,6 +289,8 @@ export interface SessionActionsMenuProps {
   triggerRef: RefObject<HTMLButtonElement | null>;
   /** The ⋯ button's name; defaults to "Session actions". */
   label?: string;
+  /** Read-only lines above the items (an exercise's machine and tags). */
+  details?: readonly string[];
 }
 
 /** What a member does to a session's status from its page. */

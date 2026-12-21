@@ -1,37 +1,57 @@
 import { Dumbbell, Plus } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 
+import { useCurrentUser } from "@/components/common/auth/account-context";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { useMediaQuery } from "@/components/ui/use-media-query";
 import { AddExercise } from "@/features/exercises/components/add-exercise";
 import { cn } from "@/lib/utils/cn";
 
+import { formatSetCount } from "../format-sets";
+import { DesktopExerciseLog } from "./desktop-exercise-log";
+import { ExerciseLogging } from "./exercise-logging";
 import { SessionExerciseItem } from "./session-exercise-item";
+import { SessionExerciseNav } from "./session-exercise-nav";
 import { useExerciseDrag } from "./use-exercise-drag";
 import { useSessionExercises } from "./use-session-exercises";
+import { useSetLog } from "./use-set-log";
+import { useSetSummary } from "./use-set-summary";
 
 import type { SessionExerciseListProps } from "../logging.types";
 
 /**
- * The session page's exercises (E08-T02, the Session mock-up): one card per
- * exercise in the session's order, one open at a time, and the **Add
- * exercise** bar fixed at the bottom on phones (above the bottom
- * navigation; from 1024 px it follows the list, where E08-T04's desktop
- * layout moves it into the exercise column). It opens AddExercise (the picker with "Recently used" and
- * **Create “…”**): picking an exercise adds it as the last card, opened and
- * scrolled to; one already in the session opens its card instead. Members
- * reorder with the card menu's **Move up / Move down** or, from 1024 px,
- * the drag handle, and remove from the menu. A read-only list (cancelled
- * or locked session) has none of these.
+ * The session page's exercises and their logging (E08-T02, E08-T04).
+ *
+ * - **Phones** (the Session mock-up): one card per exercise in the
+ *   session's order, one open at a time and scrolled so its Add set row
+ *   sits just above the **Add exercise** bar (fixed above the bottom
+ *   navigation, in the thumb's reach). A collapsed card shows the signed-in
+ *   user's own result; the open one logs for the participant chosen with
+ *   its chips (the signed-in user at first; the choice stays across cards).
+ * - **From 1024 px** ("Session · desktop"): the exercises on the left
+ *   (drag to reorder, **Add exercise** under them) and the chosen one's
+ *   participants side by side, each with their own Add set row.
+ *
+ * Sets change optimistically (`useSetLog`). **Add exercise** opens
+ * AddExercise: picking an exercise adds it last, opened; one already in the
+ * session opens its card. Members reorder and remove from the exercise's ⋯
+ * menu, which also holds its machine and tags. A read-only list (cancelled
+ * or locked session) shows what was logged, with no controls.
  */
 export function SessionExerciseList({
   sessionId,
   entries,
+  participants,
   canEdit,
 }: SessionExerciseListProps) {
   const translate = useTranslations("logging");
   const listRef = useRef<HTMLElement>(null);
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
+  const currentUserId = useCurrentUser()?.id ?? "";
+  const [selectedParticipantId, setSelectedParticipantId] =
+    useState(currentUserId);
   const {
     orderedEntries,
     exerciseIds,
@@ -44,10 +64,127 @@ export function SessionExerciseList({
     moveExerciseBy,
     removeExercise,
     announcement,
-  } = useSessionExercises({ sessionId, entries, listRef });
+  } = useSessionExercises({
+    sessionId,
+    entries,
+    listRef,
+    // Phones: the open card's bottom (Add set) right above the bar.
+    scrollBlock: isDesktop ? "nearest" : "end",
+  });
   const entryIds = orderedEntries.map(({ id }) => id);
   const { draggedId, getDragProps, getHandleProps, getDropIndicator } =
     useExerciseDrag({ entryIds, onMove: moveExercise });
+  const setLog = useSetLog({ entries });
+  const summarize = useSetSummary();
+  const count = orderedEntries.length;
+  const selectedIndex = Math.max(
+    0,
+    orderedEntries.findIndex(({ id }) => id === expandedId),
+  );
+  const selectedEntry = orderedEntries.at(selectedIndex);
+
+  const addExerciseControl = canEdit && (
+    <AddExercise
+      isInSession
+      excludeIds={exerciseIds}
+      onSelect={addExercise}
+      trigger={
+        <Button
+          variant={isDesktop ? "ghost" : "secondary"}
+          className={cn(
+            "w-full",
+            isDesktop && "justify-start px-3 font-normal text-muted-foreground",
+          )}
+          isLoading={isAdding}
+          loadingLabel={translate("addingExercise")}
+        >
+          <Plus
+            aria-hidden="true"
+            size={isDesktop ? 16 : 20}
+            strokeWidth={1.75}
+          />
+          {translate("addExercise")}
+        </Button>
+      }
+    />
+  );
+
+  const renderContent = () => {
+    if (count === 0) {
+      return (
+        <>
+          <EmptyState
+            icon={<Dumbbell aria-hidden="true" size={20} strokeWidth={1.5} />}
+            message={translate(canEdit ? "emptyList" : "emptyListReadOnly")}
+          />
+          {isDesktop && addExerciseControl}
+        </>
+      );
+    }
+    if (isDesktop && selectedEntry !== undefined) {
+      return (
+        <div className="flex items-start gap-10">
+          <SessionExerciseNav
+            entries={orderedEntries}
+            selectedId={selectedEntry.id}
+            onSelect={(entryId) => changeExpanded(entryId, true)}
+            getSummary={(entry) =>
+              formatSetCount(setLog.getSets(entry.id, currentUserId))
+            }
+            canEdit={canEdit}
+            getDragProps={getDragProps}
+            getHandleProps={getHandleProps}
+            getDropIndicator={getDropIndicator}
+            draggedId={draggedId}
+            setItemElement={setCardElement}
+            addExercise={addExerciseControl}
+          />
+          <DesktopExerciseLog
+            entry={selectedEntry}
+            index={selectedIndex}
+            count={count}
+            canEdit={canEdit}
+            onMove={(direction) => moveExerciseBy(selectedEntry.id, direction)}
+            onRemove={() => removeExercise(selectedEntry)}
+            participants={participants}
+            getSets={setLog.getSets}
+            setLog={setLog}
+          />
+        </div>
+      );
+    }
+    return (
+      <ul className="flex flex-col">
+        {orderedEntries.map((entry, index) => (
+          <SessionExerciseItem
+            key={entry.id}
+            entry={entry}
+            index={index}
+            count={count}
+            isExpanded={expandedId === entry.id}
+            onExpandedChange={(isExpanded) =>
+              changeExpanded(entry.id, isExpanded)
+            }
+            canEdit={canEdit}
+            onMove={(direction) => moveExerciseBy(entry.id, direction)}
+            onRemove={() => removeExercise(entry)}
+            summary={summarize(setLog.getSets(entry.id, currentUserId))}
+            cardRef={setCardElement(entry.id)}
+          >
+            <ExerciseLogging
+              entry={entry}
+              participants={participants}
+              selectedParticipantId={selectedParticipantId}
+              onSelectParticipant={setSelectedParticipantId}
+              getSets={setLog.getSets}
+              canEdit={canEdit}
+              setLog={setLog}
+            />
+          </SessionExerciseItem>
+        ))}
+      </ul>
+    );
+  };
 
   return (
     <section
@@ -55,61 +192,19 @@ export function SessionExerciseList({
       tabIndex={-1}
       aria-label={translate("exerciseList")}
       className={cn(
-        "flex max-w-2xl flex-col outline-none",
+        "flex flex-col outline-none",
+        isDesktop ? "max-w-none" : "max-w-2xl",
         // Room for the fixed Add exercise bar below the last card.
-        canEdit && "pb-20 lg:pb-0",
+        canEdit && !isDesktop && "pb-20",
       )}
     >
-      {orderedEntries.length === 0 ? (
-        <EmptyState
-          icon={<Dumbbell aria-hidden="true" size={20} strokeWidth={1.5} />}
-          message={translate(canEdit ? "emptyList" : "emptyListReadOnly")}
-        />
-      ) : (
-        <ul className="flex flex-col">
-          {orderedEntries.map((entry, index) => (
-            <SessionExerciseItem
-              key={entry.id}
-              entry={entry}
-              index={index}
-              count={orderedEntries.length}
-              isExpanded={expandedId === entry.id}
-              onExpandedChange={(isExpanded) =>
-                changeExpanded(entry.id, isExpanded)
-              }
-              canEdit={canEdit}
-              onMove={(direction) => moveExerciseBy(entry.id, direction)}
-              onRemove={() => removeExercise(entry)}
-              cardRef={setCardElement(entry.id)}
-              dragProps={getDragProps(entry.id)}
-              handleProps={getHandleProps(entry.id)}
-              dropIndicator={getDropIndicator(entry.id)}
-              isDragged={draggedId === entry.id}
-            />
-          ))}
-        </ul>
-      )}
+      {renderContent()}
       <p role="status" className="sr-only">
         {announcement}
       </p>
-      {canEdit && (
-        <div className="fixed inset-x-0 bottom-(--bottom-nav-inset) z-30 border-t border-border bg-background pt-3 pr-[max(1.25rem,env(safe-area-inset-right,0px))] pb-4.5 pl-[max(1.25rem,env(safe-area-inset-left,0px))] lg:static lg:mt-4 lg:border-t-0 lg:p-0">
-          <AddExercise
-            isInSession
-            excludeIds={exerciseIds}
-            onSelect={addExercise}
-            trigger={
-              <Button
-                variant="secondary"
-                className="w-full lg:w-auto"
-                isLoading={isAdding}
-                loadingLabel={translate("addingExercise")}
-              >
-                <Plus aria-hidden="true" size={20} strokeWidth={1.75} />
-                {translate("addExercise")}
-              </Button>
-            }
-          />
+      {canEdit && !isDesktop && (
+        <div className="fixed inset-x-0 bottom-(--bottom-nav-inset) z-30 border-t border-border bg-background pt-3 pr-[max(1.25rem,env(safe-area-inset-right,0px))] pb-4.5 pl-[max(1.25rem,env(safe-area-inset-left,0px))]">
+          {addExerciseControl}
         </div>
       )}
     </section>
