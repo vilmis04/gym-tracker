@@ -269,7 +269,8 @@
     "exerciseDeleteFailed": "Couldn’t delete the exercise. Try again.",
     "lastAttemptTitle": "My last attempt",
     "lastAttemptNone": "You haven’t done this exercise yet.",
-    "lastAttemptOn": "Last done on {date}"
+    "lastAttemptSummary": "{date} · {sets}",
+    "lastAttemptNote": "Note: {note}"
   },
   "logging": {
     "addSet": "Add set",

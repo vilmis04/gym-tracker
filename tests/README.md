@@ -25,6 +25,7 @@ tests/
                        session_management_test.go (session page: edit, start / complete / reopen / cancel, invite, remove, LOCKED),
                        session_logging_test.go (session exercises, sets and notes: members only, D2, acting user, renumbering, edit lock, checks, exercise_usage),
                        session_exercises_test.go (session page's exercise list: add / remove / move endpoints, loggedExercises prop, LOCKED / cancelled),
+                       last_attempts_test.go (last attempt endpoint: D6, participants only, 2-year load test with EXPLAIN),
                        home_test.go (Home: active session, Up next, pending counts matching their pages, onboarding),
                        app_test.go (locales, page head, preferences, channels, health, dev pages)
   helpers/             Vitest helpers: renderWithIntl(), stubInertiaPage() / createPage(), createTestUser()
@@ -45,7 +46,8 @@ tests/
 - Seeded data: `client.Seed("catalog")` adds the exercise catalog (tags, machines, exercises) for the test; other tests start with an empty catalog.
 - Tables of later epics: a test may create a stand-in in its own transaction (rolled back with it), as E06 did for `exercise_usage` until E08-T01 (now `recordExerciseUse` logs a real, dated set). A regular table, not a temporary one: Postgres won't let a temporary table reference a permanent one.
 - Logged data (sets, notes, session exercises) is written as an acting user: the actions set it; raw SQL in a test calls `actAs(t, client, &user)` first (`session_logging_test.go`), or the triggers refuse (`GS006`). The setting lasts until the test's transaction ends.
-- Load test: `TestExerciseSearchIsFastWithTenThousandExercises` seeds 10 000 exercises and checks the search's p95; `go test -short` skips it. Inside a test's transaction autovacuum can't run, so it flushes the GIN indexes' pending lists and analyzes the tables itself.
+- Load tests: `TestExerciseSearchIsFastWithTenThousandExercises` seeds 10 000 exercises and checks the search's p95; `TestLastAttemptsAreFastWithTwoYearsOfData` seeds 2 years of sessions for 10 users (`seedTwoYearsOfTraining`), checks the last attempt's p95 (< 50 ms) and logs the query's `EXPLAIN (ANALYZE, BUFFERS)` (`go test -run LastAttemptsAreFast -v ./tests/feature/`). `go test -short` skips both. Inside a test's transaction autovacuum can't run, so they flush the GIN indexes' pending lists and analyze the tables themselves.
+- Dated sessions: `startSessionAt` (`last_attempts_test.go`) moves a session's start (and completion) to a given time; `pastSession` logs sets and notes in a completed session dated so (`pastLog`).
 - Actions can be called directly with `client.Context()` (see `catalog_test.go`); their writes run as savepoints, so a rejected write (unique or foreign key violation) doesn't break the test's transaction.
 
 ## Unit and component tests

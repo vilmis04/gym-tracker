@@ -1,6 +1,8 @@
 package sessions
 
 import (
+	"strconv"
+
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -95,4 +97,43 @@ func MoveExercise(r *web.Request) *web.Response {
 	}
 
 	return result.OK(nil)
+}
+
+// LastAttempts answers the last attempt (E08-T03, D6) of each accepted
+// participant of {session} at each of its exercises, or at ?exercise=, for a
+// member: [{exerciseId, participants: [{userId, lastAttempt}]}], lastAttempt
+// null for someone who never did it. ?user= keeps those participants;
+// anyone else asked for is left out. A malformed ?exercise= or ?user= is
+// VALIDATION (not dropped, which would widen the answer).
+func LastAttempts(r *web.Request) *web.Response {
+	sessionID, err := uuid.Parse(r.PathValue("session"))
+	if err != nil {
+		return result.Fail(result.NotFound)
+	}
+	query := r.URL.Query()
+	filter := actions.LastAttemptsFilter{}
+	if exercise := query.Get("exercise"); exercise != "" {
+		exerciseID, err := uuid.Parse(exercise)
+		if err != nil {
+			return result.Fail(result.Validation)
+		}
+		filter.ExerciseID = &exerciseID
+	}
+	if users, isFiltered := query["user"]; isFiltered {
+		filter.ParticipantIDs = make([]int64, 0, len(users))
+		for _, user := range users {
+			participantID, err := strconv.ParseInt(user, 10, 64)
+			if err != nil {
+				return result.Fail(result.Validation)
+			}
+			filter.ParticipantIDs = append(filter.ParticipantIDs, participantID)
+		}
+	}
+
+	attempts, err := actions.ViewSessionLastAttempts(r, models.CurrentUser(r).ID, sessionID, filter)
+	if err != nil {
+		return respond.Error(err)
+	}
+
+	return result.OK(attempts)
 }

@@ -7,8 +7,9 @@ import { useDisplayTimeZone } from "./use-display-time-zone";
 import type { FormatPresets } from "./format.types";
 
 /**
- * Formatting presets for client components (E03-T03): `weight`, `date`,
- * `dateTime`, `weekdayTime`, `time`, `shortWeekday`, `dayOfMonth`,
+ * Formatting presets for client components (E03-T03): `weight`,
+ * `weightValue`, `date`, `dateTime`, `weekdayTime`, `time`, `shortWeekday`,
+ * `dayOfMonth`, `recentDate`,
  * `relative`, `duration` in the active locale.
  *
  * ```tsx

@@ -64,12 +64,12 @@ func actAs(t *testing.T, client *laraveltest.Client, user *models.User) {
 }
 
 // insertSet writes a set with raw SQL, as a client bypassing the actions
-// would, sending its own recorded_by.
+// would, sending its own recorded_by (and a wrong session and exercise).
 func insertSet(client *laraveltest.Client, sessionExercise models.SessionExercise, participant, recordedBy models.User) error {
 	_, err := db.Exec(client.Context(), `
-		insert into session_sets (id, session_exercise_id, session_id, user_id, set_number, weight_kg, reps, recorded_by)
-		values (?, ?, ?, ?, 7, 50, 5, ?)`,
-		uuid.New(), sessionExercise.ID, uuid.New(), participant.ID, recordedBy.ID)
+		insert into session_sets (id, session_exercise_id, session_id, exercise_id, user_id, set_number, weight_kg, reps, recorded_by)
+		values (?, ?, ?, ?, ?, 7, 50, 5, ?)`,
+		uuid.New(), sessionExercise.ID, uuid.New(), uuid.New(), participant.ID, recordedBy.ID)
 
 	return err
 }
@@ -235,6 +235,7 @@ func TestWhoRecordedADataRowIsAlwaysTheActingUser(t *testing.T) {
 	}
 	client.AssertDatabaseHas("session_sets", db.Values{
 		"user_id": ruta.ID, "recorded_by": ruta.ID, "session_id": logging.session.ID, "set_number": 1,
+		"exercise_id": logging.exercise.ExerciseID,
 	})
 	_, err := db.Exec(ctx, "update session_sets set recorded_by = ?, reps = 6 where user_id = ?", jonas.ID, ruta.ID)
 	if err != nil {
@@ -242,6 +243,8 @@ func TestWhoRecordedADataRowIsAlwaysTheActingUser(t *testing.T) {
 	}
 	client.AssertDatabaseHas("session_sets", db.Values{"user_id": ruta.ID, "recorded_by": ruta.ID, "reps": 6})
 	_, err = db.Exec(ctx, "update session_sets set set_number = 2 where user_id = ?", ruta.ID)
+	assertSQLState(t, err, "GS007")
+	_, err = db.Exec(ctx, "update session_sets set exercise_id = ? where user_id = ?", uuid.New(), ruta.ID)
 	assertSQLState(t, err, "GS007")
 	_, err = db.Exec(ctx, `insert into session_exercise_notes (session_exercise_id, session_id, user_id, note, updated_by)
 		values (?, ?, ?, 'Seat 4', ?)`, logging.exercise.ID, uuid.New(), ruta.ID, jonas.ID)

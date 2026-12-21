@@ -86,7 +86,8 @@ func assertFinds(t *testing.T, rows []exerciseRow, displayName string) exerciseR
 }
 
 // recordExerciseUse logs a set of the exercise for user, in a session of
-// their own, dated usedAt: exercise_usage is the logged sets (E08-T01).
+// their own started at usedAt, dated usedAt: exercise_usage is the logged
+// sets (E08-T01), the last attempt the session (E08-T03).
 func recordExerciseUse(t *testing.T, client *laraveltest.Client, user models.User, exerciseID uuid.UUID, usedAt time.Time) {
 	t.Helper()
 
@@ -96,6 +97,7 @@ func recordExerciseUse(t *testing.T, client *laraveltest.Client, user models.Use
 	if _, err := db.Exec(client.Context(), "update session_sets set created_at = ? where id = ?", usedAt.UTC(), set.ID); err != nil {
 		t.Fatal(err)
 	}
+	startSessionAt(t, client, session, usedAt)
 }
 
 func TestSearchFindsExercisesInBothLanguages(t *testing.T) {

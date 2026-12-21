@@ -21,6 +21,32 @@ export interface SessionLogSet {
   updatedAt: string;
 }
 
+/** What a set holds, logged or from a last attempt. */
+export interface SetValues {
+  /** Decimal string with two decimals, e.g. "57.50". */
+  weightKg: string;
+  reps: number;
+}
+
+/** A set of a last attempt (actions.LastAttemptSet in Go). */
+export interface LastAttemptSet extends SetValues {
+  setNumber: number;
+}
+
+/**
+ * What someone lifted the last time they did an exercise (D6,
+ * actions.LastAttempt in Go): their sets in their latest other session with
+ * any, and their note there.
+ */
+export interface LastAttempt {
+  sessionId: string;
+  /** When the session started, else was scheduled (ISO 8601, UTC). */
+  sessionDate: string;
+  /** By set number. */
+  sets: readonly LastAttemptSet[];
+  note: string | null;
+}
+
 /** A member's note on an exercise (actions.SessionLogNote in Go). */
 export interface SessionLogNote {
   userId: string;

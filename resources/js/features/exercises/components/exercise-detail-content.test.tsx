@@ -131,15 +131,61 @@ describe("ExerciseDetailContent", () => {
     expect(screen.queryByRole("button", { name: "Pervadinti" })).toBeNull();
   });
 
-  it("shows the user's last attempt", () => {
+  it.each([
+    {
+      locale: "en",
+      name: "My last attempt",
+      summary: "December 10 · 60×8, 60×8, 57.5×7",
+      note: "Note: Seat 4",
+    },
+    {
+      locale: "lt",
+      name: "Mano paskutinis kartas",
+      summary: "gruodžio 10 d. · 60×8, 60×8, 57,5×7",
+      note: "Pastaba: Seat 4",
+    },
+  ] as const)(
+    "shows the user's last attempt with its sets and note in $locale",
+    ({ locale, name, summary, note }) => {
+      vi.setSystemTime(new Date("2026-12-21T12:00:00Z"));
+      renderContent(
+        {
+          exercise: SEEDED_SQUAT,
+          lastAttempt: {
+            sessionId: "5f0c5a52-8a0b-4c5e-9d55-0a1b2c3d4e5f",
+            sessionDate: "2026-12-10T18:30:00Z",
+            sets: [
+              { setNumber: 1, weightKg: "60.00", reps: 8 },
+              { setNumber: 2, weightKg: "60.00", reps: 8 },
+              { setNumber: 3, weightKg: "57.50", reps: 7 },
+            ],
+            note: "Seat 4",
+          },
+        },
+        locale,
+      );
+
+      const region = screen.getByRole("region", { name });
+      expect(within(region).getByText(summary)).toBeVisible();
+      expect(within(region).getByText(note)).toBeVisible();
+    },
+  );
+
+  it("shows a last attempt of another year with its year and no note", () => {
+    vi.setSystemTime(new Date("2026-12-21T12:00:00Z"));
     renderContent({
       exercise: SEEDED_SQUAT,
-      lastAttempt: { usedAt: "2026-12-10T18:30:00Z" },
+      lastAttempt: {
+        sessionId: "5f0c5a52-8a0b-4c5e-9d55-0a1b2c3d4e5f",
+        sessionDate: "2025-12-30T18:30:00Z",
+        sets: [{ setNumber: 1, weightKg: "100.00", reps: 3 }],
+        note: null,
+      },
     });
 
     expect(
       screen.getByRole("region", { name: "My last attempt" }),
-    ).toHaveTextContent("Last done on December 10, 2026");
+    ).toHaveTextContent(/^My last attemptDecember 30, 2025 · 100×3$/);
   });
 
   it("lets the creator delete an unused exercise after confirming", async () => {

@@ -36,14 +36,24 @@ export function createFormatPresets({
     });
   };
 
+  const formatRecentDate = (value: Date | number) => {
+    const isThisYear =
+      formatter.dateTime(value, "year") === formatter.dateTime(now, "year");
+    return isThisYear
+      ? formatter.dateTime(value, "monthDay")
+      : formatter.dateTime(value, "date");
+  };
+
   return {
     weight: (kilograms) => formatter.number(kilograms, "weight"),
+    weightValue: (kilograms) => formatter.number(kilograms, "weightValue"),
     date: (value) => formatter.dateTime(value, "date"),
     dateTime: (value) => formatter.dateTime(value, "dateTime"),
     weekdayTime: (value) => formatter.dateTime(value, "weekdayTime"),
     time: (value) => formatter.dateTime(value, "time"),
     shortWeekday: (value) => formatter.dateTime(value, "shortWeekday"),
     dayOfMonth: (value) => formatter.dateTime(value, "dayOfMonth"),
+    recentDate: formatRecentDate,
     relative: (value) => formatter.relativeTime(value, now),
     duration: formatDuration,
   };

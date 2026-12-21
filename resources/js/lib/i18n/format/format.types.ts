@@ -9,6 +9,8 @@ import type { createTranslator, Messages } from "use-intl";
 export type FormatPresets = {
   /** Kilograms: "57,5 kg" (lt) / "57.5 kg" (en). */
   weight: (kilograms: number) => string;
+  /** Kilograms without the unit or grouping: "1250,5" (lt) / "1250.5" (en). */
+  weightValue: (kilograms: number) => string;
   /** "2026 m. lapkričio 17 d." / "November 17, 2026". */
   date: (value: Date | number) => string;
   /** "2026 m. lapkričio 17 d. 07:30" / "November 17, 2026 at 07:30". */
@@ -21,6 +23,11 @@ export type FormatPresets = {
   shortWeekday: (value: Date | number) => string;
   /** "17". */
   dayOfMonth: (value: Date | number) => string;
+  /**
+   * The day and month in the current year ("gruodžio 10 d." / "December
+   * 10"), the whole date in another (as `date`).
+   */
+  recentDate: (value: Date | number) => string;
   /** Relative to now, in the best-fitting unit: "prieš 2 dienas" / "2 days ago". */
   relative: (value: Date | number) => string;
   /** Rounded to whole minutes: "1 val. 15 min." / "1 h 15 min", "42 min". */

@@ -27,6 +27,8 @@ describe("createFormatPresets", () => {
     {
       locale: "lt",
       weights: ["57,5 kg", "100 kg", "82,25 kg", "0,33 kg", "1 250,5 kg"],
+      weightValues: ["57,5", "100", "82,25", "0,33", "1250,5"],
+      recentDates: ["lapkričio 17 d.", "2025 m. gruodžio 10 d."],
       date: "2026 m. lapkričio 17 d.",
       dateTime: "2026 m. lapkričio 17 d. 07:30",
       dateTimeInNewYork: "2026 m. lapkričio 17 d. 00:30",
@@ -44,6 +46,8 @@ describe("createFormatPresets", () => {
     {
       locale: "en",
       weights: ["57.5 kg", "100 kg", "82.25 kg", "0.33 kg", "1,250.5 kg"],
+      weightValues: ["57.5", "100", "82.25", "0.33", "1250.5"],
+      recentDates: ["November 17", "December 10, 2025"],
       date: "November 17, 2026",
       dateTime: "November 17, 2026 at 07:30",
       dateTimeInNewYork: "November 17, 2026 at 00:30",
@@ -63,6 +67,8 @@ describe("createFormatPresets", () => {
     ({
       locale,
       weights,
+      weightValues,
+      recentDates,
       date,
       dateTime,
       dateTimeInNewYork,
@@ -79,6 +85,18 @@ describe("createFormatPresets", () => {
             format.weight(kilograms),
           ),
         ).toEqual(weights);
+        expect(
+          [57.5, 100, 82.25, 0.333, 1250.5].map((kilograms) =>
+            format.weightValue(kilograms),
+          ),
+        ).toEqual(weightValues);
+      });
+
+      it("formats recent dates without the year, older ones with it", () => {
+        expect([
+          format.recentDate(SESSION_START),
+          format.recentDate(new Date("2025-12-10T17:00:00Z")),
+        ]).toEqual(recentDates);
       });
 
       it("formats dates and date-times in the given time zone", () => {

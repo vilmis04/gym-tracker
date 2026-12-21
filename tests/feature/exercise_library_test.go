@@ -199,7 +199,12 @@ func TestTheExercisePageShowsTheExerciseAndTheLastAttempt(t *testing.T) {
 	recordExerciseUse(t, client, ruta, squat, lastTime.Add(-7*24*time.Hour))
 	recordExerciseUse(t, client, ruta, squat, lastTime)
 
-	client.ActingAs(&ruta).Get(path).AssertProp("isUsed", true).AssertProp("lastAttempt.usedAt", lastTime)
+	// The last attempt is the latest session's sets (D6, E08-T03).
+	client.ActingAs(&ruta).Get(path).
+		AssertProp("isUsed", true).
+		AssertProp("lastAttempt.sessionDate", lastTime).
+		AssertProp("lastAttempt.sets", []any{map[string]any{"setNumber": float64(1), "weightKg": "20.00", "reps": float64(10)}}).
+		AssertProp("lastAttempt.note", nil)
 	// Someone else's use blocks deleting, but isn't their attempt.
 	client.ActingAs(&jonas).Get(path).AssertProp("isUsed", true).AssertProp("lastAttempt", nil)
 
