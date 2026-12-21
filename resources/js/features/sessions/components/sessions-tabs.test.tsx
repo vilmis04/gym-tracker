@@ -1,18 +1,28 @@
 import { usePage } from "@inertiajs/react";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { showToast } from "@/components/ui/toast";
 import type { Locale } from "@/lib/i18n/i18n.types";
+import type { Result } from "@/lib/result";
 import SessionsPage from "@/pages/Sessions";
 import { createPage, stubInertiaPage } from "@tests/helpers/inertia-page";
 import { renderWithIntl } from "@tests/helpers/render-with-intl";
+
+import { answerSessionInvitation } from "../session-actions";
 
 import type {
   SessionListItem,
   SessionsPageProps,
   SessionsTab,
 } from "../sessions.types";
+
+vi.mock("../session-actions", () => ({ answerSessionInvitation: vi.fn() }));
+vi.mock(import("@/components/ui/toast"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  showToast: vi.fn(),
+}));
 
 // Friday 18 December 2026, 12:00 in Vilnius (UTC+2).
 const NOW = new Date("2026-12-18T10:00:00Z");
@@ -195,18 +205,105 @@ describe("SessionsPage", () => {
     expect(screen.getByRole("tab", { name: "Invitations" })).toBeVisible();
   });
 
-  it("lists invitations with who invited and Respond", () => {
+  it("lists invitations with who invited, Decline and Accept beside the link", () => {
     renderPage({ tab: "invitations" });
 
-    const rows = within(
-      screen.getByRole("list", { name: "Session invitations" }),
-    ).getAllByRole("link");
+    const list = screen.getByRole("list", { name: "Session invitations" });
+    const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
-    expect(visibleText(rows[0])).toBe(
-      "Mon 21 Upper body 18:00 · Jonas invited you Respond",
+    const link = within(rows[0] ?? list).getByRole("link");
+    expect(visibleText(link)).toBe(
+      "Mon 21 Upper body 18:00 · Jonas invited you",
     );
-    expect(rows[0]).toHaveAttribute("href", `/en/sessions/${INVITATION.id}`);
+    expect(link).toHaveAttribute("href", `/en/sessions/${INVITATION.id}`);
+    // Beside the link, never inside it.
+    expect(within(link).queryByRole("button")).not.toBeInTheDocument();
+    expect(
+      within(rows[0] ?? list).getByRole("button", {
+        name: "Decline invitation to Upper body",
+      }),
+    ).toHaveTextContent("Decline");
+    expect(
+      within(rows[0] ?? list).getByRole("button", {
+        name: "Accept invitation to Upper body",
+      }),
+    ).toHaveTextContent("Accept");
   });
+
+  it("names the answer buttons in Lithuanian", () => {
+    renderPage({ locale: "lt", tab: "invitations" });
+
+    expect(
+      screen.getByRole("button", { name: "Priimti kvietimą: Upper body" }),
+    ).toHaveTextContent("Priimti");
+    expect(
+      screen.getByRole("button", { name: "Atmesti kvietimą: Upper body" }),
+    ).toHaveTextContent("Atmesti");
+  });
+
+  it.each([
+    { answer: "accept", button: "Accept", toast: "You joined Upper body." },
+    { answer: "decline", button: "Decline", toast: "Invitation declined." },
+  ] as const)(
+    "takes the row away at once on $answer, then reloads the lists",
+    async ({ answer, button, toast }) => {
+      const user = userEvent.setup();
+      const respond = deferAnswer();
+      const { reload } = renderPage({ tab: "invitations" });
+
+      await user.click(
+        screen.getByRole("button", {
+          name: `${button} invitation to Upper body`,
+        }),
+      );
+
+      expect(answerSessionInvitation).toHaveBeenCalledWith({
+        sessionId: INVITATION.id,
+        answer,
+      });
+      expect(screen.queryByText("Upper body")).not.toBeInTheDocument();
+      // The count follows the list.
+      expect(
+        screen.getByRole("tab", { name: "Invitations · 1" }),
+      ).toBeVisible();
+      // Focus doesn't fall back to the page when the row goes away.
+      expect(screen.getByRole("tabpanel")).toHaveFocus();
+      respond({ ok: true, data: undefined });
+      await waitFor(() => expect(showToast).toHaveBeenCalledWith(toast));
+      expect(reload).toHaveBeenCalledWith(
+        expect.objectContaining({ only: ["upcoming", "invitations"] }),
+      );
+    },
+  );
+
+  it.each([
+    {
+      error: "CONFLICT",
+      toast: "This session has already ended or was cancelled.",
+    },
+    { error: "NOT_FOUND", toast: "This invitation is no longer open." },
+    { error: "UNKNOWN", toast: "Something went wrong. Please try again." },
+  ] as const)(
+    "brings the row back with a toast on $error",
+    async ({ error, toast }) => {
+      const user = userEvent.setup();
+      vi.mocked(answerSessionInvitation).mockResolvedValue({
+        ok: false,
+        error,
+      });
+      renderPage({ tab: "invitations" });
+
+      await user.click(
+        screen.getByRole("button", { name: "Accept invitation to Upper body" }),
+      );
+
+      await waitFor(() => expect(showToast).toHaveBeenCalledWith(toast));
+      expect(screen.getByText("Upper body")).toBeVisible();
+      expect(
+        screen.getByRole("tab", { name: "Invitations · 2" }),
+      ).toBeVisible();
+    },
+  );
 
   it("lists history newest first, cancelled sessions muted", () => {
     renderPage({ tab: "history", history: [COMPLETED, CANCELLED] });
@@ -314,6 +411,17 @@ describe("SessionsPage", () => {
     },
   );
 });
+
+/** An answer that arrives when the test says so. */
+const deferAnswer = () => {
+  let resolveAnswer = (_result: Result<undefined>) => {};
+  vi.mocked(answerSessionInvitation).mockReturnValue(
+    new Promise((resolve) => {
+      resolveAnswer = resolve;
+    }),
+  );
+  return (result: Result<undefined>) => resolveAnswer(result);
+};
 
 /** A row's text as seen: without the screen-reader-only parts. */
 const visibleText = (element: HTMLElement | undefined) => {

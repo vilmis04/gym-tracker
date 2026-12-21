@@ -21,6 +21,7 @@ tests/
                        sessions_test.go (gym session lifecycle, visibility, invitations, owner rules, buddy removal),
                        session_form_test.go (new session form and endpoint, session page, last trained together),
                        session_lists_test.go (Sessions page: Upcoming, Invitations and their count, History pages),
+                       session_invitations_test.go (accept / decline / leave endpoints, who sees which participants),
                        app_test.go (locales, page head, preferences, channels, health, dev pages)
   helpers/             Vitest helpers: renderWithIntl(), stubInertiaPage() / createPage(), createTestUser()
   setup/unit.ts        Vitest setup: jest-dom, an Inertia mock, browser APIs jsdom lacks

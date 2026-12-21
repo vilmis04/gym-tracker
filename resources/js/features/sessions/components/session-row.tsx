@@ -14,12 +14,14 @@ import type { SessionRowProps } from "../sessions.types";
  * mock-up, not a card: the day (48 px column: short weekday or "Today" over
  * the day of the month), the title, one muted line and a trailing label,
  * all one link to the session's page. The day column is hidden from screen
- * readers, which hear the long date instead.
+ * readers, which hear the long date instead. `children` (the Invitations
+ * tab's Accept / Decline) go below the link, aligned with the title, never
+ * inside it.
  *
  * Rows are cheap to keep (`content-visibility: auto`), so a long History
  * scrolls smoothly without a virtualized list.
  */
-export function SessionRow({ session, tab }: SessionRowProps) {
+export function SessionRow({ session, tab, children }: SessionRowProps) {
   const locale = useLocale();
   const getRowText = useSessionRowText();
   const { dayLabel, dayOfMonth, fullDate, title, details, label, isMuted } =
@@ -74,6 +76,7 @@ export function SessionRow({ session, tab }: SessionRowProps) {
           </span>
         )}
       </Link>
+      {children}
     </li>
   );
 }

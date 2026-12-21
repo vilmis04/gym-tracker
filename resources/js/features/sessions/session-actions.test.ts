@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createSession } from "./session-actions";
+import {
+  answerSessionInvitation,
+  createSession,
+  leaveSession,
+} from "./session-actions";
 
 import type { SessionFormValues } from "./sessions.types";
 
@@ -75,5 +79,54 @@ describe("createSession", () => {
       ok: false,
       error: "FORBIDDEN",
     });
+  });
+});
+
+describe.each([
+  {
+    name: "accept",
+    send: () =>
+      answerSessionInvitation({ sessionId: SESSION_ID, answer: "accept" }),
+    sendWithBadId: () =>
+      answerSessionInvitation({ sessionId: "not-an-id", answer: "accept" }),
+  },
+  {
+    name: "decline",
+    send: () =>
+      answerSessionInvitation({ sessionId: SESSION_ID, answer: "decline" }),
+    sendWithBadId: () =>
+      answerSessionInvitation({ sessionId: "../1", answer: "decline" }),
+  },
+  {
+    name: "leave",
+    send: () => leaveSession({ sessionId: SESSION_ID }),
+    sendWithBadId: () => leaveSession({ sessionId: "" }),
+  },
+])("the $name endpoint", ({ name, send, sendWithBadId }) => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("posts to the session's path", async () => {
+    respondWith({ ok: true, data: null });
+
+    expect(await send()).toEqual({ ok: true, data: undefined });
+    expect(fetch).toHaveBeenCalledWith(
+      `/actions/sessions/${SESSION_ID}/${name}`,
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it("passes the server's error code on", async () => {
+    respondWith({ ok: false, error: "CONFLICT" }, 409);
+    expect(await send()).toEqual({ ok: false, error: "CONFLICT" });
+  });
+
+  it("sends nothing for something that isn't a session id", async () => {
+    expect(await sendWithBadId()).toEqual({ ok: false, error: "NOT_FOUND" });
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

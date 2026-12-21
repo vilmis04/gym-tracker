@@ -18,7 +18,8 @@ import type {
  *
  * - Upcoming: "07:30 · with Jonas and Ona" (or "solo"), "· 2 invited" while
  *   invitations are unanswered; an active session is labelled **Continue**.
- * - Invitations: "07:30 · Jonas invited you", labelled **Respond**.
+ * - Invitations: "07:30 · Jonas invited you", no label: **Decline** /
+ *   **Accept** sit beside the row (E07-T04).
  * - History: "18:05 · with Jonas" (exercises and PR counts come with
  *   E08 / E09); a cancelled session is muted and labelled "Cancelled".
  *
@@ -73,9 +74,7 @@ export function useSessionRowText(): (
     };
 
     const getLabel = (session: SessionListItem, tab: SessionsTab) => {
-      if (tab === "invitations") {
-        return { text: translate("respond"), isAction: true };
-      }
+      if (tab === "invitations") return null;
       if (session.status === "active") {
         return { text: translate("continue"), isAction: true };
       }

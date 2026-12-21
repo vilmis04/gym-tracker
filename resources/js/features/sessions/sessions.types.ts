@@ -1,6 +1,7 @@
 import type { Buddy, BuddyUser } from "@/features/buddies/buddies.types";
 
 import type { sessionFormSchema, sessionStatusSchema } from "./schemas";
+import type { ReactNode, RefObject } from "react";
 import type { z } from "zod";
 
 /** `planned → active | cancelled`, `active → completed | cancelled`, … */
@@ -15,6 +16,18 @@ export type SessionFormValues = z.input<typeof sessionFormSchema>;
 
 export interface CreatedSession {
   id: string;
+}
+
+/** The session an endpoint changes the signed-in user's place in. */
+export interface SessionActionInput {
+  sessionId: string;
+}
+
+/** How an invitee answers. */
+export type InvitationAnswer = "accept" | "decline";
+
+export interface SessionInvitationAnswerInput extends SessionActionInput {
+  answer: InvitationAnswer;
 }
 
 /** A session's title and time: enough for its generated title. */
@@ -61,9 +74,15 @@ export interface SessionNewPageProps {
 }
 
 export interface SessionPageProps {
+  /** Non-owners get only the participants who are in or still invited. */
   session: SessionDetails;
   /** Whether the signed-in user owns it (the owner actions of E07-T05). */
   isOwner: boolean;
+  /**
+   * The signed-in user's own status: `invited` sees a read-only preview
+   * with Accept / Decline, `accepted` is a member.
+   */
+  inviteStatus: Extract<InviteStatus, "invited" | "accepted">;
 }
 
 export interface SessionTitles {
@@ -163,6 +182,8 @@ export interface SessionRowText {
 export interface SessionListProps {
   tab: Exclude<SessionsTab, "history">;
   sessions: readonly SessionListItem[];
+  /** Invitations only: Accept / Decline beside each row. */
+  onAnswer?: (session: SessionListItem, answer: InvitationAnswer) => void;
 }
 
 export interface SessionHistoryListProps {
@@ -173,4 +194,47 @@ export interface SessionRowProps {
   session: SessionListItem;
   /** The list it's in, which decides its details and trailing label. */
   tab: SessionsTab;
+  /** Buttons beside the row's link (never inside it). */
+  children?: ReactNode;
+}
+
+export interface InvitationAnswerButtonsProps {
+  /** The session's title, which names the buttons for screen readers. */
+  title: string;
+  onAnswer: (answer: InvitationAnswer) => void;
+  /** The answer being sent, whose button shows a spinner. */
+  pendingAnswer?: InvitationAnswer | null;
+  className?: string;
+}
+
+export interface InvitationBannerProps {
+  /** Who invited the user: the session's owner. */
+  inviter: BuddyUser;
+  title: string;
+  onAnswer: (answer: InvitationAnswer) => void;
+  pendingAnswer: InvitationAnswer | null;
+}
+
+export interface SessionActionsMenuProps {
+  title: string;
+  /** Leave session: accepted participants who don't own the session. */
+  canLeave: boolean;
+  onLeave: () => void;
+}
+
+export interface SessionParticipationOptions {
+  sessionId: string;
+  /** The session's title, for the toasts. */
+  title: string;
+  /** Gets focus once an accepted invitation's banner is gone. */
+  contentRef: RefObject<HTMLElement | null>;
+}
+
+export interface LeaveSessionDialogProps {
+  title: string;
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
+  onConfirmed: () => void;
+  /** Gets focus back when the dialog is cancelled. */
+  returnFocusRef: RefObject<HTMLButtonElement | null>;
 }

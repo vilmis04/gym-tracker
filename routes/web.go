@@ -100,6 +100,10 @@ func actions(route *routing.Router) {
 	route.Get("/tags", exercises.Tags)
 
 	route.Post("/sessions", sessions.Store)
+	session := route.Prefix("/sessions/{session}").Where("session", routing.UUID)
+	session.Post("/accept", sessions.Accept)
+	session.Post("/decline", sessions.Decline)
+	session.Post("/leave", sessions.Leave)
 
 	route.Get("/machines/search", machines.Search)
 	route.Get("/machines/suggestions", machines.Suggestions)
