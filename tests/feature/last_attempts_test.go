@@ -384,3 +384,41 @@ func execStatements(t *testing.T, client *laraveltest.Client, statements ...stri
 		}
 	}
 }
+
+func TestALastAttemptOpensOnlySessionsTheReaderIsIn(t *testing.T) {
+	client := tests.New(t)
+	logging := startLoggingSession(t, client)
+	jonas, ruta := logging.jonas, logging.ruta
+	squat := logging.exercise.ExerciseID
+	weekAgo := time.Now().UTC().Add(-7 * 24 * time.Hour)
+	jonasAlone := pastSession(t, client, jonas, nil, squat, weekAgo, pastLog{
+		sets: map[*models.User][]string{&jonas: {"60×8"}},
+	})
+	rutaAlone := pastSession(t, client, ruta, nil, squat, weekAgo, pastLog{
+		sets: map[*models.User][]string{&ruta: {"40×10"}},
+	})
+
+	describeOpenable := func(reader models.User) []string {
+		var described []string
+		for _, participant := range readLastAttempts(t, client, reader, logging.session, nil)[0].Participants {
+			described = append(described, participant.LastAttempt.SessionID.String()+":"+strconv.FormatBool(participant.CanOpenSession))
+		}
+		return described
+	}
+	// Participants by id: Jonas, then Rūta. Each opens only their own.
+	if got, want := describeOpenable(jonas), []string{jonasAlone.ID.String() + ":true", rutaAlone.ID.String() + ":false"}; !slices.Equal(got, want) {
+		t.Errorf("Jonas reads %v, want %v", got, want)
+	}
+	if got, want := describeOpenable(ruta), []string{jonasAlone.ID.String() + ":false", rutaAlone.ID.String() + ":true"}; !slices.Equal(got, want) {
+		t.Errorf("Rūta reads %v, want %v", got, want)
+	}
+
+	// No last attempt: nothing to open.
+	other := createExercise(t, client, jonas, "Hack squat", nil)
+	addSessionExercise(t, client, jonas, logging.session, other.ID)
+	for _, participant := range readLastAttempts(t, client, jonas, logging.session, url.Values{"exercise": {other.ID.String()}})[0].Participants {
+		if participant.LastAttempt != nil || participant.CanOpenSession {
+			t.Errorf("a first time answers %+v", participant)
+		}
+	}
+}

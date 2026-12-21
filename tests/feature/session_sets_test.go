@@ -197,3 +197,68 @@ func TestSetsDoNotChangeOnceCancelled(t *testing.T) {
 	updateSetOverHTTP(client, cancelled.ruta, cancelledSet.ID.String(), "65", 8).AssertStatus(409).AssertJSONPath("error", "CONFLICT")
 	deleteSetOverHTTP(client, cancelled.ruta, cancelledSet.ID.String()).AssertStatus(409).AssertJSONPath("error", "CONFLICT")
 }
+
+// logSetsOverHTTP is POST /actions/session-exercises/{id}/sets/batch.
+func logSetsOverHTTP(client *laraveltest.Client, user models.User, sessionExerciseID uuid.UUID, participant models.User, sets []map[string]any) *webtest.Response {
+	return client.ActingAs(&user).PostJSON(sessionExercisePath(sessionExerciseID, "/sets/batch"), map[string]any{
+		"participantId": formatUserID(participant),
+		"sets":          sets,
+	})
+}
+
+// batchSet is one set of a batch, with a new client id.
+func batchSet(weightKg string, reps int) map[string]any {
+	return map[string]any{"id": uuid.New().String(), "weightKg": weightKg, "reps": reps}
+}
+
+func TestCopyingSetsLogsThemInOrderOnce(t *testing.T) {
+	client := tests.New(t)
+	logging := startLoggingSession(t, client)
+	jonas, ruta := logging.jonas, logging.ruta
+	jonasID := formatUserID(jonas)
+	logSet(t, client, jonas, logging.exercise, jonas, "50", 10)
+
+	// Rūta copies Jonas's last attempt for him: after his set, in order.
+	copied := []map[string]any{batchSet("60", 8), batchSet("60", 8), batchSet("57.5", 7)}
+	answered := logSetsOverHTTP(client, ruta, logging.exercise.ID, jonas, copied).AssertOK().JSON[struct {
+		Data []actions.SessionLogSet `json:"data"`
+	}]().Data
+	if len(answered) != 3 || answered[0].ID.String() != copied[0]["id"] || answered[2].SetNumber != 4 || *answered[2].RecordedBy != formatUserID(ruta) {
+		t.Fatalf("the copied sets are %+v", answered)
+	}
+	want := []string{jonasID + ":1:50.00×10", jonasID + ":2:60.00×8", jonasID + ":3:60.00×8", jonasID + ":4:57.50×7"}
+	if got := pageSets(t, client, jonas, logging.session); !slices.Equal(got, want) {
+		t.Fatalf("the page shows %v, want %v", got, want)
+	}
+
+	// Sending them again (Retry) logs nothing twice.
+	logSetsOverHTTP(client, ruta, logging.exercise.ID, jonas, copied).AssertOK()
+	// One taken id refuses the whole batch: nothing of it is logged.
+	taken := []map[string]any{batchSet("70", 5), {"id": copied[0]["id"], "weightKg": "60", "reps": 8}}
+	logSetsOverHTTP(client, jonas, logging.exercise.ID, ruta, taken).AssertStatus(409).AssertJSONPath("error", "CONFLICT")
+	if got := pageSets(t, client, jonas, logging.session); !slices.Equal(got, want) {
+		t.Fatalf("after a resend and a refused batch the page shows %v, want %v", got, want)
+	}
+	// The copies are sets like any other: editable.
+	answeredSet(updateSetOverHTTP(client, jonas, answered[2].ID.String(), "60", 6))
+
+	tooMany := make([]map[string]any, 51)
+	for index := range tooMany {
+		tooMany[index] = batchSet("60", 8)
+	}
+	duplicate := batchSet("60", 8)
+	invalid := [][]map[string]any{
+		{},
+		tooMany,
+		{duplicate, duplicate},
+		{{"id": "set-1", "weightKg": "60", "reps": 8}},
+		{{"weightKg": "60", "reps": 8}},
+		{batchSet("60.125", 8)},
+		{batchSet("60", 0)},
+	}
+	for _, sets := range invalid {
+		logSetsOverHTTP(client, jonas, logging.exercise.ID, jonas, sets).AssertStatus(422).AssertJSONPath("error", "VALIDATION")
+	}
+	logSetsOverHTTP(client, jonas, logging.exercise.ID, logging.ona, []map[string]any{batchSet("60", 8)}).AssertStatus(409).AssertJSONPath("error", "CONFLICT")
+	logSetsOverHTTP(client, logging.petras, logging.exercise.ID, logging.petras, []map[string]any{batchSet("60", 8)}).AssertStatus(404).AssertJSONPath("error", "NOT_FOUND")
+}

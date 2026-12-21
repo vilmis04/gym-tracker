@@ -8,17 +8,25 @@ import type { Result } from "@/lib/result";
 import { createPage, stubInertiaPage } from "@tests/helpers/inertia-page";
 import { renderWithIntl } from "@tests/helpers/render-with-intl";
 
-import { deleteSet, logSet, updateSet } from "../set-actions";
+import { fetchLastAttempts } from "../last-attempt-actions";
+import { deleteSet, logSet, logSets, updateSet } from "../set-actions";
 import { SessionExerciseList } from "./session-exercise-list";
 
-import type { SessionLogEntry, SessionLogSet } from "../logging.types";
+import type {
+  LastAttempt,
+  SessionLastAttempts,
+  SessionLogEntry,
+  SessionLogSet,
+} from "../logging.types";
 import type { router } from "@inertiajs/react";
 
 // Logging sets in the session page's exercise list (E08-T04); the list
 // itself (add, move, remove exercises) is session-exercise-list.test.tsx.
 
+vi.mock("../last-attempt-actions", () => ({ fetchLastAttempts: vi.fn() }));
 vi.mock("../set-actions", () => ({
   logSet: vi.fn(),
+  logSets: vi.fn(),
   updateSet: vi.fn(),
   deleteSet: vi.fn(),
 }));
@@ -152,8 +160,37 @@ const deferResult = <T,>() => {
 
 const SAVED = { ok: true as const, data: RUTA_FIRST };
 
+// Rūta last time: 60×8 · 60×8 · 57,5×7 (with a note); Jonas: never.
+const RUTA_LAST_TIME: LastAttempt = {
+  sessionId: "5e550000-0000-4000-8000-000000000009",
+  sessionDate: "2026-12-14T08:00:00Z",
+  sets: [
+    { setNumber: 1, weightKg: "60.00", reps: 8 },
+    { setNumber: 2, weightKg: "60.00", reps: 8 },
+    { setNumber: 3, weightKg: "57.50", reps: 7 },
+  ],
+  note: "Seat 4",
+};
+
+const answerLastAttempts = ({
+  canOpenSession = true,
+}: { canOpenSession?: boolean } = {}) => {
+  const answer: SessionLastAttempts[] = [
+    {
+      exerciseId: PRESS.id,
+      participants: [
+        { userId: RUTA.id, lastAttempt: RUTA_LAST_TIME, canOpenSession },
+        { userId: JONAS.id, lastAttempt: null, canOpenSession: false },
+      ],
+    },
+  ];
+  vi.mocked(fetchLastAttempts).mockResolvedValue({ ok: true, data: answer });
+};
+
 beforeEach(() => {
   vi.stubGlobal("navigator", { ...navigator, vibrate: vi.fn() });
+  // No history unless a test answers some.
+  vi.mocked(fetchLastAttempts).mockResolvedValue({ ok: true, data: [] });
 });
 afterEach(() => {
   vi.clearAllMocks();
@@ -411,5 +448,227 @@ describe("Set logging", () => {
         { name: /^Bench press/ },
       ),
     ).toHaveTextContent("Bench press 2 × 8");
+  });
+});
+
+describe("Last attempt", () => {
+  const RUTA_FIRST_ONLY = createEntry([RUTA_FIRST]);
+
+  it("shows last time and pre-fills set 2 with last time's set 2", async () => {
+    answerLastAttempts();
+    const { user } = renderLog({ entries: [RUTA_FIRST_ONLY] });
+    // Prefetched with the page: opening the card asks for nothing.
+    await waitFor(() => expect(fetchLastAttempts).toHaveBeenCalledTimes(1));
+    await openCard(user);
+
+    expect(fetchLastAttempts).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Last time").closest("summary")).toHaveTextContent(
+      "Last time 60×8 · 60×8 · 57.5×7",
+    );
+    expect(screen.getByRole("spinbutton", { name: "Weight, kg" })).toHaveValue(
+      "60",
+    );
+    expect(screen.getByRole("spinbutton", { name: "Reps" })).toHaveValue("8");
+  });
+
+  it("repeats this session's set 3 for set 4 when last time had 3 sets", async () => {
+    answerLastAttempts();
+    const third = createSet(
+      "5e7c0000-0000-4000-8000-000000000004",
+      RUTA.id,
+      3,
+      "85.00",
+      6,
+    );
+    const { user } = renderLog({
+      entries: [createEntry([RUTA_FIRST, RUTA_SECOND, third])],
+    });
+    await openCard(user);
+
+    expect(screen.getByRole("button", { name: "Add set 4" })).toBeVisible();
+    expect(screen.getByRole("spinbutton", { name: "Weight, kg" })).toHaveValue(
+      "85",
+    );
+    expect(screen.getByRole("spinbutton", { name: "Reps" })).toHaveValue("6");
+  });
+
+  it("says First time and leaves the weight empty without history", async () => {
+    answerLastAttempts();
+    const { user } = renderLog({ entries: [RUTA_FIRST_ONLY] });
+    await openCard(user);
+
+    await user.click(screen.getByRole("button", { name: "Jonas Jonaitis" }));
+
+    expect(await screen.findByText("First time")).toBeVisible();
+    expect(screen.getByRole("spinbutton", { name: "Weight, kg" })).toHaveValue(
+      "",
+    );
+    expect(screen.getByRole("spinbutton", { name: "Reps" })).toHaveValue("10");
+  });
+
+  it("opens to the date, the note and a link to that session", async () => {
+    answerLastAttempts();
+    const { user } = renderLog({ entries: [RUTA_FIRST_ONLY] });
+    await openCard(user);
+
+    await user.click(await screen.findByText("Last time"));
+
+    expect(screen.getByText("Done on December 14")).toBeVisible();
+    expect(screen.getByText("Note: Seat 4")).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Open that session" }),
+    ).toHaveAttribute("href", `/en/sessions/${RUTA_LAST_TIME.sessionId}`);
+  });
+
+  it("has no link to a session the reader wasn't in", async () => {
+    answerLastAttempts({ canOpenSession: false });
+    const { user } = renderLog({ entries: [RUTA_FIRST_ONLY] });
+    await openCard(user);
+
+    await user.click(await screen.findByText("Last time"));
+
+    expect(screen.getByText("Done on December 14")).toBeVisible();
+    expect(
+      screen.queryByRole("link", { name: "Open that session" }),
+    ).toBeNull();
+  });
+
+  it("falls back to this session's sets when the last attempts can't load", async () => {
+    vi.mocked(fetchLastAttempts).mockResolvedValue({
+      ok: false,
+      error: "UNKNOWN",
+    });
+    const { user } = renderLog({ entries: [RUTA_FIRST_ONLY] });
+    await openCard(user);
+
+    await waitFor(() => expect(fetchLastAttempts).toHaveBeenCalled());
+    expect(screen.queryByText("Last time")).toBeNull();
+    expect(screen.queryByText("First time")).toBeNull();
+    expect(screen.getByRole("spinbutton", { name: "Weight, kg" })).toHaveValue(
+      "80",
+    );
+  });
+
+  it("copies all of last time's sets at once, in order, editable once saved", async () => {
+    answerLastAttempts();
+    const answer = deferResult<SessionLogSet[]>();
+    vi.mocked(logSets).mockReturnValue(answer.promise);
+    const { user, reload, finishReload } = renderLog({
+      entries: [createEntry([JONAS_FIRST])],
+    });
+    await openCard(user);
+    await screen.findByText("Last time");
+
+    await user.click(
+      screen.getByRole("button", { name: "Actions for Bench press" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", {
+        name: "Copy last time: Rūta Žemaitė",
+      }),
+    );
+
+    const values = [
+      { weightKg: "60.00", reps: 8 },
+      { weightKg: "60.00", reps: 8 },
+      { weightKg: "57.50", reps: 7 },
+    ];
+    expect(logSets).toHaveBeenCalledWith({
+      sessionExerciseId: ENTRY.id,
+      participantId: RUTA.id,
+      sets: values.map((setValues) => ({
+        setId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+        values: setValues,
+      })),
+    });
+    expect(showToast).toHaveBeenCalledWith("3 sets copied from last time.");
+    expect(getSetRows(RUTA.displayName)).toEqual([
+      "160 kg × 8",
+      "260 kg × 8",
+      "357.5 kg × 7",
+    ]);
+
+    const setIds =
+      vi.mocked(logSets).mock.calls[0]?.[0].sets.map(({ setId }) => setId) ??
+      [];
+    await act(async () =>
+      answer.resolve({
+        ok: true,
+        data: setIds.map((setId, index) =>
+          createSet(
+            setId,
+            RUTA.id,
+            index + 1,
+            values[index]?.weightKg ?? "",
+            8,
+          ),
+        ),
+      }),
+    );
+    expect(reload).toHaveBeenCalledTimes(1);
+    finishReload([
+      createEntry([
+        JONAS_FIRST,
+        ...setIds.map((setId, index) =>
+          createSet(
+            setId,
+            RUTA.id,
+            index + 1,
+            values[index]?.weightKg ?? "",
+            values[index]?.reps ?? 0,
+          ),
+        ),
+      ]),
+    ]);
+    // Started: no more Copy all; the copies edit like any set.
+    expect(
+      screen.getByRole("button", { name: "Edit set 3: 57.5 kg × 7" }),
+    ).not.toHaveAttribute("aria-disabled");
+    await user.click(
+      screen.getByRole("button", { name: "Actions for Bench press" }),
+    );
+    expect(
+      screen.queryByRole("menuitem", { name: /^Copy last time/ }),
+    ).toBeNull();
+  });
+
+  it("retries the copied sets that couldn't be saved together, in order", async () => {
+    answerLastAttempts();
+    vi.mocked(logSets)
+      .mockResolvedValueOnce({ ok: false, error: "UNKNOWN" })
+      .mockResolvedValueOnce({ ok: true, data: [] });
+    const { user } = renderLog({ entries: [createEntry([])] });
+    await openCard(user);
+    await screen.findByText("Last time");
+    await user.click(
+      screen.getByRole("button", { name: "Actions for Bench press" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", {
+        name: "Copy last time: Rūta Žemaitė",
+      }),
+    );
+    await screen.findByRole("button", { name: "Retry set 2" });
+
+    await user.click(screen.getByRole("button", { name: "Discard set 2" }));
+    await user.click(screen.getByRole("button", { name: "Retry set 2" }));
+
+    const [first, second] = vi.mocked(logSets).mock.calls;
+    expect(second?.[0].sets).toEqual([first?.[0].sets[0], first?.[0].sets[2]]);
+  });
+
+  it("shows last time in every desktop column", async () => {
+    showDesktopLayout();
+    answerLastAttempts();
+    renderLog({ entries: [RUTA_FIRST_ONLY] });
+
+    expect(await screen.findByText("Last time")).toBeVisible();
+    expect(screen.getByText("First time")).toBeVisible();
+    const rutaColumn = screen.getByRole("form", {
+      name: "Add set for Rūta Žemaitė",
+    });
+    expect(
+      within(rutaColumn).getByRole("spinbutton", { name: "Weight, kg" }),
+    ).toHaveValue("60");
   });
 });

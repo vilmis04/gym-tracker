@@ -1,11 +1,25 @@
-import type { DisplayedSet, SetDraft } from "./logging.types";
+import type { DisplayedSet, LastAttemptSet, SetDraft } from "./logging.types";
 
 /**
- * What the Add set steppers start at for a participant's next set: their
- * previous set in this session, else no weight and 10 reps (the epic's
- * placeholder). E08-T05 puts the last attempt's set N first.
+ * What the Add set steppers start at for a participant's next set (D6,
+ * E08-T05):
+ *
+ * - Set N → the last attempt's set N.
+ * - Past the last attempt's sets, or without one → their previous set in
+ *   this session.
+ * - Neither → no weight and 10 reps (the epic's placeholder).
  */
-export function getNextSetDefaults(sets: readonly DisplayedSet[]): SetDraft {
+export function getNextSetDefaults(
+  sets: readonly DisplayedSet[],
+  lastAttemptSets: readonly LastAttemptSet[],
+): SetDraft {
+  const nextSetNumber = sets.length + 1;
+  const lastTime = lastAttemptSets.find(
+    ({ setNumber }) => setNumber === nextSetNumber,
+  );
+  if (lastTime !== undefined) {
+    return { weightKg: Number(lastTime.weightKg), reps: lastTime.reps };
+  }
   const previous = sets.at(-1);
   if (previous === undefined) return { weightKg: null, reps: DEFAULT_REPS };
   return { weightKg: Number(previous.weightKg), reps: previous.reps };

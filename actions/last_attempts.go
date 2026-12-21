@@ -50,6 +50,11 @@ type SessionLastAttempts struct {
 type ParticipantLastAttempt struct {
 	UserID      string       `json:"userId"`
 	LastAttempt *LastAttempt `json:"lastAttempt"`
+	// CanOpenSession tells whether the reader may open the last attempt's
+	// session page (they are in it, accepted or invited): a buddy's last
+	// attempt is often in a session the reader wasn't part of, whose page
+	// would answer 404 (E08-T05 links to it only when this is true).
+	CanOpenSession bool `json:"canOpenSession"`
 }
 
 // LastAttemptsFilter narrows what ViewSessionLastAttempts answers. Both parts
@@ -104,13 +109,20 @@ func ViewSessionLastAttempts(ctx context.Context, userID int64, sessionID uuid.U
 		return nil, err
 	}
 
+	openableSessionIDs, err := findOpenableSessions(ctx, userID, attempts)
+	if err != nil {
+		return nil, err
+	}
+
 	answer := make([]SessionLastAttempts, 0, len(exerciseIDs))
 	for _, exerciseID := range exerciseIDs {
 		participants := make([]ParticipantLastAttempt, 0, len(memberIDs))
 		for _, memberID := range memberIDs {
+			attempt := attempts[lastAttemptKey{exerciseID: exerciseID, userID: memberID}]
 			participants = append(participants, ParticipantLastAttempt{
-				UserID:      formatID(memberID),
-				LastAttempt: attempts[lastAttemptKey{exerciseID: exerciseID, userID: memberID}],
+				UserID:         formatID(memberID),
+				LastAttempt:    attempt,
+				CanOpenSession: attempt != nil && slices.Contains(openableSessionIDs, attempt.SessionID),
 			})
 		}
 		answer = append(answer, SessionLastAttempts{ExerciseID: exerciseID, Participants: participants})
@@ -156,6 +168,23 @@ func findLastAttempts(ctx context.Context, exerciseIDs []uuid.UUID, userIDs []in
 	}
 
 	return attempts, nil
+}
+
+// findOpenableSessions keeps the last attempts' sessions whose page the
+// reader may open (FindSession's rule: accepted or invited).
+func findOpenableSessions(ctx context.Context, userID int64, attempts map[lastAttemptKey]*LastAttempt) ([]uuid.UUID, error) {
+	sessionIDs := make([]uuid.UUID, 0, len(attempts))
+	for _, attempt := range attempts {
+		sessionIDs = append(sessionIDs, attempt.SessionID)
+	}
+	if len(sessionIDs) == 0 {
+		return nil, nil
+	}
+
+	return db.Select[uuid.UUID](ctx, `
+		select session_id from session_participants
+		where user_id = ? and invite_status in ('invited', 'accepted') and session_id = any(?::uuid[])`,
+		userID, sessionIDs)
 }
 
 // ensureSessionReader lets an accepted participant of the session read what

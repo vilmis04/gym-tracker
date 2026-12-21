@@ -6,6 +6,7 @@ import { type Result } from "@/lib/result";
 import {
   loggedSetSchema,
   newSetBodySchema,
+  newSetsBodySchema,
   sessionExerciseIdSchema,
   setIdSchema,
   setValuesBodySchema,
@@ -13,6 +14,7 @@ import {
 
 import type {
   NewSetInput,
+  NewSetsInput,
   SessionLogSet,
   SetInput,
   SetUpdateInput,
@@ -52,6 +54,35 @@ export function logSet({
     url: `/actions/session-exercises/${parsedId.data}/sets`,
     body: body.data,
     schema: loggedSetSchema,
+  });
+}
+
+/**
+ * Logs several of a participant's next sets at once, numbered in order
+ * (**Copy all**): all of them or none. Each keeps the id chosen on the
+ * device, so sending them again answers the saved sets. Errors as `logSet`.
+ */
+export function logSets({
+  sessionExerciseId,
+  participantId,
+  sets,
+}: NewSetsInput): Promise<Result<SessionLogSet[]>> {
+  const parsedId = sessionExerciseIdSchema.safeParse(sessionExerciseId);
+  const body = newSetsBodySchema.safeParse({
+    participantId,
+    sets: sets.map(({ setId, values }) => ({ id: setId, ...values })),
+  });
+  if (!parsedId.success) {
+    return Promise.resolve({ ok: false, error: "NOT_FOUND" });
+  }
+  if (!body.success) {
+    return Promise.resolve({ ok: false, error: "VALIDATION" });
+  }
+  return requestJson({
+    method: "POST",
+    url: `/actions/session-exercises/${parsedId.data}/sets/batch`,
+    body: body.data,
+    schema: z.array(loggedSetSchema),
   });
 }
 

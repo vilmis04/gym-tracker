@@ -47,6 +47,16 @@ describe("formatSetList", () => {
       expect(formatSetList([], format)).toBe("");
     },
   );
+
+  it.each([
+    { locale: "lt", text: "60×8 · 60×8 · 57,5×7" },
+    { locale: "en", text: "60×8 · 60×8 · 57.5×7" },
+  ] as const)(
+    "joins the Last time line with dots in $locale",
+    ({ locale, text }) => {
+      expect(formatSetList(SETS, createPresets(locale), " · ")).toBe(text);
+    },
+  );
 });
 
 const createSummaryOptions = (locale: Locale) => ({

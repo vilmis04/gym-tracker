@@ -115,6 +115,7 @@ func actions(route *routing.Router) {
 	sessionExercise.Delete("/", sessions.RemoveExercise)
 	sessionExercise.Post("/position", sessions.MoveExercise)
 	sessionExercise.Post("/sets", sessions.LogSet)
+	sessionExercise.Post("/sets/batch", sessions.LogSets)
 
 	set := route.Prefix("/sets/{set}").Where("set", routing.UUID)
 	set.Patch("/", sessions.UpdateSet)

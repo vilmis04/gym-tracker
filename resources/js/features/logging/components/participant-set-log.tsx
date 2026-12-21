@@ -4,23 +4,28 @@ import { getNextSetDefaults } from "../next-set-defaults";
 import { AddSetForm } from "./add-set-form";
 import { SetRow } from "./set-row";
 
-import type { ParticipantSetLogProps } from "../logging.types";
+import type { LastAttemptSet, ParticipantSetLogProps } from "../logging.types";
 
 /**
  * One participant's sets of an exercise and, for editors, the **Add set**
  * row under them (E08-T04): the card's selected participant on phones, a
- * column on desktop. The Add set row starts at `getNextSetDefaults` (the
- * extension point E08-T05 fills with the last attempt).
+ * column on desktop. The Add set row starts at `getNextSetDefaults`: the
+ * last attempt's set N, else this session's previous set (E08-T05).
  */
 export function ParticipantSetLog({
   entry,
   participant,
   sets,
+  lastAttempt,
   canEdit,
   setLog,
   layout,
 }: ParticipantSetLogProps) {
   const translate = useTranslations("logging");
+  const lastAttemptSets =
+    lastAttempt.status === "ready" && lastAttempt.lastAttempt !== null
+      ? lastAttempt.lastAttempt.sets
+      : NO_SETS;
 
   return (
     <div className="flex flex-col gap-5">
@@ -46,7 +51,7 @@ export function ParticipantSetLog({
       {canEdit && (
         <AddSetForm
           key={`${entry.id}:${participant.id}`}
-          defaults={getNextSetDefaults(sets)}
+          defaults={getNextSetDefaults(sets, lastAttemptSets)}
           nextSetNumber={sets.length + 1}
           participantName={participant.displayName}
           onAdd={(values) => setLog.logSet(entry.id, participant.id, values)}
@@ -56,3 +61,5 @@ export function ParticipantSetLog({
     </div>
   );
 }
+
+const NO_SETS: readonly LastAttemptSet[] = [];
