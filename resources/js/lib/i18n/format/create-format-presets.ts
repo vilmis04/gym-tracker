@@ -41,6 +41,9 @@ export function createFormatPresets({
     date: (value) => formatter.dateTime(value, "date"),
     dateTime: (value) => formatter.dateTime(value, "dateTime"),
     weekdayTime: (value) => formatter.dateTime(value, "weekdayTime"),
+    time: (value) => formatter.dateTime(value, "time"),
+    shortWeekday: (value) => formatter.dateTime(value, "shortWeekday"),
+    dayOfMonth: (value) => formatter.dateTime(value, "dayOfMonth"),
     relative: (value) => formatter.relativeTime(value, now),
     duration: formatDuration,
   };

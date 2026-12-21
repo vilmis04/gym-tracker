@@ -105,3 +105,72 @@ export interface ActiveSessionWarningProps {
 }
 
 export type SessionOverviewProps = Pick<SessionPageProps, "session">;
+
+/** The Sessions page's tabs, as `?tab=` names them (Upcoming has none). */
+export type SessionsTab = "upcoming" | "invitations" | "history";
+
+/** One row of the Sessions page's lists (actions.SessionListItem). */
+export interface SessionListItem extends TitledSession {
+  id: string;
+  status: SessionStatus;
+  /** ISO 8601; set when it first started. */
+  startedAt: string | null;
+  completedAt: string | null;
+  /** The other accepted participants, the owner first. */
+  companionNames: readonly string[];
+  /** How many others haven't answered their invitation yet. */
+  invitedCount: number;
+  /** Who invited the user, on the Invitations tab only. */
+  invitedBy: BuddyUser | null;
+}
+
+/** One page of History (a cursor paginator's JSON; only `data` is read). */
+export interface SessionHistoryPage {
+  data: SessionListItem[];
+}
+
+export interface SessionsPageProps {
+  tab: SessionsTab;
+  /** Active sessions first (latest started first), then planned, soonest first. */
+  upcoming: readonly SessionListItem[];
+  /** Unanswered invitations to planned or active sessions, soonest first. */
+  invitations: readonly SessionListItem[];
+  /** Completed and cancelled sessions, newest first, 20 per page. */
+  history: SessionHistoryPage;
+}
+
+/** A row's trailing label: an action to take (primary) or a state (muted). */
+export interface SessionRowLabel {
+  text: string;
+  isAction: boolean;
+}
+
+/** What a session row shows, in the reader's language and time zone. */
+export interface SessionRowText {
+  /** "Today", else the short weekday ("Tue" / "an"). */
+  dayLabel: string;
+  dayOfMonth: string;
+  /** The long date, for screen readers and the tooltip. */
+  fullDate: string;
+  title: string;
+  /** The muted line: "07:30 · with Jonas and Ona". */
+  details: string;
+  label: SessionRowLabel | null;
+  /** Cancelled sessions are muted. */
+  isMuted: boolean;
+}
+
+export interface SessionListProps {
+  tab: Exclude<SessionsTab, "history">;
+  sessions: readonly SessionListItem[];
+}
+
+export interface SessionHistoryListProps {
+  sessions: readonly SessionListItem[];
+}
+
+export interface SessionRowProps {
+  session: SessionListItem;
+  /** The list it's in, which decides its details and trailing label. */
+  tab: SessionsTab;
+}
