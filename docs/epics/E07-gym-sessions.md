@@ -246,12 +246,31 @@
 **Out of scope:** Admin override.
 
 **Acceptance criteria**
-- [ ] Sets can be added/edited 6 days after completion and are rejected 8 days after (DB test with mocked time).
-- [ ] A locked session shows no edit controls in the UI.
-- [ ] Trying to write through the API returns the `LOCKED` error and the translated message.
-- [ ] Reopen is not offered for locked sessions.
+- [ ] Sets can be added/edited 6 days after completion and are rejected 8 days after (DB test with mocked time). — **Partly; sets come with E08-T01**, which ticks this (handoff in [E08-T01](E08-session-logging.md#e08-t01--logging-schema--rls--m)). In place: `TestASessionIsEditableUntilSevenDaysAfterItsCompletion` (`tests/feature/sessions_test.go`) backdates `completed_at` with SQL (the database's clock doesn't travel): at 6 days `is_session_editable` is true and the details and participants still change; at 8 days it is false and `UpdateSessionDetails`, `RemoveSessionParticipant`, `LeaveSession` and reopening fail with `ErrSessionLocked`, nothing changed. `TestACancelledOrUnknownSessionIsNotEditable`: cancelled and unknown sessions aren't editable (cancelled keeps `ErrSessionClosed`). E08's set / exercise / note writes call the same guard, `ensureSessionEditable`.
+- [x] A locked session shows no edit controls in the UI. — `session-page.test.tsx` "shows a locked session without edit controls" (EN and LT): the owner's status line "Locked · completed December 14, 2026" / "Užrakinta · baigta 2026 m. gruodžio 14 d.", the ⋯ menu only has **Participants and details**, whose sheet has no remove or invite buttons; a participant's menu has no Reopen and no Leave. The server computes `isLocked` (`TestReopeningIsOfferedOnlyInsideTheEditWindow`, `TestALockedSessionAnswersLockedToEveryWrite`). Browser check below.
+- [x] Trying to write through the API returns the `LOCKED` error and the translated message. — `TestALockedSessionAnswersLockedToEveryWrite` (`tests/feature/session_management_test.go`): 8 days after completion `PATCH /actions/sessions/{id}`, `DELETE …/participants/{user}`, `POST …/leave` and `POST …/status {active}` → 423 `{ok: false, error: "LOCKED"}`, nothing changed (6 days after, editing works). UI: `session-page.test.tsx` — a reopen, a leave and a details save answered `LOCKED` toast "This session is locked for editing." / "Šios treniruotės nebegalima redaguoti." and reload; `session-actions.test.ts` passes `LOCKED` on for every management endpoint. Browser: a `PATCH` on a locked session answered `423 {"ok":false,"error":"LOCKED"}`.
+- [x] Reopen is not offered for locked sessions. — `canReopen` = completed and `is_session_editable` (`TestReopeningIsOfferedOnlyInsideTheEditWindow`: 6 days `canReopen` true / `isLocked` false, 8 days false / true, and a late reopen → 423 `LOCKED`); `session-page.test.tsx` "offers no Reopen and no Leave once the session is locked".
 
 **Depends on:** E07-T01
+
+**Done (E07-T06):**
+- **Migration** `2026_12_18_000001_add_session_edit_lock`: SQL `is_session_editable(target_session_id uuid)` (`create or replace`, idempotent): not `cancelled` and, if `completed`, `is_within_session_edit_window(completed_at)`; `false` for an unknown session.
+- **Actions:** `IsSessionEditable(ctx, sessionID)` (replaces T05's `IsSessionReopenable`) and the guard `ensureSessionEditable(ctx, session)` (`actions/session_management.go`; call it after the session row is locked): cancelled → `ErrSessionClosed`, locked → `ErrSessionLocked`. `UpdateSessionDetails` and `RemoveSessionParticipant` use it; `LeaveSession` uses it for completed sessions.
+- **Endpoints:** `result.Locked` (`LOCKED`, HTTP 423); `support/respond` maps `ErrSessionLocked` to it (was `CONFLICT`). `requestJson` maps a bare 423 to `LOCKED` too.
+- **Session page:** new prop `isLocked` (completed and not editable); `canReopen` = completed and editable, so both come from one database call. `useSessionTime({session, isLocked})` gives "Locked · completed {date}" (`sessions.lockedStatus`, `format.date`) instead of the status; `SessionControls` hides **Edit details**, **Leave session** and the details sheet's remove / invite buttons when locked. `getOutdatedSessionMessageKey(error)` (`session-action-results.ts`) is the shared "page is out of date" mapping (`CONFLICT` / `NOT_FOUND` / `FORBIDDEN` → `sessions.sessionChanged`, `LOCKED` → `sessions.sessionLocked`), used by `useSessionManagement`, `useSessionParticipation` (leave), `EditSessionSheet` and `InviteBuddiesSheet`. Messages: `sessions.lockedStatus`, `sessions.sessionLocked`.
+- **Decisions / deviations.**
+  - **"RLS write policies"** (the scope predates the port) became the Go guard every session write calls; `session_exercises` / `session_sets` / `session_exercise_notes` don't exist yet, so E08-T01 calls the same guard (and may add a trigger backstop). The reopen trigger keeps its own window check (`GS002`), the same rule on the row it updates.
+  - **What a locked session refuses:** editing details, removing a participant, leaving, reopening (and E08's logging). Inviting was already limited to planned / active sessions (`CONFLICT`), declining a stale invitation still works (it changes nobody's training record). Leaving a cancelled session stays possible (closed, not locked).
+  - **Cancelled ≠ locked:** `isLocked` is false for a cancelled session; it keeps its banner and `ErrSessionClosed` (`CONFLICT`). `is_session_editable` is false for both.
+  - **Message:** the scope's "This session is locked for editing" is `sessions.sessionLocked` (toast, then reload so the page shows the lock); the generic `errors.locked` stays for other uses. Status line "Locked · completed December 11, 2026" uses the long `date` preset (it wraps to two lines at 360–390 px; no shorter preset exists). No lock icon: the canvas has no locked state, the word says it.
+  - The completed session's **Edit details** sheet doesn't move the time (T05), so a session inside the window can still have its title and location fixed.
+- **Browser check** (seed `5e550000-…-000000000006`, "Old leg day", completed 10 days ago): 390 px EN light (status, menu), 390 px EN dark (details sheet without remove), 360 px LT dark / light, 1280 px EN light / LT dark; the 2-day-old completed session still offers Reopen and Edit details; a `PATCH` on the locked one → 423 `LOCKED`; no horizontal scroll, no console errors.
+
+**Already in place (E07-T06) for later tasks:**
+- **E08-T01:** call `ensureSessionEditable` in every set / exercise / note write (see the note there) and finish this task's first criterion.
+- **E08 UI:** hide logging controls when `isLocked`; handle `LOCKED` via `getOutdatedSessionMessageKey`.
+- **T07 (home):** nothing locked is on Home (active / planned only); `useSessionTime` now takes `{session, isLocked}`.
+- Next free migration timestamp: `2026_12_18_000002`.
 
 ### E07-T07 · Home screen — `S`
 **Why:** Home should get users into their workout in one tap and show what needs attention.

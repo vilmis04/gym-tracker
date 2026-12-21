@@ -93,6 +93,29 @@ func isSessionMember(t *testing.T, client *laraveltest.Client, session models.Gy
 	return isMember
 }
 
+// backdateCompletion moves a completed session's completed_at days back: the
+// database's clock (utc_now(), which the edit window reads) doesn't travel
+// with the test's, so the completion moves instead.
+func backdateCompletion(t *testing.T, client *laraveltest.Client, session models.GymSession, days int) {
+	t.Helper()
+
+	_, err := db.Exec(client.Context(), "update gym_sessions set completed_at = utc_now() - make_interval(days => ?) where id = ?", days, session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func isSessionEditable(t *testing.T, client *laraveltest.Client, sessionID uuid.UUID) bool {
+	t.Helper()
+
+	isEditable, err := actions.IsSessionEditable(client.Context(), sessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return isEditable
+}
+
 func assertSQLState(t *testing.T, err error, want string) {
 	t.Helper()
 
@@ -301,20 +324,83 @@ func TestASessionCanOnlyBeReopenedInsideTheEditWindow(t *testing.T) {
 	session := createSession(t, client, ruta, models.SessionActive)
 	changeStatus(t, client, ruta, session, models.SessionCompleted)
 
-	// The database's clock doesn't travel with the test's, so the completion moves back instead.
-	backdate := func(days int) {
-		_, err := db.Exec(client.Context(), "update gym_sessions set completed_at = utc_now() - make_interval(days => ?) where id = ?", days, session.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	backdate(8)
+	backdateCompletion(t, client, session, 8)
 	_, err := actions.ChangeSessionStatus(client.Context(), ruta.ID, session.ID, models.SessionActive)
 	assertError(t, err, actions.ErrSessionLocked)
 
-	backdate(6)
+	backdateCompletion(t, client, session, 6)
 	changeStatus(t, client, ruta, session, models.SessionActive)
+}
+
+// E07-T06: a session takes changes until it is cancelled, or for 7 days after
+// it was completed (D7). Sets, exercises and notes (E08) are guarded by the
+// same check as the details and participants here.
+func TestASessionIsEditableUntilSevenDaysAfterItsCompletion(t *testing.T) {
+	client := tests.New(t)
+	jonas, ruta, ona := createUser(client, "Jonas"), createUser(client, "Rūta"), createUser(client, "Ona")
+	makeBuddies(t, client, jonas, ruta)
+	makeBuddies(t, client, jonas, ona)
+	session := createSession(t, client, jonas, models.SessionPlanned)
+	joinSession(t, client, session, ruta)
+	joinSession(t, client, session, ona)
+	rename := func(title string) error {
+		_, err := actions.UpdateSessionDetails(client.Context(), jonas.ID, session.ID, actions.SessionFields{Title: &title})
+		return err
+	}
+
+	if !isSessionEditable(t, client, session.ID) {
+		t.Fatal("a planned session should be editable")
+	}
+	changeStatus(t, client, jonas, session, models.SessionActive)
+	changeStatus(t, client, jonas, session, models.SessionCompleted)
+	if !isSessionEditable(t, client, session.ID) {
+		t.Fatal("a session completed just now should be editable")
+	}
+
+	// 6 days after: still editable, details and participants change.
+	backdateCompletion(t, client, session, 6)
+	if !isSessionEditable(t, client, session.ID) {
+		t.Fatal("a session completed 6 days ago should be editable")
+	}
+	if err := rename("Typo fixed"); err != nil {
+		t.Fatal(err)
+	}
+	if err := actions.RemoveSessionParticipant(client.Context(), jonas.ID, session.ID, ona.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	// 8 days after: locked, nothing changes any more.
+	backdateCompletion(t, client, session, 8)
+	if isSessionEditable(t, client, session.ID) {
+		t.Fatal("a session completed 8 days ago should be locked")
+	}
+	assertError(t, rename("Too late"), actions.ErrSessionLocked)
+	assertError(t, actions.RemoveSessionParticipant(client.Context(), jonas.ID, session.ID, ruta.ID), actions.ErrSessionLocked)
+	assertError(t, actions.LeaveSession(client.Context(), ruta.ID, session.ID), actions.ErrSessionLocked)
+	_, err := actions.ChangeSessionStatus(client.Context(), ruta.ID, session.ID, models.SessionActive)
+	assertError(t, err, actions.ErrSessionLocked)
+	client.AssertDatabaseHas("gym_sessions", db.Values{"id": session.ID, "title": "Typo fixed", "status": models.SessionCompleted})
+	assertInviteStatus(t, client, session, ruta, models.InviteAccepted)
+	assertInviteStatus(t, client, session, ona, models.InviteRemoved)
+}
+
+func TestACancelledOrUnknownSessionIsNotEditable(t *testing.T) {
+	client := tests.New(t)
+	jonas := createUser(client, "Jonas")
+	session := createSession(t, client, jonas, models.SessionActive)
+	changeStatus(t, client, jonas, session, models.SessionCancelled)
+
+	if isSessionEditable(t, client, session.ID) {
+		t.Fatal("a cancelled session should not be editable")
+	}
+	// Cancelled keeps its own error: closed, not locked.
+	title := "Too late"
+	_, err := actions.UpdateSessionDetails(client.Context(), jonas.ID, session.ID, actions.SessionFields{Title: &title})
+	assertError(t, err, actions.ErrSessionClosed)
+
+	if isSessionEditable(t, client, uuid.New()) {
+		t.Fatal("an unknown session should not be editable")
+	}
 }
 
 func TestOnlyTheOwnerCancelsASession(t *testing.T) {

@@ -192,7 +192,9 @@ Built in E07-T01 (migration `2026_12_18_000000_create_gym_sessions_tables`). Tim
 - Lists (E07-T03, `actions/session_lists.go`) start from the reader's rows by `(user_id, invite_status)`: Upcoming and History read `accepted` rows, Invitations and its count `invited` rows of `planned` / `active` sessions (`pendingInvitationSQL`, shared by the list and the count). History pages by keyset on `(coalesce(started_at, scheduled_at), id)` descending.
 - Nothing references `buddy_connections`: being buddies is checked only when inviting (`actions.InviteToSession`), so removing a buddy leaves shared sessions alone.
 
-Helpers (SQL, `stable`): `is_session_member(target_session_id uuid, target_user_id bigint)` → accepted participant; `is_within_session_edit_window(completed_at timestamp)` → `completed_at > utc_now() - 7 days` (D7; E07-T06 builds `is_session_editable` on it); `utc_now()` → `now()` as UTC `timestamp`.
+Helpers (SQL, `stable`): `is_session_member(target_session_id uuid, target_user_id bigint)` → accepted participant; `is_within_session_edit_window(completed_at timestamp)` → `completed_at > utc_now() - 7 days` (D7); `is_session_editable(target_session_id uuid)` (E07-T06) → not `cancelled` and, if `completed`, inside that window (`false` for an unknown session); `utc_now()` → `now()` as UTC `timestamp`.
+
+Edit lock (D7, E07-T06): a completed session is **locked** once `is_session_editable` is false. Every write to a session's details, participants (remove, leave) and, from E08, its exercises, sets and notes goes through `actions.ensureSessionEditable` after locking the session row: a cancelled session → `ErrSessionClosed` (`CONFLICT`), a locked one → `ErrSessionLocked` (`LOCKED`). Reopening checks the same window in the status trigger (`GS002`). Declining an invitation and inviting (only planned / active sessions) aren't affected.
 
 ### `session_exercises`
 | Column | Type | Notes |
@@ -234,8 +236,8 @@ Helpers (SQL, `stable`): `is_session_member(target_session_id uuid, target_user_
 | users | self; buddies and users with a pending request either way; co-participants of a session the user sees (name and photo in `FindSession`); search results and invite links show only name and photo | self: `locale`, `theme`, `invite_code` |
 | buddy_connections | where self is requester or addressee | see [rules](#buddy_connections) |
 | machines, exercises, tags, exercise_tags, translations | any signed-in user | create; change own entries only (tags and translations: seed only) |
-| gym_sessions | session members + invited users | owner creates, edits details (not once cancelled), cancels; any member starts, completes, reopens |
-| session_participants | session members + invited users (every row, with name and photo) | owner invites (only buddies, while planned / active) and removes; invitee accepts / declines; participant (not the owner) leaves |
+| gym_sessions | session members + invited users | owner creates, edits details (not once cancelled or locked), cancels; any member starts, completes, reopens (inside the edit window) |
+| session_participants | session members + invited users (every row, with name and photo) | owner invites (only buddies, while planned / active) and removes (not once cancelled or locked); invitee accepts / declines; participant (not the owner) leaves (not once locked) |
 | session_exercises, session_sets, session_exercise_notes | session members | session members, while the session is not `cancelled` and not locked (D7) |
 
 ## Key queries (planned)

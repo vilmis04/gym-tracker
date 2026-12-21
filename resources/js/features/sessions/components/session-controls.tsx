@@ -34,11 +34,12 @@ import type {
  * - any member: **Start session** (planned), **Complete session** (active,
  *   confirmed with a short summary), **Reopen session** (completed, inside
  *   the edit window), **Participants and details**;
- * - the owner: **Edit details** (not once cancelled), **Invite buddies**
+ * - the owner: **Edit details** (while editable), **Invite buddies**
  *   and **Cancel session** (planned or active; confirmed);
- * - everyone else: **Leave session** (confirmed; E07-T04).
+ * - everyone else: **Leave session** (while editable; confirmed; E07-T04).
  *
- * A cancelled session is read-only: only its details. Closing a sheet or
+ * A cancelled session and a locked one (completed more than 7 days ago,
+ * E07-T06) are read-only: only their details. Closing a sheet or
  * cancelling a confirmation returns focus to the button that opened it.
  */
 export function SessionControls({
@@ -46,6 +47,7 @@ export function SessionControls({
   title,
   isOwner,
   canReopen,
+  isLocked,
   buddies,
   recentLocations,
   completeSummary,
@@ -61,6 +63,7 @@ export function SessionControls({
   const [panel, setPanel] = useState<SessionPanelState | null>(null);
   const { status } = session;
   const isOpenSession = status === "planned" || status === "active";
+  const isEditable = status !== "cancelled" && !isLocked;
 
   const open = (
     name: SessionPanel,
@@ -117,7 +120,7 @@ export function SessionControls({
     icon: Users,
     onSelect: () => open("details"),
   });
-  if (isOwner && status !== "cancelled") {
+  if (isOwner && isEditable) {
     items.push({
       key: "edit",
       label: translate("editDetails"),
@@ -142,7 +145,7 @@ export function SessionControls({
       },
     );
   }
-  if (!isOwner && status !== "cancelled") {
+  if (!isOwner && isEditable) {
     items.push({
       key: "leave",
       label: translate("leaveSession"),
@@ -172,7 +175,7 @@ export function SessionControls({
         isOpen={isPanelOpen("details")}
         onOpenChange={changeOpen("details")}
         onCloseAutoFocus={returnFocus}
-        canManage={isOwner && status !== "cancelled"}
+        canManage={isOwner && isEditable}
         onInvite={() => open("invite")}
         onRemove={onRemove}
       />

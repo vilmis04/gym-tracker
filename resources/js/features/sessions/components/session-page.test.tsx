@@ -75,6 +75,14 @@ const ACTIVE: SessionPageProps["session"] = {
   participants: [OWNER, JOINED],
 };
 
+// Completed on Monday 14 December 2026, more than 7 days before NOW.
+const LOCKED_SESSION: SessionPageProps["session"] = {
+  ...ACTIVE,
+  status: "completed",
+  startedAt: "2026-12-14T12:00:00Z",
+  completedAt: "2026-12-14T13:05:00Z",
+};
+
 const BUDDIES: Buddy[] = [
   {
     connectionId: "c-2",
@@ -101,6 +109,7 @@ const renderPage = ({
   isOwner = false,
   inviteStatus = "invited",
   canReopen = false,
+  isLocked = false,
   buddies,
   recentLocations,
   locale = "en",
@@ -117,6 +126,7 @@ const renderPage = ({
       isOwner={isOwner}
       inviteStatus={inviteStatus}
       canReopen={canReopen}
+      isLocked={isLocked}
       buddies={buddies}
       recentLocations={recentLocations}
     />,
@@ -433,22 +443,70 @@ describe("SessionPage for a participant who joined", () => {
     );
   });
 
-  it("offers no Reopen after the edit window", async () => {
+  it("offers no Reopen and no Leave once the session is locked", async () => {
     const { user } = renderParticipantPage({
-      session: {
-        ...ACTIVE,
-        status: "completed",
-        completedAt: NOW.toISOString(),
-      },
-      canReopen: false,
+      session: LOCKED_SESSION,
+      isLocked: true,
+    });
+
+    expect(
+      screen.getByText("Locked · completed December 14, 2026"),
+    ).toBeInTheDocument();
+    const menu = await openMenu(user);
+
+    expect(getMenuItemNames(menu)).toEqual(["Participants and details"]);
+  });
+
+  it.each([
+    { locale: "en", message: "This session is locked for editing." },
+    { locale: "lt", message: "Šios treniruotės nebegalima redaguoti." },
+  ] as const)(
+    "says the session is locked when a reopen comes too late, in $locale",
+    async ({ locale, message }) => {
+      vi.mocked(changeSessionStatus).mockResolvedValue({
+        ok: false,
+        error: "LOCKED",
+      });
+      const { user, reload } = renderParticipantPage({
+        session: { ...LOCKED_SESSION, completedAt: "2026-12-15T13:05:00Z" },
+        canReopen: true,
+        locale,
+      });
+
+      const menu = await openMenu(
+        user,
+        locale === "en" ? "Session actions" : "Treniruotės veiksmai",
+      );
+      await user.click(
+        within(menu).getByRole("menuitem", {
+          name: locale === "en" ? "Reopen session" : "Vėl atidaryti treniruotę",
+        }),
+      );
+
+      await waitFor(() => expect(showToast).toHaveBeenCalledWith(message));
+      expect(reload).toHaveBeenCalled();
+    },
+  );
+
+  it("says the session is locked when leaving comes too late", async () => {
+    vi.mocked(leaveSession).mockResolvedValue({ ok: false, error: "LOCKED" });
+    const { user, visit, reload } = renderParticipantPage({
+      session: { ...LOCKED_SESSION, completedAt: "2026-12-15T13:05:00Z" },
     });
 
     const menu = await openMenu(user);
+    await user.click(
+      within(menu).getByRole("menuitem", { name: "Leave session" }),
+    );
+    await user.click(await screen.findByRole("button", { name: "Leave" }));
 
-    expect(getMenuItemNames(menu)).toEqual([
-      "Participants and details",
-      "Leave session",
-    ]);
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(
+        "This session is locked for editing.",
+      ),
+    );
+    expect(visit).not.toHaveBeenCalled();
+    expect(reload).toHaveBeenCalled();
   });
 
   it("says the session changed when someone else got there first", async () => {
@@ -673,6 +731,69 @@ describe("SessionPage for the owner", () => {
       }),
     );
     expect(showToast).toHaveBeenCalledWith("Treniruotė atšaukta.");
+  });
+
+  it.each([
+    {
+      locale: "en",
+      status: "Locked · completed December 14, 2026",
+      menuName: "Session actions",
+      details: "Participants and details",
+    },
+    {
+      locale: "lt",
+      status: "Užrakinta · baigta 2026 m. gruodžio 14 d.",
+      menuName: "Treniruotės veiksmai",
+      details: "Dalyviai ir informacija",
+    },
+  ] as const)(
+    "shows a locked session without edit controls in $locale",
+    async ({ locale, status, menuName, details }) => {
+      const { user } = renderOwnerPage({
+        session: LOCKED_SESSION,
+        isLocked: true,
+        locale,
+      });
+
+      expect(screen.getByText(status)).toBeInTheDocument();
+      const menu = await openMenu(user, menuName);
+      expect(getMenuItemNames(menu)).toEqual([details]);
+      await user.click(within(menu).getByRole("menuitem", { name: details }));
+      const sheet = await screen.findByRole("dialog", { name: details });
+
+      expect(within(sheet).getByText("Rūta")).toBeInTheDocument();
+      expect(
+        within(sheet).queryAllByRole("button", { name: /^(Remove|Pašalinti)/ }),
+      ).toEqual([]);
+      expect(
+        within(sheet).queryByRole("button", { name: /Invite|Pakviesti/ }),
+      ).toBeNull();
+    },
+  );
+
+  it("says the session is locked when saving its details comes too late", async () => {
+    vi.mocked(updateSessionDetails).mockResolvedValue({
+      ok: false,
+      error: "LOCKED",
+    });
+    const { user, reload } = renderOwnerPage({
+      session: { ...LOCKED_SESSION, completedAt: "2026-12-15T13:05:00Z" },
+      recentLocations: [],
+    });
+
+    const menu = await openMenu(user);
+    await user.click(
+      within(menu).getByRole("menuitem", { name: "Edit details" }),
+    );
+    const sheet = await screen.findByRole("dialog", { name: "Edit details" });
+    await user.click(within(sheet).getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(
+        "This session is locked for editing.",
+      ),
+    );
+    expect(reload).toHaveBeenCalled();
   });
 
   it("edits the title and location without moving the time", async () => {

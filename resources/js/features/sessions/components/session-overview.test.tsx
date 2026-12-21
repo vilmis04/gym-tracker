@@ -54,6 +54,7 @@ describe("SessionPage", () => {
           isOwner={false}
           inviteStatus="invited"
           canReopen={false}
+          isLocked={false}
         />,
         { locale },
       );
@@ -76,6 +77,7 @@ describe("SessionPage", () => {
         isOwner
         inviteStatus="accepted"
         canReopen={false}
+        isLocked={false}
       />,
       { locale: "en" },
     );

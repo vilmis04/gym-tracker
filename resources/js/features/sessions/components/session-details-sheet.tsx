@@ -22,7 +22,7 @@ import type {
  * **Participants and details** from the header's ⋯ (E07-T05; on phones the
  * participants and location live here, as the scope puts them): when and
  * where, and the participants. The owner of a session that isn't cancelled
- * removes participants here ("Remove participant?", destructive) and, while
+ * or locked (E07-T06) removes participants here ("Remove participant?", destructive) and, while
  * it is planned or active, opens **Invite buddies**.
  */
 export function SessionDetailsSheet({

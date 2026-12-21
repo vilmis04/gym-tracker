@@ -21,7 +21,8 @@ var (
 	ErrNotSessionOwner          = errors.New("only the session's owner may do this")
 	ErrNotSessionMember         = errors.New("only the session's accepted participants may do this")
 	ErrInvalidSessionTransition = errors.New("invalid session status transition")
-	// ErrSessionLocked is a completed session past its edit window (D7).
+	// ErrSessionLocked is a completed session past its edit window (D7):
+	// its details, participants and logged sets no longer change.
 	ErrSessionLocked       = errors.New("the session is locked for editing")
 	ErrSessionClosed       = errors.New("the session no longer takes this change")
 	ErrInviteeNotBuddy     = errors.New("only buddies can be invited to a session")
@@ -120,7 +121,8 @@ func CreateSession(ctx context.Context, ownerID int64, fields SessionFields, sta
 }
 
 // UpdateSessionDetails changes the title, location and time of a session;
-// only its owner may, and not once it is cancelled. A zero ScheduledAt keeps
+// only its owner may, and only while it is editable (not cancelled:
+// ErrSessionClosed; not locked: ErrSessionLocked). A zero ScheduledAt keeps
 // the time; only a planned session can be moved to another time (once it
 // started, its time is when it started: ErrSessionClosed).
 func UpdateSessionDetails(ctx context.Context, userID int64, sessionID uuid.UUID, fields SessionFields) (models.GymSession, error) {
@@ -129,8 +131,8 @@ func UpdateSessionDetails(ctx context.Context, userID int64, sessionID uuid.UUID
 		if err != nil {
 			return models.GymSession{}, err
 		}
-		if session.Status == models.SessionCancelled {
-			return models.GymSession{}, ErrSessionClosed
+		if err := ensureSessionEditable(ctx, session); err != nil {
+			return models.GymSession{}, err
 		}
 
 		values := db.Values{
@@ -286,7 +288,8 @@ func DeclineSessionInvitation(ctx context.Context, userID int64, sessionID uuid.
 }
 
 // LeaveSession takes an accepted participant out of a session. The owner
-// can't leave (they cancel the session instead).
+// can't leave (they cancel the session instead), and nobody leaves a locked
+// session (ErrSessionLocked): who trained in it is part of its history.
 func LeaveSession(ctx context.Context, userID int64, sessionID uuid.UUID) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		session, err := lockMemberSession(ctx, userID, sessionID)
@@ -296,20 +299,31 @@ func LeaveSession(ctx context.Context, userID int64, sessionID uuid.UUID) error 
 		if session.IsOwnedBy(userID) {
 			return ErrOwnerCannotLeave
 		}
+		// A cancelled session can still be left (it isn't locked, only closed).
+		if session.Status == models.SessionCompleted {
+			if err := ensureSessionEditable(ctx, session); err != nil {
+				return err
+			}
+		}
 
 		return setInviteStatus(ctx, sessionID, userID, models.InviteLeft, nil)
 	})
 }
 
 // RemoveSessionParticipant removes an invited or accepted participant from a
-// session of ownerID (for an invitee, it withdraws the invitation).
+// session of ownerID (for an invitee, it withdraws the invitation), while the
+// session is editable (ErrSessionClosed, ErrSessionLocked).
 func RemoveSessionParticipant(ctx context.Context, ownerID int64, sessionID uuid.UUID, participantID int64) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
-		if _, err := lockOwnSession(ctx, ownerID, sessionID); err != nil {
+		session, err := lockOwnSession(ctx, ownerID, sessionID)
+		if err != nil {
 			return err
 		}
 		if participantID == ownerID {
 			return ErrOwnerCannotLeave
+		}
+		if err := ensureSessionEditable(ctx, session); err != nil {
+			return err
 		}
 
 		current, err := findInviteStatus(ctx, sessionID, participantID)

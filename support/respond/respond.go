@@ -40,10 +40,10 @@ func Error(err error) *web.Response {
 		errors.Is(err, actions.ErrExerciseInUse),
 		errors.Is(err, actions.ErrInvalidSessionTransition),
 		errors.Is(err, actions.ErrSessionClosed),
-		errors.Is(err, actions.ErrOwnerCannotLeave),
-		// E07-T06 gives a session past its edit window its own code, LOCKED.
-		errors.Is(err, actions.ErrSessionLocked):
+		errors.Is(err, actions.ErrOwnerCannotLeave):
 		return result.Fail(result.Conflict)
+	case errors.Is(err, actions.ErrSessionLocked):
+		return result.Fail(result.Locked)
 	default:
 		return web.Fail(err)
 	}

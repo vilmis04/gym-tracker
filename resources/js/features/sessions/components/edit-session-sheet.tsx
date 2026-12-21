@@ -17,6 +17,7 @@ import {
   toDateTimeLocalValue,
 } from "../date-time-local";
 import { updateSessionDetails } from "../session-actions";
+import { getOutdatedSessionMessageKey } from "./session-action-results";
 import { SessionDetailsFields } from "./session-details-fields";
 import { useSessionTitles } from "./use-session-titles";
 import { WhenField } from "./when-field";
@@ -123,8 +124,9 @@ const EditSessionForm = ({
       setWhenError(translate("pastTime"));
       return;
     }
-    if (result.error === "CONFLICT" || result.error === "NOT_FOUND") {
-      showToast(translate("sessionChanged"));
+    const outdatedMessageKey = getOutdatedSessionMessageKey(result.error);
+    if (outdatedMessageKey !== null) {
+      showToast(translateRoot(outdatedMessageKey));
       onSaved();
       router.reload();
       return;

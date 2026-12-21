@@ -68,6 +68,7 @@ export function answerSessionInvitation({
  * - Not in the session (any more), or not a session id → `NOT_FOUND`
  * - Only invited (decline instead) → `FORBIDDEN`
  * - The owner (who cancels instead) → `CONFLICT`
+ * - A locked session (completed more than 7 days ago) → `LOCKED`
  */
 export function leaveSession({
   sessionId,
@@ -83,6 +84,7 @@ export function leaveSession({
  *   sending), as is a time that isn't in the future
  * - Not the owner → `FORBIDDEN`
  * - A cancelled session, or a new time for one that started → `CONFLICT`
+ * - A locked session (completed more than 7 days ago) → `LOCKED`
  */
 export async function updateSessionDetails({
   sessionId,
@@ -101,8 +103,8 @@ export async function updateSessionDetails({
  *
  * - Not the owner cancelling, or only invited → `FORBIDDEN`
  * - Not in the session (any more) → `NOT_FOUND`
- * - A change the lifecycle doesn't allow (it changed meanwhile), or a
- *   reopen after the edit window → `CONFLICT`
+ * - A change the lifecycle doesn't allow (it changed meanwhile) → `CONFLICT`
+ * - A reopen after the edit window → `LOCKED`
  */
 export function changeSessionStatus({
   sessionId,
@@ -134,7 +136,9 @@ export function inviteBuddiesToSession({
  * (the sets they logged stay theirs), an invitee's invitation is withdrawn.
  *
  * - Not in or invited (any more) → `NOT_FOUND`
- * - Not the owner → `FORBIDDEN`; the owner themselves → `CONFLICT`
+ * - Not the owner → `FORBIDDEN`; the owner themselves or a cancelled
+ *   session → `CONFLICT`
+ * - A locked session (completed more than 7 days ago) → `LOCKED`
  */
 export function removeSessionParticipant({
   sessionId,

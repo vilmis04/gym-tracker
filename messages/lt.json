@@ -134,6 +134,8 @@
     "sessionCancelled": "Treniruotė atšaukta.",
     "sessionChanged": "Treniruotė ką tik pasikeitė. Puslapis atnaujintas.",
     "cancelledBanner": "Ši treniruotė atšaukta. Jos nebegalima keisti.",
+    "lockedStatus": "Užrakinta · baigta {date}",
+    "sessionLocked": "Šios treniruotės nebegalima redaguoti.",
     "startHint": "Pradėkite treniruotę, kai būsite pasiruošę užrašyti pratimus.",
     "starting": "Pradedama treniruotė",
     "completing": "Baigiama treniruotė",
