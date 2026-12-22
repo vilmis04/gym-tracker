@@ -29,7 +29,7 @@ Primary languages: **Lithuanian** and **English**. Mobile-first usage (in the gy
 
 ### MVP (in scope)
 
-- Google login (Clerk)
+- Google login
 - Gym buddies: search users, send/accept/decline/remove requests
 - Gym sessions: create, invite buddies, accept/decline, start, complete
 - Exercise catalog: name, description, machine, tags (manual + auto-generated)
@@ -64,7 +64,7 @@ Primary languages: **Lithuanian** and **English**. Mobile-first usage (in the gy
 | D6 | "Last attempt" = the user's sets for the same exercise in their most recent **other** session that has at least one set. | Matches how lifters think about "last time". |
 | D7 | Completed sessions stay editable by participants for 7 days, then become read-only. | Fix typos without letting history drift. |
 | D8 | Dashboards show your own data; buddy data is visible only for sessions you both took part in. | Privacy by default. |
-| D9 | The Next.js app is **self-hosted on Coolify** (Docker); **Supabase** and **Clerk** use their cloud services. | Control over app hosting and cost, while keeping managed database and auth. |
+| D9 | The app, its database and live updates are **self-hosted on Coolify** (Docker). Only Google sign-in and Sentry are cloud services. | Control over hosting, cost and data. (Until the move to Laravel for Go: a Next.js app with Supabase and Clerk.) |
 | D10 | **No comparing with other users.** Progress dashboards show only your own data; there is no buddy overlay or leaderboard. | Keeps progress personal and motivating; decided in the mock-up review. |
 
 ## Glossary
@@ -84,7 +84,11 @@ Primary languages: **Lithuanian** and **English**. Mobile-first usage (in the gy
 
 ## Success metrics
 
-- Time to log a set (after exercise is selected): median < 5 s
-- % of exercises where last attempt was pre-filled and used: > 60%
-- Weekly active users who log ≥ 1 session with a buddy: tracked from launch
-- Crash-free sessions > 99.5%
+| Metric | Goal | Measured by (E10-T07) |
+|---|---|---|
+| Time to log a set, after the exercise is selected | median < 5 s | a stopwatch in a usability test. The app doesn't time people, and the server sees only the result |
+| Exercises where the last attempt was pre-filled and used | > 60% | `metrics:success`: exercises with an earlier attempt where a set was saved exactly as pre-filled. The real share is higher: a pre-filled set with a changed weight can't be told from a typed one |
+| People a week who log in a session with a buddy | tracked from launch | `metrics:success` |
+| Crash-free sessions | > 99.5% | Sentry → *Releases*. Needs `SENTRY_DSN` |
+
+[How to run `metrics:success`](../deployment.md#success-metrics). It counts from the training data itself: nothing extra is collected, no third party is involved, and it prints totals only. A deleted account takes its sets along, so a past week's number can go down; note them down monthly to compare.

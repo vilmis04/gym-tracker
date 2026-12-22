@@ -74,7 +74,7 @@ func requestEndpoint(t *testing.T, client *laraveltest.Client, method, path stri
 // publicEndpoints are the routes a guest may open; all others need sign-in.
 var publicEndpoints = []string{
 	"GET /", "GET /sign-in", "GET /dashboard", // Redirects to the visitor's language.
-	"GET /up", "GET /api/health",
+	"GET /up", "GET /api/health", "GET /api/health/queue",
 	"GET /auth/google/redirect", "GET /auth/google/callback",
 	"GET /lt", "GET /lt/sign-in", "GET /en", "GET /en/sign-in",
 	"GET /lt/privacy", "GET /en/privacy",

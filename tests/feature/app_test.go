@@ -98,15 +98,6 @@ func TestUsersHearOnlyTheirOwnChannel(t *testing.T) {
 	client.ActingAs(&ruta).Post("/broadcasting/auth", authorize(jonas.ID)).AssertForbidden()
 }
 
-func TestTheHealthCheckReportsTheVersion(t *testing.T) {
-	client := tests.New(t, laraveltest.Env(map[string]string{"APP_VERSION": "abc1234"}))
-
-	client.GetJSON("/api/health").
-		AssertOK().
-		AssertExactJSON(map[string]any{"status": "ok", "version": "abc1234"}).
-		AssertHeader("Cache-Control", "no-store")
-}
-
 func TestDeveloperPagesAreHiddenInProduction(t *testing.T) {
 	client := tests.New(t, laraveltest.Env(map[string]string{"ENABLE_DEV_PAGES": "false", "ENABLE_TEST_ERROR_PAGE": "false"}))
 

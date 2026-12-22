@@ -106,6 +106,10 @@ services:
       POSTGRES_PASSWORD: ${SERVICE_PASSWORD_POSTGRES}
     volumes:
       - postgres-data:/var/lib/postgresql/data
+      # Nightly dumps, and the scripts that make and restore them
+      # (docs/deployment.md → Database backups). Coolify copies the volume
+      # off the server.
+      - postgres-backups:/backups
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U gym_tracker -d gym_tracker"]
       interval: 5s
@@ -114,3 +118,4 @@ services:
 
 volumes:
   postgres-data:
+  postgres-backups:

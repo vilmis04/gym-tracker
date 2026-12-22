@@ -47,20 +47,23 @@ tests/
                        rate_limits_test.go (routes/throttles.go: the minute and daily limits, per user, sign-in per address),
                        security_headers_test.go (Content-Security-Policy and the other headers on pages, errors, files and redirects),
                        reverb_access_test.go (which pages may connect to Reverb; browsers can't publish),
-                       app_test.go (locales, page head, preferences, channels, health, dev pages, local sign-in)
+                       database_backup_test.go (E10-T07: scripts/database dump, restore and swap a real database of their own; needs the Postgres 16 client tools, skipped without them outside CI),
+                       health_test.go (health checks with a dead database and a stalled queue),
+                       success_metrics_test.go, delete_accounts_command_test.go (the commands),
+                       app_test.go (locales, page head, preferences, channels, dev pages, local sign-in)
   fixtures/metrics/     personal-records.json: metric cases shared by the TypeScript (resources/js/lib/metrics/metrics.test.ts) and SQL (personal_records_test.go) tests, so both compute the same (E08-T08); session-metrics.json: the same for a session's metrics and records (session-metrics.test.ts, exercise_progress_test.go); demo-progress.csv: the demo seed's progress, one line per lifter, exercise and session (same tests)
   e2e/                 end-to-end tests (E10-T01):
                        shared-workout.e2e.ts (two members through the UI: buddies, a session, logging for each other, summary, a second session with a PR, progress),
                        session-sync.e2e.ts (live sync between two phones, flight mode, an outsider refused; E08-T07),
                        account.e2e.ts (the export's download, then an account deleted while a buddy has the session open; E10-T05),
                        web-app.e2e.ts (manifest and icons, browser color, what the service worker keeps, a deploy, the install hint; E10-T06),
-                       pages-smoke.e2e.ts (every key page in lt + dark and en + light),
+                       pages-smoke.e2e.ts (every key page in lt + dark and en + light; switching the language),
                        support/ (the `signInMember` fixture, actions to arrange data, the session page's controls, the list of key pages)
   helpers/             Vitest helpers: renderWithIntl(), stubInertiaPage() / createPage(), createTestUser(), createFakeEcho(), createExerciseAttempt()
   setup/unit.ts        Vitest setup: jest-dom, an Inertia mock, browser APIs jsdom lacks
   unit/scripts/        tests of scripts/ (deploy scripts against a fake Coolify server,
                        raw-color guard, contrast check, translations check,
-                       bundle budget, compiled messages, load test)
+                       bundle budget, compiled messages, load test, smoke check)
   unit/radix-dependencies.test.ts  one copy of the Radix layer packages (a Popover inside a Dialog needs it)
 ```
 

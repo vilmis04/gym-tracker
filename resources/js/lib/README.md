@@ -2,7 +2,7 @@
 
 - `http/` — `requestJson()`: calls an `/actions/…` endpoint and parses the `{ ok, data | error }` answer with a zod schema
 - `result.ts`, `errors.ts` — `Result<T>`, `ErrorCode` and their message keys
-- `inertia/` — types of Inertia's shared props (user, locale, flash, broadcasting) and `reloadInBackground()`: a reload the user didn't ask for, which ignores a lost connection
+- `inertia/` — types of Inertia's shared props (user, locale, flash, broadcasting) and `reloadInBackground()`: a reload the user didn't ask for, which ignores a lost connection; `keepHeadCurrent()`: the title and head tags after visits that replace the page
 - `lazy/` — `createLazyModule()` with `useLazyModule()` / `useModuleOnceOpened()`: chunks that load once the page rests or when first needed (docs/performance.md); `runWhenIdle()`
 - `realtime/` — `subscribeToEcho()`: the one Laravel Echo client on Reverb, from the shared broadcasting props, loaded after the page
 - `auth/` — sign-in paths, `signOut()`

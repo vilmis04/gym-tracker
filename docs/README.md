@@ -16,7 +16,8 @@ Gym Tracker is a clean, minimal web app for logging workouts together with frien
 | [security-review.md](security-review.md) | Security: who may do what and its tests, rate limits, headers, scans, server hardening checklist, open risks |
 | [privacy.md](privacy.md) | Personal data: what is kept and how long, export, account deletion |
 | [ci.md](ci.md) | CI pipeline: jobs, failures, secrets, branch protection |
-| [deployment.md](deployment.md) | Deployment runbook: Coolify Docker Compose setup, Google OAuth, deploy pipeline, rollback, backups, secret rotation |
+| [deployment.md](deployment.md) | Deployment runbook: Coolify Docker Compose setup, Google OAuth, deploy pipeline, rollback, backups and restore, monitoring, secret rotation |
+| [launch-checklist.md](launch-checklist.md) | What must be done and seen before the public launch, with evidence and sign-off |
 | [roadmap.md](roadmap.md) | Milestones, epic order, dependencies |
 | [backlog.md](backlog.md) | Summary table of all tasks, linking to their details in the epic files |
 | [epics/](epics/) | One file per epic with detailed tasks and acceptance criteria |

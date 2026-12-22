@@ -42,7 +42,8 @@ export function sentryOptions({
       stackFrameVariables: false,
     },
     // Errors only for now; performance tracing and session replay are off
-    // (replay would record user data). Revisit with alerting (E10-T07).
+    // (replay would record user data). Counting sessions, on by default,
+    // gives Sentry's crash-free rate, a success metric.
     tracesSampleRate: 0,
     beforeSend: scrubEvent,
     beforeBreadcrumb: scrubBreadcrumb,
