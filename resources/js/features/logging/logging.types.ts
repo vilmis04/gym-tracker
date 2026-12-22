@@ -116,9 +116,11 @@ export interface LastAttemptLineProps {
 
 /** A member's note on an exercise (actions.SessionLogNote in Go). */
 export interface SessionLogNote {
+  /** Whose note it is. */
   userId: string;
   note: string;
-  updatedBy: string | null;
+  /** Who saved it last; `null` once that user is gone. */
+  updatedBy: BuddyUser | null;
   /** ISO 8601. */
   updatedAt: string;
 }
@@ -366,8 +368,95 @@ export interface ParticipantSetLogProps {
   lastAttempt: LastAttemptStatus;
   canEdit: boolean;
   setLog: SetLogActions;
+  noteLog: NoteLog;
   /** `column`: a desktop column, more compact. */
   layout: "card" | "column";
+}
+
+export interface NoteInput {
+  sessionExerciseId: string;
+  participantId: string;
+  /** Blank deletes the note. */
+  note: string;
+}
+
+/** A participant's note as shown: the server's, or this device's newer one. */
+export interface DisplayedNote {
+  note: string;
+  /** Who saved it last (this device's user for an unsaved one). */
+  updatedBy: BuddyUser | null;
+}
+
+/** A note this device saves, until a reload of the page holds it. */
+export interface NoteChange {
+  entryId: string;
+  participantId: string;
+  /** Trimmed; empty deletes the note. */
+  note: string;
+  status: SetSaveStatus;
+  /** Tells a newer save of the same note from an older one. */
+  version: number;
+  /** The reload asked for once it was saved. */
+  reloadNumber?: number;
+}
+
+/** The participant whose note field is open, in which exercise. */
+export interface NoteTarget {
+  entryId: string;
+  participantId: string;
+}
+
+export interface NoteLog {
+  getNote: (entryId: string, participantId: string) => DisplayedNote | null;
+  /** This device's last save of the note; `undefined`: none pending. */
+  getNoteStatus: (
+    entryId: string,
+    participantId: string,
+  ) => SetSaveStatus | undefined;
+  /**
+   * Saves after any save of the same note still under way (last one wins);
+   * at once when the page is being hidden or left.
+   */
+  saveNote: (
+    entryId: string,
+    participantId: string,
+    note: string,
+    isPageHiding?: boolean,
+  ) => void;
+  retryNote: (entryId: string, participantId: string) => void;
+  /** One note field is open at a time. */
+  editingNote: NoteTarget | null;
+  openNoteEditor: (entryId: string, participantId: string) => void;
+  closeNoteEditor: () => void;
+}
+
+export interface ParticipantNoteProps {
+  entryId: string;
+  participant: BuddyUser;
+  canEdit: boolean;
+  noteLog: NoteLog;
+  /** `column`: on a desktop column's `bg-surface`. */
+  layout: "card" | "column";
+}
+
+export interface NoteEditorProps {
+  participantName: string;
+  /** What the field starts with; later reloads don't replace what is typed. */
+  initialNote: string;
+  status: SetSaveStatus | undefined;
+  /** The trimmed note; `isPageHiding` as the page is hidden or left. */
+  onSave: (note: string, isPageHiding: boolean) => void;
+  onRetry: () => void;
+  onClose: () => void;
+  /** On a `bg-surface` desktop column. */
+  isOnSurface: boolean;
+}
+
+export interface NoteItemsOptions {
+  participants: readonly BuddyUser[];
+  noteLog: NoteLog;
+  /** Opens the exercise's card first, where the note field is. */
+  onOpen: (entry: SessionLogEntry) => void;
 }
 
 export interface SetLogActions {
@@ -421,6 +510,7 @@ export interface ExerciseLoggingProps {
   getLastAttempt: LastAttemptLookup;
   canEdit: boolean;
   setLog: SetLogActions;
+  noteLog: NoteLog;
 }
 
 export interface DesktopExerciseLogProps extends SessionExerciseMenuProps {
@@ -428,6 +518,7 @@ export interface DesktopExerciseLogProps extends SessionExerciseMenuProps {
   getSets: SetLookup;
   getLastAttempt: LastAttemptLookup;
   setLog: SetLogActions;
+  noteLog: NoteLog;
 }
 
 export interface SessionExerciseNavProps {

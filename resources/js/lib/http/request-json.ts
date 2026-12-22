@@ -15,7 +15,10 @@ import type { JsonRequest } from "./http.types";
  * become `UNKNOWN`, so callers never see a thrown error.
  *
  * The session cookie identifies the user; the `XSRF-TOKEN` cookie goes back
- * as `X-XSRF-TOKEN` for the server's CSRF check.
+ * as `X-XSRF-TOKEN` for the server's CSRF check. A kept-alive request
+ * (`isKeptAlive`) carries both too, so it passes the check even when sent
+ * as the page goes away (which `navigator.sendBeacon`, without headers,
+ * would not).
  */
 export async function requestJson<Schema extends z.ZodType>({
   method,
@@ -23,6 +26,7 @@ export async function requestJson<Schema extends z.ZodType>({
   body,
   schema,
   signal,
+  isKeptAlive = false,
 }: JsonRequest<Schema>): Promise<Result<z.output<Schema>>> {
   let response: Response;
   try {
@@ -32,6 +36,7 @@ export async function requestJson<Schema extends z.ZodType>({
       headers: buildHeaders(body !== undefined),
       body: body === undefined ? undefined : JSON.stringify(body),
       signal,
+      keepalive: isKeptAlive,
     });
   } catch (error) {
     // A caller that aborted no longer waits for the answer.

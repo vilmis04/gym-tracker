@@ -101,7 +101,8 @@ func TestLoggedSetsComeWithTheirParticipantsAsStrings(t *testing.T) {
 		AssertProp("loggedExercises.0.sets.0.reps", float64(8)).
 		AssertProp("loggedExercises.0.notes.0.userId", formatUserID(ruta)).
 		AssertProp("loggedExercises.0.notes.0.note", "Seat 4").
-		AssertProp("loggedExercises.0.notes.0.updatedBy", formatUserID(jonas))
+		AssertProp("loggedExercises.0.notes.0.updatedBy.id", formatUserID(jonas)).
+		AssertProp("loggedExercises.0.notes.0.updatedBy.displayName", "Jonas")
 }
 
 func TestReorderingPersistsForEveryMember(t *testing.T) {

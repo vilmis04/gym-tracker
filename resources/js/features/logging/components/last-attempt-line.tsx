@@ -15,8 +15,10 @@ import type { LastAttemptLineProps } from "../logging.types";
  * The reference line of a participant at an exercise (E08-T05, the Session
  * mock-up's "Last time 30×10 · 30×9 · 27.5×8"): muted 14 px with the label
  * in italics and the lifter's shorthand without units, so it never reads as
- * a logged set (18 px medium "82.5 kg × 8" rows). It opens to the date, the
- * note of that session and, when the reader was in it, a link to it.
+ * a logged set (18 px medium "82.5 kg × 8" rows). That session's note shows
+ * under it as "*Last note* Seat 4" (E08-T06: one line, all of it once
+ * opened). It opens to the date and, when the reader was in that session,
+ * a link to it.
  * "First time" without one; the line's height is kept while it loads.
  */
 export function LastAttemptLine({ lastAttempt }: LastAttemptLineProps) {
@@ -48,11 +50,19 @@ export function LastAttemptLine({ lastAttempt }: LastAttemptLineProps) {
           FOCUS_RING_CLASS_NAME,
         )}
       >
-        <span className="min-w-0 flex-1">
-          <span className="italic">{translate("lastTime")}</span>{" "}
-          <span className="tabular-nums">
-            {formatSetList(attempt.sets, format, " · ")}
+        <span className="flex min-w-0 flex-1 flex-col py-1">
+          <span>
+            <span className="italic">{translate("lastTime")}</span>{" "}
+            <span className="tabular-nums">
+              {formatSetList(attempt.sets, format, " · ")}
+            </span>
           </span>
+          {attempt.note !== null && (
+            <span className="line-clamp-1 break-words whitespace-pre-line group-open:line-clamp-none">
+              <span className="italic">{translate("lastNote")}</span>{" "}
+              {attempt.note}
+            </span>
+          )}
         </span>
         <ChevronDown
           aria-hidden="true"
@@ -67,11 +77,6 @@ export function LastAttemptLine({ lastAttempt }: LastAttemptLineProps) {
             date: format.recentDate(new Date(attempt.sessionDate)),
           })}
         </p>
-        {attempt.note !== null && (
-          <p className="break-words whitespace-pre-line">
-            {translate("lastAttemptNote", { note: attempt.note })}
-          </p>
-        )}
         {lastAttempt.canOpenSession && (
           <Link
             href={getSessionPath(locale, attempt.sessionId)}

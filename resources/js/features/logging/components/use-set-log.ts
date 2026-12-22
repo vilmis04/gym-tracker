@@ -7,6 +7,7 @@ import { getOutdatedSessionMessageKey } from "@/features/sessions/components/ses
 import type { ErrorCode } from "@/lib/errors";
 import { triggerHapticFeedback } from "@/lib/utils/haptics";
 
+import { reloadLoggedExercises } from "../reload-logged-exercises";
 import { deleteSet, logSet, logSets, updateSet } from "../set-actions";
 
 import type {
@@ -64,21 +65,18 @@ export function useSetLog({
   const reloadSets = () => {
     reloadCountRef.current += 1;
     const reloadNumber = reloadCountRef.current;
-    router.reload({
-      only: ["loggedExercises"],
-      // The reloaded props hold every change saved before this reload.
-      onSuccess: () =>
-        writeChanges((current) => {
-          for (const [setId, change] of current) {
-            if (
-              change.reloadNumber !== undefined &&
-              change.reloadNumber <= reloadNumber
-            ) {
-              current.delete(setId);
-            }
+    reloadLoggedExercises(() =>
+      writeChanges((current) => {
+        for (const [setId, change] of current) {
+          if (
+            change.reloadNumber !== undefined &&
+            change.reloadNumber <= reloadNumber
+          ) {
+            current.delete(setId);
           }
-        }),
-    });
+        }
+      }),
+    );
     return reloadNumber;
   };
 

@@ -315,7 +315,7 @@ describe("SessionExerciseList", () => {
       within(menu)
         .getAllByRole("menuitem")
         .map((item) => item.textContent),
-    ).toEqual(["Move down", "Remove exercise"]);
+    ).toEqual(["Add note: Rūta Žemaitė", "Move down", "Remove exercise"]);
     await user.click(within(menu).getByRole("menuitem", { name: "Move down" }));
 
     expect(moveSessionExercise).toHaveBeenCalledWith({
@@ -341,7 +341,7 @@ describe("SessionExerciseList", () => {
       within(lastMenu)
         .getAllByRole("menuitem")
         .map((item) => item.textContent),
-    ).toEqual(["Move up", "Remove exercise"]);
+    ).toEqual(["Add note: Rūta Žemaitė", "Move up", "Remove exercise"]);
   });
 
   it("goes back to the server's order and reloads when the session got locked", async () => {

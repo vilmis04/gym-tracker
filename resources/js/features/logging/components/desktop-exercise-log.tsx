@@ -27,6 +27,7 @@ export function DesktopExerciseLog({
   getSets,
   getLastAttempt,
   setLog,
+  noteLog,
   loggingItems,
 }: DesktopExerciseLogProps) {
   const headingId = useId();
@@ -84,6 +85,7 @@ export function DesktopExerciseLog({
                 lastAttempt={lastAttempt}
                 canEdit={canEdit}
                 setLog={setLog}
+                noteLog={noteLog}
                 layout="column"
               />
             </li>

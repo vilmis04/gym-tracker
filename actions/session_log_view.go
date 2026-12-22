@@ -41,12 +41,14 @@ type SessionLogSet struct {
 	UpdatedAt  time.Time       `json:"updatedAt"`
 }
 
-// SessionLogNote is a member's note on the exercise.
+// SessionLogNote is a member's note on the exercise (E08-T06). UpdatedBy is
+// who saved it last, with the name and photo its small avatar needs (they
+// may have left the session since); nil once that user is gone.
 type SessionLogNote struct {
-	UserID    string    `json:"userId"`
-	Note      string    `json:"note"`
-	UpdatedBy *string   `json:"updatedBy"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	UserID    string     `json:"userId"`
+	Note      string     `json:"note"`
+	UpdatedBy *BuddyUser `json:"updatedBy"`
+	UpdatedAt time.Time  `json:"updatedAt"`
 }
 
 // ViewSessionLog is ListSessionLog as the session page shows it: each
@@ -54,11 +56,13 @@ type SessionLogNote struct {
 // invitee gets ErrNotSessionMember, anyone else ErrSessionNotFound.
 func ViewSessionLog(ctx context.Context, userID int64, sessionID uuid.UUID, locale string) ([]SessionLogEntry, error) {
 	var (
-		logged    []LoggedExercise
-		summaries []sessionExerciseSummary
+		logged      []LoggedExercise
+		summaries   []sessionExerciseSummary
+		noteEditors []noteEditor
 	)
-	// The summaries read nothing a non-member may not see unless the log's
-	// membership check passed: their result is dropped with its error.
+	// The summaries and note editors read nothing a non-member may not see
+	// unless the log's membership check passed: their result is dropped
+	// with its error.
 	err := task.Run(ctx,
 		func(ctx context.Context) (err error) {
 			logged, err = ListSessionLog(ctx, userID, sessionID)
@@ -66,6 +70,14 @@ func ViewSessionLog(ctx context.Context, userID int64, sessionID uuid.UUID, loca
 		},
 		func(ctx context.Context) (err error) {
 			summaries, err = db.Select[sessionExerciseSummary](ctx, sessionExerciseSummariesSQL, locale, sessionID)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			noteEditors, err = db.Select[noteEditor](ctx, `
+				select distinct editor.id, editor.name, editor.avatar_url
+				from session_exercise_notes as noted
+				join users as editor on editor.id = noted.updated_by
+				where noted.session_id = ?`, sessionID)
 			return err
 		},
 	)
@@ -76,6 +88,11 @@ func ViewSessionLog(ctx context.Context, userID int64, sessionID uuid.UUID, loca
 	summaryByID := make(map[uuid.UUID]sessionExerciseSummary, len(summaries))
 	for _, summary := range summaries {
 		summaryByID[summary.SessionExerciseID] = summary
+	}
+
+	editorsByID := make(map[int64]BuddyUser, len(noteEditors))
+	for _, editor := range noteEditors {
+		editorsByID[editor.ID] = BuddyUser{ID: formatID(editor.ID), DisplayName: editor.Name, AvatarURL: editor.AvatarURL}
 	}
 
 	entries := make([]SessionLogEntry, 0, len(logged))
@@ -92,7 +109,7 @@ func ViewSessionLog(ctx context.Context, userID int64, sessionID uuid.UUID, loca
 			AddedBy:                  formatOptionalID(exercise.AddedBy),
 			HasFormerParticipantData: summary.HasFormerParticipantData,
 			Sets:                     toSessionLogSets(exercise.Sets),
-			Notes:                    toSessionLogNotes(exercise.Notes),
+			Notes:                    toSessionLogNotes(exercise.Notes, editorsByID),
 		})
 	}
 
@@ -112,6 +129,24 @@ func NewSessionLogSet(set models.SessionSet) SessionLogSet {
 		CreatedAt:  set.CreatedAt,
 		UpdatedAt:  set.UpdatedAt,
 	}
+}
+
+// NewSessionLogNote is a saved note as the session page shows it (the note
+// endpoint of E08-T06 answers it); editor is who saved it.
+func NewSessionLogNote(note models.SessionExerciseNote, editor *BuddyUser) SessionLogNote {
+	return SessionLogNote{
+		UserID:    formatID(note.UserID),
+		Note:      note.Note,
+		UpdatedBy: editor,
+		UpdatedAt: note.UpdatedAt,
+	}
+}
+
+// noteEditor is a user who last saved one of a session's notes.
+type noteEditor struct {
+	ID        int64
+	Name      string
+	AvatarURL *string `db:"avatar_url"`
 }
 
 type sessionExerciseSummary struct {
@@ -148,15 +183,17 @@ func toSessionLogSets(sets []models.SessionSet) []SessionLogSet {
 	return converted
 }
 
-func toSessionLogNotes(notes []models.SessionExerciseNote) []SessionLogNote {
+func toSessionLogNotes(notes []models.SessionExerciseNote, editorsByID map[int64]BuddyUser) []SessionLogNote {
 	converted := make([]SessionLogNote, 0, len(notes))
 	for _, note := range notes {
-		converted = append(converted, SessionLogNote{
-			UserID:    formatID(note.UserID),
-			Note:      note.Note,
-			UpdatedBy: formatOptionalID(note.UpdatedBy),
-			UpdatedAt: note.UpdatedAt,
-		})
+		var editor *BuddyUser
+		if note.UpdatedBy != nil {
+			// Saved after the editors were read: the next reload names them.
+			if found, isKnown := editorsByID[*note.UpdatedBy]; isKnown {
+				editor = &found
+			}
+		}
+		converted = append(converted, NewSessionLogNote(note, editor))
 	}
 
 	return converted
