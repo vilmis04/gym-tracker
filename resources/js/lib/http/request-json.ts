@@ -53,7 +53,9 @@ export async function requestJson<Schema extends z.ZodMiniType>({
   if (!parsedBody.success) {
     const code = STATUS_CODES[response.status] ?? ErrorCode.UNKNOWN;
     if (code === ErrorCode.UNKNOWN) {
-      reportMessage(`Unexpected ${response.status} from ${url}`);
+      // Without the query, which holds what the user searched for.
+      const [path] = url.split("?");
+      reportMessage(`Unexpected ${response.status} from ${path}`);
     }
     return fail(code);
   }
@@ -83,6 +85,7 @@ const STATUS_CODES: Partial<Record<number, ErrorCode>> = {
   419: ErrorCode.UNAUTHORIZED,
   422: ErrorCode.VALIDATION,
   423: ErrorCode.LOCKED,
+  429: ErrorCode.TOO_MANY_REQUESTS,
 };
 
 const buildHeaders = (hasBody: boolean): HeadersInit => {

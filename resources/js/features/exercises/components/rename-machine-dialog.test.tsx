@@ -104,6 +104,7 @@ describe("RenameMachineDialog", () => {
   it.each([
     ["CONFLICT", "A machine with this name already exists."],
     ["FORBIDDEN", "You can only rename machines you added."],
+    ["TOO_MANY_REQUESTS", "Too many requests. Wait a moment and try again."],
     ["UNKNOWN", "Couldn’t rename the machine. Try again."],
   ] as const)(
     "shows %s under the field and stays open",

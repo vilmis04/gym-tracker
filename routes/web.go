@@ -31,8 +31,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/sign-in", localization.RedirectToLocalized).Name("login")
 	route.Get("/dashboard", localization.RedirectToLocalized).Name("dashboard")
 
-	route.Get("/auth/google/redirect", sociallogin.Redirect).Name("google.redirect")
-	route.Get("/auth/google/callback", sociallogin.Callback)
+	google := route.Prefix("/auth/google").Middleware(throttleSignIn)
+	google.Get("/redirect", sociallogin.Redirect).Name("google.redirect")
+	google.Get("/callback", sociallogin.Callback)
 	route.Middleware(auth.Authenticate{}).Post("/sign-out", signin.Destroy).Name("sign-out")
 
 	actions(route.Prefix("/actions").Middleware(auth.Authenticate{}))
@@ -82,12 +83,12 @@ func pages(localized *routing.Router) {
 func actions(route *routing.Router) {
 	route.Patch("/preferences", preferences.Update)
 
-	route.Get("/buddies/search", buddies.Search)
+	route.Get("/buddies/search", buddies.Search).Middleware(throttleUserSearch)
 	route.Post("/buddies/invite-code", buddies.RegenerateInviteCode)
 	route.Delete("/buddies/{connection}", buddies.Destroy).Where("connection", routing.UUID)
 
 	requests := route.Prefix("/buddies/requests/{user}").Where("user", routing.Number)
-	requests.Post("/", buddyrequests.Store)
+	requests.Post("/", buddyrequests.Store).Middleware(throttleBuddyRequests)
 	requests.Delete("/", buddyrequests.Destroy)
 	requests.Post("/accept", buddyrequests.Accept)
 	requests.Post("/decline", buddyrequests.Decline)
@@ -95,20 +96,20 @@ func actions(route *routing.Router) {
 	route.Get("/exercises/search", exercises.Search)
 	route.Get("/exercises/recent", exercises.Recent)
 	route.Get("/exercises/suggestions", exercises.Suggestions)
-	route.Post("/exercises", exercises.Store)
+	route.Post("/exercises", exercises.Store).Middleware(throttleCatalogWrites)
 	route.Get("/exercises/{exercise}", exercises.Show).Where("exercise", routing.UUID)
-	route.Patch("/exercises/{exercise}", exercises.Update).Where("exercise", routing.UUID)
+	route.Patch("/exercises/{exercise}", exercises.Update).Where("exercise", routing.UUID).Middleware(throttleCatalogWrites)
 	route.Delete("/exercises/{exercise}", exercises.Destroy).Where("exercise", routing.UUID)
 	route.Get("/tags", exercises.Tags)
 
-	route.Post("/sessions", sessions.Store)
+	route.Post("/sessions", sessions.Store).Middleware(throttleSessionInvitations)
 	session := route.Prefix("/sessions/{session}").Where("session", routing.UUID)
 	session.Post("/accept", sessions.Accept)
 	session.Post("/decline", sessions.Decline)
 	session.Post("/leave", sessions.Leave)
 	session.Patch("/", sessions.Update)
 	session.Post("/status", sessions.ChangeStatus)
-	session.Post("/participants", sessions.Invite)
+	session.Post("/participants", sessions.Invite).Middleware(throttleSessionInvitations)
 	session.Delete("/participants/{user}", sessions.RemoveParticipant).Where("user", routing.Number)
 	session.Post("/exercises", sessions.AddExercise)
 	session.Get("/last-attempts", sessions.LastAttempts)
@@ -126,8 +127,8 @@ func actions(route *routing.Router) {
 
 	route.Get("/machines/search", machines.Search)
 	route.Get("/machines/suggestions", machines.Suggestions)
-	route.Post("/machines", machines.Store)
-	route.Patch("/machines/{machine}", machines.Update).Where("machine", routing.UUID)
+	route.Post("/machines", machines.Store).Middleware(throttleCatalogWrites)
+	route.Patch("/machines/{machine}", machines.Update).Where("machine", routing.UUID).Middleware(throttleCatalogWrites)
 }
 
 func notFound(*web.Request) *web.Response {

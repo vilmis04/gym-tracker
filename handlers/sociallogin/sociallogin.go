@@ -37,6 +37,10 @@ const (
 	FailedFlashKey = "signInFailed"
 )
 
+// errEmailTaken is a Google account whose email belongs to a user with
+// another Google account.
+var errEmailTaken = errors.New("the email belongs to another Google account")
+
 func Redirect(r *web.Request) *web.Response {
 	return social.Redirect(r, social.Google)
 }
@@ -56,6 +60,9 @@ func Callback(r *web.Request) *web.Response {
 	}
 
 	user, isNew, err := findOrCreateUser(r, profile, email)
+	if errors.Is(err, errEmailTaken) {
+		return signInFailed(r)
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -80,9 +87,11 @@ func Callback(r *web.Request) *web.Response {
 }
 
 // findOrCreateUser returns the user Google's account belongs to: by the
-// Google account ID, else by the verified email (an account created before
-// the Google ID was known), else a new user. The name, email and picture
-// follow the Google account on every sign-in.
+// Google account ID, else by the verified email of a user who has no Google
+// ID yet, else a new user. An address can pass to another person (a company
+// reuses it), so an email never moves a user from one Google account to
+// another: that is errEmailTaken. The name, email and picture follow the
+// Google account on every sign-in.
 func findOrCreateUser(r *web.Request, profile *social.Profile, email string) (models.User, bool, error) {
 	values := db.Values{
 		"name":              displayName(profile, email),
@@ -99,9 +108,17 @@ func findOrCreateUser(r *web.Request, profile *social.Profile, email string) (mo
 		First(r)
 	if db.IsNotFound(err) {
 		user, err = model.Query[models.User]().WhereEq("email", email).First(r)
+		if err == nil && user.ProviderID != nil {
+			return models.User{}, false, errEmailTaken
+		}
 	}
 	if err == nil {
-		return user, false, model.Update(r, &user, values)
+		err = model.Update(r, &user, values)
+		if db.IsUniqueViolation(err) {
+			return models.User{}, false, errEmailTaken
+		}
+
+		return user, false, err
 	}
 	if !db.IsNotFound(err) {
 		return models.User{}, false, err

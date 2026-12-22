@@ -36,13 +36,13 @@ export function useUserSearch(query: string): UserSearchState {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => {
       searchUsers(trimmedQuery, { signal: controller.signal }).then(
-        (users) => {
+        (result) => {
           if (controller.signal.aborted) return;
-          setResponse({ query: trimmedQuery, users, isError: false });
-        },
-        () => {
-          if (controller.signal.aborted) return;
-          setResponse({ query: trimmedQuery, users: [], isError: true });
+          setResponse({
+            query: trimmedQuery,
+            users: result.ok ? result.data : NO_USERS,
+            error: result.ok ? null : result.error,
+          });
         },
       );
     }, SEARCH_DEBOUNCE_MS);
@@ -77,11 +77,17 @@ export function useUserSearch(query: string): UserSearchState {
   }, []);
 
   const actions = { setRelation, refresh, retry };
-  if (!isSearchable) return { status: "idle", users: NO_USERS, ...actions };
+  if (!isSearchable)
+    return { status: "idle", users: NO_USERS, error: null, ...actions };
   if (response?.query !== trimmedQuery)
-    return { status: "loading", users: NO_USERS, ...actions };
-  if (response.isError) return { status: "error", users: NO_USERS, ...actions };
-  return { status: "success", users: response.users, ...actions };
+    return { status: "loading", users: NO_USERS, error: null, ...actions };
+  const { users, error } = response;
+  return {
+    status: error === null ? "success" : "error",
+    users,
+    error,
+    ...actions,
+  };
 }
 
 // One shared empty list, so memos keyed on `users` don't rerun.

@@ -68,11 +68,11 @@ func TestAReturningUserGetsTheirSavedPreferences(t *testing.T) {
 	client.AssertDatabaseCount("users", 1)
 }
 
-func TestAnAccountIsLinkedByItsVerifiedEmail(t *testing.T) {
+func TestAnAccountWithoutAGoogleIDIsLinkedByItsVerifiedEmail(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User, func(u *models.User) {
 		u.Email = "ruta@example.com"
-		u.ProviderID = new("old-id")
+		u.Provider, u.ProviderID = nil, nil
 	})
 
 	client.FakeSocial(social.Google, googleProfile("ruta@example.com")).
@@ -81,6 +81,41 @@ func TestAnAccountIsLinkedByItsVerifiedEmail(t *testing.T) {
 
 	client.AssertDatabaseCount("users", 1)
 	client.AssertDatabaseHas("users", db.Values{"id": user.ID, "provider_id": "google-123"})
+}
+
+// An address may pass to another person, whose Google account is another.
+func TestAnEmailNeverOpensAnotherGoogleAccountsUser(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User, func(u *models.User) {
+		u.Email = "ruta@example.com"
+		u.ProviderID = new("previous-owner")
+	})
+
+	client.FakeSocial(social.Google, googleProfile("ruta@example.com")).
+		Get("/auth/google/callback").
+		AssertRedirect("/lt/sign-in").
+		AssertFlash("signInFailed", true).
+		AssertGuest()
+
+	client.AssertDatabaseCount("users", 1)
+	client.AssertDatabaseHas("users", db.Values{"id": user.ID, "provider_id": "previous-owner"})
+}
+
+func TestAChangedEmailThatAnotherUserHasCannotSignIn(t *testing.T) {
+	client := tests.New(t)
+	client.Create(factories.User, func(u *models.User) { u.Email = "ruta@example.com" })
+	client.Create(factories.User, func(u *models.User) {
+		u.Email = "ruta.old@example.com"
+		u.ProviderID = new("google-123")
+	})
+
+	client.FakeSocial(social.Google, googleProfile("ruta@example.com")).
+		Get("/auth/google/callback").
+		AssertRedirect("/lt/sign-in").
+		AssertFlash("signInFailed", true).
+		AssertGuest()
+
+	client.AssertDatabaseHas("users", db.Values{"email": "ruta.old@example.com", "provider_id": "google-123"})
 }
 
 func TestAnUnverifiedEmailCannotSignIn(t *testing.T) {

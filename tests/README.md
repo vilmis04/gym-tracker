@@ -39,6 +39,10 @@ tests/
                        training_overview_test.go (E09-T05: the progress overview and desktop Home with a fixed clock: months, weeks and the streak in the reader's time zone, which sessions count, the demo seed's numbers, heatmap and sparklines against its summaries and progress, the page, the week agenda),
                        progress_tag_filter_test.go (E09-T06: ?tags= on the progress overview: any tag, volumes, matching days and sessions, against the demo seed's summaries; unknown slugs; Home unfiltered),
                        home_test.go (Home: active session, Up next, pending counts matching their pages, onboarding),
+                       access_control_test.go (E10-T04: every route needs sign-in unless listed as public; every endpoint with an id tried with someone else's),
+                       rate_limits_test.go (routes/throttles.go: the minute and daily limits, per user, sign-in per address),
+                       security_headers_test.go (Content-Security-Policy and the other headers on pages, errors, files and redirects),
+                       reverb_access_test.go (which pages may connect to Reverb; browsers can't publish),
                        app_test.go (locales, page head, preferences, channels, health, dev pages, local sign-in)
   fixtures/metrics/     personal-records.json: metric cases shared by the TypeScript (resources/js/lib/metrics/metrics.test.ts) and SQL (personal_records_test.go) tests, so both compute the same (E08-T08); session-metrics.json: the same for a session's metrics and records (session-metrics.test.ts, exercise_progress_test.go); demo-progress.csv: the demo seed's progress, one line per lifter, exercise and session (same tests)
   e2e/                 end-to-end tests (E10-T01):
@@ -67,6 +71,8 @@ tests/
 - Logged data (sets, notes, session exercises) is written as an acting user: the actions set it; raw SQL in a test calls `actAs(t, client, &user)` first (`session_logging_test.go`), or the triggers refuse (`GS006`). The setting lasts until the test's transaction ends.
 - Load tests: `TestExerciseSearchIsFastWithTenThousandExercises` seeds 10 000 exercises and checks the search's p95; `TestLastAttemptsAreFastWithTwoYearsOfData` seeds 2 years of sessions for 10 users (`seedTwoYearsOfTraining`), checks the last attempt's p95 (< 50 ms) and logs the query's `EXPLAIN (ANALYZE, BUFFERS)` (`go test -run LastAttemptsAreFast -v ./tests/feature/`). `TestProgressIsFastWithTwoYearsOfData` does the same for a year of exercise progress, the logged exercises, a session summary, a page of History, Home's last session, the training overview, the exercise overviews and the whole progress overview (also filtered by tag) and Home pages (< 150 ms). `go test -short` skips them. Inside a test's transaction autovacuum can't run, so they flush the GIN indexes' pending lists and analyze the tables themselves.
 - `TestReadsAreFastWithTenTimesTheDemoData` seeds `demo-load` and holds each reading query under 150 ms (p95). `npm run load-test` measures the running app instead ([docs/performance.md](../docs/performance.md)).
+- **A new endpoint** fails `access_control_test.go` until it is covered: a public one goes into `publicEndpoints`; one with an id in its path into the attempts of `TestNobodyReachesOtherPeoplesRecordsByTheirIDs`, or into `openEndpoints` when anyone signed in may use it.
+- Rate limits count in the memory cache, new for each test; `client.FreezeSecond()` keeps them from refilling, `client.Travel(time.Minute)` lifts them.
 - Dated sessions: `startSessionAt` (`last_attempts_test.go`) moves a session's start (and completion) to a given time; `pastSession` logs sets and notes in a completed session dated so (`pastLog`).
 - Actions can be called directly with `client.Context()` (see `catalog_test.go`); their writes run as savepoints, so a rejected write (unique or foreign key violation) doesn't break the test's transaction.
 

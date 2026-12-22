@@ -36,7 +36,7 @@ type PersonalBest struct {
 // session (a lateral, so each pair reads the (user_id, exercise_id,
 // session_id) index of the last attempt rather than all sets), then the
 // sessions before this one kept, joined once for all pairs, and summed up
-// again. Bindings: the session id four times. Exported only for the load
+// again. Bindings: the session id three times. Exported only for the load
 // test's EXPLAIN (TestLastAttemptsAreFastWithTwoYearsOfData).
 const PreviousBestsSQL = `
 	with current_session as (
@@ -45,8 +45,6 @@ const PreviousBestsSQL = `
 	),
 	lifters as (
 		select user_id from session_participants where session_id = ? and invite_status = 'accepted'
-		union
-		select user_id from session_sets where session_id = ?
 	),
 	per_session as (
 		select session_exercise.id as session_exercise_id, lifters.user_id, grouped.*
@@ -86,12 +84,13 @@ type personalBestRow struct {
 }
 
 // findPreviousBests reads, in one query, the best of each accepted
-// participant of the session, and of anyone else with sets in it, at each
-// of its exercises before it, by session exercise. A user who never did the
+// participant of the session at each of its exercises before it, by session
+// exercise. Someone who left keeps their sets in the session, but what they
+// did elsewhere is no longer the others' to see. A user who never did the
 // exercise before has no entry: their first time is never a record. It
 // checks no access.
 func findPreviousBests(ctx context.Context, sessionID uuid.UUID) (map[uuid.UUID][]PersonalBest, error) {
-	rows, err := db.Select[personalBestRow](ctx, PreviousBestsSQL, sessionID, sessionID, sessionID, sessionID)
+	rows, err := db.Select[personalBestRow](ctx, PreviousBestsSQL, sessionID, sessionID, sessionID)
 	if err != nil {
 		return nil, err
 	}

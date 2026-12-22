@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { errorMessageKey, ErrorCode } from "@/lib/errors";
 
 import { useUserSearch } from "./use-user-search";
 import { UserSearchResultRow } from "./user-search-result-row";
@@ -54,12 +55,18 @@ export function UserSearch({ idleContent }: UserSearchProps) {
 const SearchResults = ({ search }: SearchResultsProps) => {
   const translate = useTranslations("buddies");
   const translateCommon = useTranslations("common");
-  const { status, users, setRelation, refresh, retry } = search;
+  const translateError = useTranslations();
+  const { status, users, error, setRelation, refresh, retry } = search;
+  const errorText = translateError(
+    error === ErrorCode.TOO_MANY_REQUESTS
+      ? errorMessageKey[error]
+      : "buddies.searchFailed",
+  );
 
   const statusText = {
     idle: "",
     loading: translateCommon("loading"),
-    error: translate("searchFailed"),
+    error: errorText,
     success:
       users.length === 0
         ? translate("searchNoResults")
@@ -81,7 +88,7 @@ const SearchResults = ({ search }: SearchResultsProps) => {
         return (
           <EmptyState
             icon={<CloudOff {...EMPTY_STATE_ICON_PROPS} />}
-            message={translate("searchFailed")}
+            message={errorText}
             action={
               <Button variant="secondary" size="sm" onClick={retry}>
                 {translateCommon("tryAgain")}

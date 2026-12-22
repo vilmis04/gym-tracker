@@ -12,6 +12,7 @@ describe("ErrorCode", () => {
       "VALIDATION",
       "CONFLICT",
       "LOCKED",
+      "TOO_MANY_REQUESTS",
       "UNKNOWN",
     ]);
   });

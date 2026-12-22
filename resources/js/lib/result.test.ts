@@ -29,6 +29,7 @@ describe("Result helpers", () => {
         | "VALIDATION"
         | "CONFLICT"
         | "LOCKED"
+        | "TOO_MANY_REQUESTS"
         | "UNKNOWN"
       >();
   });

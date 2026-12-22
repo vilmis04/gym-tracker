@@ -342,7 +342,7 @@ func TestLastAttemptsAreFastWithTwoYearsOfData(t *testing.T) {
 	}
 
 	plan, err = db.Select[string](client.Context(), "explain (analyze, buffers, costs off, summary on) "+actions.PreviousBestsSQL,
-		today.ID, today.ID, today.ID, today.ID)
+		today.ID, today.ID, today.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

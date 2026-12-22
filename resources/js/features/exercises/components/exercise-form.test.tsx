@@ -342,19 +342,17 @@ describe("ExerciseForm", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("says so when the user may not edit the exercise", async () => {
-    vi.mocked(updateExercise).mockResolvedValue({
-      ok: false,
-      error: "FORBIDDEN",
-    });
+  it.each([
+    ["FORBIDDEN", "You can only edit exercises you added."],
+    ["TOO_MANY_REQUESTS", "Too many requests. Wait a moment and try again."],
+  ] as const)("says why when saving fails: %s", async (error, message) => {
+    vi.mocked(updateExercise).mockResolvedValue({ ok: false, error });
     renderForm({ exercise: OWN_EXERCISE, submitAction: "save" });
 
     await user.click(screen.getByRole("button", { name: "Save" }));
     await flush();
 
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "You can only edit exercises you added.",
-    );
+    expect(screen.getByRole("alert")).toHaveTextContent(message);
   });
 
   it("labels the button for adding to a session", () => {

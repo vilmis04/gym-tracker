@@ -16,7 +16,15 @@ describe("scrubString()", () => {
     ["key sb_secret_AbC-123_xyz leaked", "key [Filtered] leaked"],
     [
       "/callback?code=abc123&state=ok&access_token=xyz",
-      "/callback?code=[Filtered]&state=ok&access_token=[Filtered]",
+      "/callback?code=[Filtered]&state=[Filtered]&access_token=[Filtered]",
+    ],
+    [
+      "GET /actions/buddies/search?q=Jonas+Jonaitis failed",
+      "GET /actions/buddies/search?q=[Filtered] failed",
+    ],
+    [
+      "https://gym.example.lt/lt/buddies/add/3q2-7wAAECAwQFBg?ref=qr",
+      "https://gym.example.lt/lt/buddies/add/[Filtered]?ref=[Filtered]",
     ],
   ])("scrubs %j", (input, expected) => {
     expect(scrubString(input)).toBe(expected);
@@ -89,7 +97,7 @@ describe("scrubEvent()", () => {
     expect(json).not.toContain("xyz");
     expect(json).not.toContain("k-123");
     expect(json).not.toContain("r1");
-    expect(json).not.toContain("api_key=secret");
+    expect(json).not.toContain("api_key");
     expect(scrubbed.request?.cookies).toBeUndefined();
     expect(scrubbed.request?.headers).toEqual({
       Authorization: "[Filtered]",
@@ -107,7 +115,28 @@ describe("scrubEvent()", () => {
       event.exception?.values?.[0]?.stacktrace,
     );
     expect(scrubbed.tags).toEqual({ route: "/en/settings" });
-    expect(scrubbed.request?.data).toMatchObject({ note: "hi" });
+  });
+
+  it("removes what people wrote, searched for or are called", () => {
+    const personal = scrubEvent({
+      type: undefined,
+      request: {
+        url: "https://gym.example.lt/lt/buddies",
+        headers: { Referer: "https://gym.example.lt/lt/x?q=Jonas" },
+        query_string: "q=Jonas",
+        data: { note: "Sore knee" },
+      },
+      extra: {
+        entry: { note: "Sore knee", reps: 8 },
+        user: { displayName: "Jonas", avatarUrl: "https://lh3.test/Jonas" },
+        change: { requesterName: "Jonas", requester_name: "Jonas" },
+      },
+      contexts: { browser: { name: "Chrome" } },
+    });
+
+    expect(JSON.stringify(personal)).not.toMatch(/Jonas|Sore knee/);
+    expect(personal.extra).toMatchObject({ entry: { reps: 8 } });
+    expect(personal.contexts).toEqual({ browser: { name: "Chrome" } });
   });
 
   it("doesn't modify the original event", () => {
@@ -147,5 +176,17 @@ describe("scrubBreadcrumb()", () => {
         headers: { authorization: "[Filtered]" },
       },
     });
+  });
+
+  it("keeps the path to a clicked element without its labels", () => {
+    expect(
+      scrubBreadcrumb({
+        category: "ui.click",
+        message:
+          'li.flex > button.size-11[aria-label="Remove Jonas "JJ" [2]"][type="button"] > svg',
+      }).message,
+    ).toBe(
+      'li.flex > button.size-11[aria-label="[Filtered]"][type="[Filtered]"] > svg',
+    );
   });
 });

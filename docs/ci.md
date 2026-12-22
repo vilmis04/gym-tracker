@@ -25,6 +25,21 @@ The job's log names the failed step ("… › Rūta sees both sets on her device
 
 The job runs with `APP_ENV=local`, because `/dev/sign-in` exists only there; nothing in it reaches production. Don't add retries for a flaky test: find what it doesn't wait for.
 
+### Security audit
+
+[`.github/workflows/security.yml`](../.github/workflows/security.yml) is a workflow of its own, not part of **CI passed**: a vulnerability published overnight shouldn't block an unrelated PR. It runs every Monday and on PRs that change `go.mod`, `go.sum`, `package.json`, `package-lock.json`, the `Dockerfile` or the workflow. It needs no secrets.
+
+| Check name (job) | What it runs | Fails when |
+|---|---|---|
+| **Dependency audit** (`dependencies`) | `npm audit --audit-level=high`; `govulncheck ./...` with the latest Go patch release | a high or critical npm advisory, or a Go vulnerability the app's code reaches |
+| **Image scan** (`image`) | builds the image without a cache and scans it with Trivy, run from its container image by digest | a high or critical vulnerability |
+
+When it fails: update the package, or for an Alpine package rebuild ([deployment.md → Security updates](deployment.md#security-updates)). GitHub emails a failed scheduled run to the person who last changed the workflow's schedule. The version and digest of Trivy and the version of `govulncheck` are in the workflow and are updated by hand.
+
+### Dependency updates
+
+[`.github/dependabot.yml`](../.github/dependabot.yml) proposes updates every Monday: npm and Go minor and patch versions in one PR each, major versions one by one, base images and actions in one PR each. Security updates come at once when *Dependabot security updates* is on in the repository's settings.
+
 ### Bundle check
 
 `npm run check:bundle` ([`scripts/check-bundle.mts`](../scripts/check-bundle.mts)) reads the build's manifest, prints every page's first-load JavaScript and fails when the session page's is over 200 kB gzipped. What to do then: [performance.md](performance.md#rules-that-keep-it-so).
@@ -76,6 +91,10 @@ npm run build && npm run e2e
 
 ```bash
 npm run docker:build
+```
+
+```bash
+npm audit --audit-level=high && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 ```
 
 The Go and end-to-end tests need Postgres at `DATABASE_URL` (from `.env`); see [tests/README.md](../tests/README.md).

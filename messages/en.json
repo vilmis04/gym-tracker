@@ -540,6 +540,7 @@
     "validation": "Please check the highlighted fields.",
     "conflict": "This already exists.",
     "locked": "This can no longer be changed.",
+    "tooManyRequests": "Too many requests. Wait a moment and try again.",
     "unknown": "Something went wrong. Please try again.",
     "pageTitle": "Something went wrong",
     "pageDescription": "This page couldn’t be loaded. Check your connection and try again.",

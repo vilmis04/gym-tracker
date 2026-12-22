@@ -12,23 +12,25 @@ import (
 type Code string
 
 const (
-	Unauthorized Code = "UNAUTHORIZED"
-	Forbidden    Code = "FORBIDDEN"
-	NotFound     Code = "NOT_FOUND"
-	Validation   Code = "VALIDATION"
-	Conflict     Code = "CONFLICT"
-	Locked       Code = "LOCKED"
-	Unknown      Code = "UNKNOWN"
+	Unauthorized    Code = "UNAUTHORIZED"
+	Forbidden       Code = "FORBIDDEN"
+	NotFound        Code = "NOT_FOUND"
+	Validation      Code = "VALIDATION"
+	Conflict        Code = "CONFLICT"
+	Locked          Code = "LOCKED"
+	TooManyRequests Code = "TOO_MANY_REQUESTS"
+	Unknown         Code = "UNKNOWN"
 )
 
 var statuses = map[Code]int{
-	Unauthorized: http.StatusUnauthorized,
-	Forbidden:    http.StatusForbidden,
-	NotFound:     http.StatusNotFound,
-	Validation:   http.StatusUnprocessableEntity,
-	Conflict:     http.StatusConflict,
-	Locked:       http.StatusLocked,
-	Unknown:      http.StatusInternalServerError,
+	Unauthorized:    http.StatusUnauthorized,
+	Forbidden:       http.StatusForbidden,
+	NotFound:        http.StatusNotFound,
+	Validation:      http.StatusUnprocessableEntity,
+	Conflict:        http.StatusConflict,
+	Locked:          http.StatusLocked,
+	TooManyRequests: http.StatusTooManyRequests,
+	Unknown:         http.StatusInternalServerError,
 }
 
 func OK(data any) *web.Response {

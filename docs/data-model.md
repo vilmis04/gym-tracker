@@ -31,7 +31,7 @@ One row per person, created at their first Google sign-in (`handlers/sociallogin
 |---|---|---|
 | id | bigint PK | |
 | name | varchar not null | Google display name; not blank (check) |
-| email | varchar not null unique | lowercase, trimmed (check); exact-match buddy search; an existing user with the same **verified** email is linked at sign-in |
+| email | varchar not null unique | lowercase, trimmed (check); exact-match buddy search; an existing user with the same **verified** email and no Google id is linked at sign-in |
 | email_verified_at | timestamp | |
 | password | varchar | unused (Google only); `null` |
 | remember_token | varchar | rotated on sign-out |
@@ -240,6 +240,8 @@ Realtime (E08-T07): no table of its own. Each write action dispatches `events.Se
 
 ## Access summary
 
+Each table and operation with the tests that prove it: [security-review.md](security-review.md#who-may-do-what).
+
 | Table | Read | Write |
 |---|---|---|
 | users | self; buddies and users with a pending request either way; co-participants of a session the user sees (name and photo in `FindSession`); search results and invite links show only name and photo | self: `locale`, `theme`, `invite_code` |
@@ -254,7 +256,7 @@ Realtime (E08-T07): no table of its own. Each write action dispatches `events.Se
 | Query | Purpose |
 |---|---|
 | last attempt | Sets of the user's most recent other session for an exercise (D6). Built (E08-T03): `actions.LastAttemptsSQL`, one query for every (exercise, user) pair: the latest non-cancelled session other than the one being logged (by `coalesce(started_at, scheduled_at)`, then id) among the sessions of the user's sets of that exercise (index `session_sets (user_id, exercise_id, session_id)`), with that session's sets of theirs and their note. Sets of a session the user left still count (their history). |
-| previous bests | A participant's best at an exercise before a session (E08-T08, for the PR chip): `actions.PreviousBestsSQL`, one query for every (session exercise, lifter) pair (accepted members and anyone with sets there): their sets of that exercise grouped per session through the `(user_id, exercise_id, session_id)` index, sessions earlier than this one by `(coalesce(started_at, scheduled_at), id)` and not cancelled; the heaviest weight, the best `estimated_one_rep_max(weight_kg, reps)` of a weighted set and the most reps at 0 kg. Answered as `previousBests` on the session page's `loggedExercises`. |
+| previous bests | A participant's best at an exercise before a session (E08-T08, for the PR chip): `actions.PreviousBestsSQL`, one query for every (session exercise, accepted participant) pair: their sets of that exercise grouped per session through the `(user_id, exercise_id, session_id)` index, sessions earlier than this one by `(coalesce(started_at, scheduled_at), id)` and not cancelled; the heaviest weight, the best `estimated_one_rep_max(weight_kg, reps)` of a weighted set and the most reps at 0 kg. Answered as `previousBests` on the session page's `loggedExercises`. |
 | session metrics | One row per exercise and session of a user's sets (E09-T01): `actions.buildSessionMetricsSQL`, the start of the queries below. Set count, total and max reps, volume, top set (heaviest, then most reps), best `estimated_one_rep_max` of a weighted set, whether all sets were bodyweight, and which bests of all earlier sessions it beat (window functions over the order of "previous bests", cancelled sessions left out). |
 | exercise progress | `actions.ExerciseProgressSQL` (`ViewExerciseProgress`): a user's session metrics at one exercise in a period, through the `(user_id, exercise_id, session_id)` index; someone else's only for sessions both are accepted participants of (D8). |
 | training overview | `actions.TrainingSessionsSQL` (`ViewTrainingOverview`, E09-T05): every session that counts as training (active or completed, the user an accepted participant), oldest first, with its volume and record count from the session metrics. Go groups them by day, week and month in the reader's time zone. The records need the whole history, so nothing is filtered by date in SQL. With tags (E09-T06) the volume is only of the exercises with **any** of them (`anyTagExercisesSQL`, an `in`, so two matching tags count once) and `is_match` says whether the session has one; the record count stays of everything. |

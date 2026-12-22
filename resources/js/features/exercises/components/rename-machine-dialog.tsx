@@ -13,7 +13,7 @@ import {
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { showToast } from "@/components/ui/toast";
-import { type ErrorCode } from "@/lib/errors";
+import { type ErrorCode, errorMessageKey } from "@/lib/errors";
 
 import { renameMachine } from "../machine-actions";
 import { machineNameSchema } from "../schemas";
@@ -59,6 +59,7 @@ export function RenameMachineDialog({
 
 const RenameMachineForm = ({ machine, onRenamed }: RenameMachineFormProps) => {
   const translate = useTranslations("exercises");
+  const translateError = useTranslations();
   const locale = useLocale();
   const [name, setName] = useState(machine.name);
   const [errorCode, setErrorCode] = useState<ErrorCode | null>(null);
@@ -100,7 +101,7 @@ const RenameMachineForm = ({ machine, onRenamed }: RenameMachineFormProps) => {
         error={
           errorCode === null
             ? null
-            : translate(RENAME_ERROR_MESSAGE_KEYS[errorCode])
+            : translateError(RENAME_ERROR_MESSAGE_KEYS[errorCode])
         }
       >
         <Input
@@ -123,11 +124,12 @@ const RenameMachineForm = ({ machine, onRenamed }: RenameMachineFormProps) => {
 };
 
 const RENAME_ERROR_MESSAGE_KEYS = {
-  VALIDATION: "machineNameLength",
-  CONFLICT: "machineNameTaken",
-  FORBIDDEN: "machineRenameForbidden",
-  UNAUTHORIZED: "machineRenameFailed",
-  NOT_FOUND: "machineRenameFailed",
-  LOCKED: "machineRenameFailed",
-  UNKNOWN: "machineRenameFailed",
+  VALIDATION: "exercises.machineNameLength",
+  CONFLICT: "exercises.machineNameTaken",
+  FORBIDDEN: "exercises.machineRenameForbidden",
+  UNAUTHORIZED: "exercises.machineRenameFailed",
+  NOT_FOUND: "exercises.machineRenameFailed",
+  LOCKED: "exercises.machineRenameFailed",
+  TOO_MANY_REQUESTS: errorMessageKey.TOO_MANY_REQUESTS,
+  UNKNOWN: "exercises.machineRenameFailed",
 } as const satisfies Record<ErrorCode, string>;

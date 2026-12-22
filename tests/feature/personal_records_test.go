@@ -205,6 +205,27 @@ func TestEveryParticipantsPreviousBestIsOnTheSessionPage(t *testing.T) {
 	}
 }
 
+// Their sets stay in the session, but what they did in sessions the others
+// weren't in is no longer theirs to see.
+func TestAFormerParticipantsPreviousBestIsNotShown(t *testing.T) {
+	client := tests.New(t)
+	logging := startLoggingSession(t, client)
+	jonas, ruta := logging.jonas, logging.ruta
+	pastSession(t, client, ruta, nil, logging.exercise.ExerciseID, time.Now().UTC().Add(-7*24*time.Hour), pastLog{
+		sets: map[*models.User][]string{&ruta: {"60×8"}},
+	})
+	logSet(t, client, ruta, logging.exercise, ruta, "50", 5)
+	if bests := pageBests(t, client, jonas, logging.session); len(bests) != 1 {
+		t.Fatalf("bests are %v, want Rūta's while she is in the session", bests)
+	}
+
+	changeParticipation(client, ruta, logging.session, "leave").AssertOK()
+
+	if bests := pageBests(t, client, jonas, logging.session); len(bests) != 0 {
+		t.Errorf("bests are %v after Rūta left, want none", bests)
+	}
+}
+
 func describeOptional(value *string) string {
 	if value == nil {
 		return "none"

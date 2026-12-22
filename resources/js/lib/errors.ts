@@ -20,6 +20,8 @@ export const ErrorCode = {
   CONFLICT: "CONFLICT",
   /** The record can no longer be changed (e.g. a locked session). */
   LOCKED: "LOCKED",
+  /** Over a rate limit; it lifts by itself. */
+  TOO_MANY_REQUESTS: "TOO_MANY_REQUESTS",
   /** Anything unexpected; reported to error tracking. */
   UNKNOWN: "UNKNOWN",
 } as const;
@@ -36,6 +38,7 @@ export const errorMessageKey = {
   VALIDATION: "errors.validation",
   CONFLICT: "errors.conflict",
   LOCKED: "errors.locked",
+  TOO_MANY_REQUESTS: "errors.tooManyRequests",
   UNKNOWN: "errors.unknown",
 } as const satisfies Record<ErrorCode, ErrorMessageKey>;
 
