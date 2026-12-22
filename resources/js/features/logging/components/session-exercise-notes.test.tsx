@@ -68,6 +68,7 @@ const createEntry = (notes: readonly SessionLogNote[]): SessionLogEntry => ({
   hasFormerParticipantData: false,
   sets: [],
   notes,
+  previousBests: [],
 });
 
 const createNote = (

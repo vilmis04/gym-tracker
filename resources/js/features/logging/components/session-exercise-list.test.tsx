@@ -108,6 +108,7 @@ const createEntry = (
   hasFormerParticipantData: false,
   sets: [],
   notes: [],
+  previousBests: [],
   ...overrides,
 });
 

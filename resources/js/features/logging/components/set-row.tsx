@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 
 import { Avatar } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FOCUS_RING_CLASS_NAME } from "@/components/ui/focus-ring";
 import { useFormat } from "@/lib/i18n/format/use-format";
@@ -21,7 +22,8 @@ import type { SetDraft, SetRowProps } from "../logging.types";
  * so under its values with **Retry**, and its × discards the change. A
  * read-only log shows the values alone. A set someone else typed for the
  * participant shows that person's avatar before the × (E08-T07), as a
- * note saved by someone else does.
+ * note saved by someone else does. A personal record (E08-T08) has the
+ * mock-up's small ochre "PR" right after its values.
  */
 export function SetRow({
   set,
@@ -70,6 +72,7 @@ export function SetRow({
   const isSaving =
     set.status === "saving" || (set.isNew && set.status === "saved");
   const isFailed = set.status === "failed";
+  const isPersonalRecord = set.personalRecord !== null;
   // A new set that failed was never logged: Retry or discard it. One being
   // saved waits (its button stays, so focus isn't lost).
   const canChange = canEdit && !(isFailed && set.isNew);
@@ -125,42 +128,57 @@ export function SetRow({
         {set.setNumber}
       </span>
       <div className="flex min-w-0 flex-1 flex-col py-1">
-        {canChange ? (
-          <button
-            ref={valuesButtonRef}
-            type="button"
-            aria-label={
-              isSaving
-                ? `${translate("editSet", { number: set.setNumber, values })} ${translate("setSaving")}`
-                : translate("editSet", { number: set.setNumber, values })
-            }
-            aria-disabled={isSaving || undefined}
-            onClick={() => {
-              if (isSaving) return;
-              setEditDraft({ weightKg: Number(set.weightKg), reps: set.reps });
-            }}
-            className={cn(
-              "-mx-1 min-h-11 rounded-sm px-1 text-left text-lg font-medium tabular-nums",
-              isSaving && "text-muted-foreground",
-              FOCUS_RING_CLASS_NAME,
-            )}
-          >
-            {values}
-          </button>
-        ) : (
-          <span
-            className={cn(
-              "text-lg font-medium tabular-nums",
-              isSaving && "text-muted-foreground",
-            )}
-          >
-            <span className="sr-only">{`${set.setNumber}. `}</span>
-            {values}
-            {isSaving && (
-              <span className="sr-only">{` ${translate("setSaving")}`}</span>
-            )}
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          {canChange ? (
+            <button
+              ref={valuesButtonRef}
+              type="button"
+              aria-label={[
+                translate("editSet", { number: set.setNumber, values }),
+                isSaving ? translate("setSaving") : null,
+                isPersonalRecord ? translate("personalRecordLabel") : null,
+              ]
+                .filter((part) => part !== null)
+                .join(" ")}
+              aria-disabled={isSaving || undefined}
+              onClick={() => {
+                if (isSaving) return;
+                setEditDraft({
+                  weightKg: Number(set.weightKg),
+                  reps: set.reps,
+                });
+              }}
+              className={cn(
+                "-mx-1 min-h-11 rounded-sm px-1 text-left text-lg font-medium tabular-nums",
+                isSaving && "text-muted-foreground",
+                FOCUS_RING_CLASS_NAME,
+              )}
+            >
+              {values}
+            </button>
+          ) : (
+            <span
+              className={cn(
+                "text-lg font-medium tabular-nums",
+                isSaving && "text-muted-foreground",
+              )}
+            >
+              <span className="sr-only">{`${set.setNumber}. `}</span>
+              {values}
+              {isSaving && (
+                <span className="sr-only">{` ${translate("setSaving")}`}</span>
+              )}
+              {isPersonalRecord && (
+                <span className="sr-only">{` ${translate("personalRecordLabel")}`}</span>
+              )}
+            </span>
+          )}
+          {isPersonalRecord && (
+            <Badge variant="warning-soft" aria-hidden="true">
+              {translate("personalRecordBadge")}
+            </Badge>
+          )}
+        </div>
         {isFailed && (
           <span className="flex items-center gap-2 text-sm font-medium text-destructive">
             {translate("setNotSaved")}

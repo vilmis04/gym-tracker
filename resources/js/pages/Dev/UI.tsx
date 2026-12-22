@@ -232,7 +232,8 @@ export default function UiPage() {
           <Badge>Planned</Badge>
           <Badge variant="primary">Active</Badge>
           <Badge variant="success">Saved</Badge>
-          <Badge variant="warning">PR</Badge>
+          <Badge variant="warning">Warning</Badge>
+          <Badge variant="warning-soft">PR</Badge>
           <Badge variant="destructive">Declined</Badge>
         </div>
       </DemoSection>

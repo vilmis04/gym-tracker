@@ -34,6 +34,10 @@
 
 **Depends on:** E08-T01
 
+**Note from E08-T08 (built early, extend rather than replace):** the PR chip needed part of this task first.
+- **Pre-built:** TS `resources/js/lib/metrics/` — `estimateOneRepMaxHundredths(set)` (Epley as above, rounded to 0.01 kg with integer arithmetic so halves round like Postgres), `findPersonalBest(sets)` (heaviest weight at ≥ 1 rep, best e1RM of a weighted set, most reps of a 0 kg set), `findPersonalRecords(sets, previousBest)` (per set: `weight` / `estimated_one_rep_max` / `reps` / none; a set must beat the earlier sessions *and* the sets before it in the session; the first time is never a PR). SQL: `estimated_one_rep_max(weight_kg numeric, reps integer)` (migration `2026_12_18_000004_add_estimated_one_rep_max`) and `actions.PreviousBestsSQL` (each participant's best before a session: earlier by `coalesce(started_at, scheduled_at)`, then id; cancelled skipped), answered as `previousBests` on the session page's `loggedExercises`. Shared cases: `tests/fixtures/metrics/personal-records.json`, run by `resources/js/lib/metrics/metrics.test.ts` and `tests/feature/personal_records_test.go` (the start of the first criterion's shared test; the second criterion's 100 × 5 = 116.67 is in it).
+- **Still to build:** top set, volume, total reps, set count, session-level bodyweight metrics, the two RPCs, the access rule (D8), the demo seed, the 150 ms load test, and fixture cases for all of them (add to the same file, or a sibling read the same way). Session-level PR = "a session's metric higher than all earlier sessions", which agrees with T08: a session has a PR exactly when one of its sets has one.
+
 ### E09-T02 · Dashboard: user per session — `M`
 **Why:** Right after a workout and later in history, users want a clear summary of what they did and whether they improved.
 

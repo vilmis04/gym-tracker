@@ -29,9 +29,11 @@ tests/
                        session_sets_test.go (set endpoints: log / edit / delete for any member, idempotent client ids, validation, LOCKED / cancelled; Copy all batch: in order, all or none),
                        session_notes_test.go (note endpoint: any member, last save wins, blank deletes, 1000 characters, members only, editor's name on the page),
                        session_sync_test.go (live sync: every session write broadcasts SessionChanged after commit, the sender's socket left out, members-only presence channel),
-                       last_attempts_test.go (last attempt endpoint: D6, participants only, canOpenSession, 2-year load test with EXPLAIN),
+                       last_attempts_test.go (last attempt endpoint: D6, participants only, canOpenSession, 2-year load test with EXPLAIN, also of the session log with previous bests),
+                       personal_records_test.go (E08-T08: estimated_one_rep_max and the session page's previousBests against the shared metric cases),
                        home_test.go (Home: active session, Up next, pending counts matching their pages, onboarding),
                        app_test.go (locales, page head, preferences, channels, health, dev pages, local sign-in)
+  fixtures/metrics/     personal-records.json: metric cases shared by the TypeScript (resources/js/lib/metrics/metrics.test.ts) and SQL (personal_records_test.go) tests, so both compute the same (E09-T01)
   e2e/                 session-sync.e2e.mts: two members' phones in two browser contexts (E08-T07)
   helpers/             Vitest helpers: renderWithIntl(), stubInertiaPage() / createPage(), createTestUser(), createFakeEcho()
   setup/unit.ts        Vitest setup: jest-dom, an Inertia mock, browser APIs jsdom lacks

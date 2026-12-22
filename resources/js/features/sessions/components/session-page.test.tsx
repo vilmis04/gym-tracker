@@ -339,6 +339,7 @@ const LOGGED_SQUAT: SessionLogEntry = {
   hasFormerParticipantData: false,
   sets: [],
   notes: [],
+  previousBests: [],
 };
 
 describe("SessionPage's exercises", () => {
