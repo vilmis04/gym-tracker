@@ -21,8 +21,10 @@ import type {
  *   invitations are unanswered; an active session is labelled **Continue**.
  * - Invitations: "07:30 · Jonas invited you", no label: **Decline** /
  *   **Accept** sit beside the row (E07-T04).
- * - History: "18:05 · with Jonas" (exercises and PR counts come with
- *   E08 / E09); a cancelled session is muted and labelled "Cancelled".
+ * - History: "5 exercises · with Jonas" (the reader's own; the time in
+ *   their place when they logged none), labelled "2 PR" when some of those
+ *   have a personal record (E09-T02); a cancelled session is muted and
+ *   labelled "Cancelled".
  *
  * A session's time is when it started, else when it was planned for, as the
  * server orders History.
@@ -32,6 +34,7 @@ export function useSessionRowText(): (
   tab: SessionsTab,
 ) => SessionRowText {
   const translate = useTranslations("sessions");
+  const translateCount = useTranslations("counts");
   const format = useFormat();
   const { getTitle } = useSessionTitles();
   const getCompanionsText = useCompanionsText();
@@ -69,26 +72,38 @@ export function useSessionRowText(): (
       if (session.status === "cancelled") {
         return { text: translate("statusCancelled"), isAction: false };
       }
+      const recordCount = session.results?.recordCount ?? 0;
+      if (recordCount > 0) {
+        return {
+          text: translate("recordCount", { count: recordCount }),
+          isAction: false,
+        };
+      }
       return null;
     };
 
     return (session, tab) => {
       const time = new Date(session.startedAt ?? session.scheduledAt);
       const fullDate = format.date(time);
+      const exerciseCount = session.results?.exerciseCount ?? 0;
+      const timeOrExercises =
+        exerciseCount > 0
+          ? translateCount("exercises", { count: exerciseCount })
+          : format.time(time);
       return {
         dayLabel:
           fullDate === today ? translate("today") : format.shortWeekday(time),
         dayOfMonth: format.dayOfMonth(time),
         fullDate,
         title: getTitle(session),
-        details: [format.time(time), ...describePeople(session, tab)].join(
+        details: [timeOrExercises, ...describePeople(session, tab)].join(
           DETAILS_SEPARATOR,
         ),
         label: getLabel(session, tab),
         isMuted: session.status === "cancelled",
       };
     };
-  }, [translate, format, getTitle, getCompanionsText, now]);
+  }, [translate, translateCount, format, getTitle, getCompanionsText, now]);
 }
 
 const DETAILS_SEPARATOR = " · ";

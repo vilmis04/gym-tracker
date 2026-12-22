@@ -21,8 +21,6 @@ import type { SessionTimeOptions, SessionTimeText } from "../sessions.types";
  *   "Cancelled".
  * - `companions`: who the reader trains with ("with Jonas and Ona"), `null`
  *   when nobody else joined.
- * - `summary`: what **Complete** sums up: "42 min · with Jonas and Ona" or
- *   "42 min · solo" (exercise and set counts come with E08).
  */
 export function useSessionTime({
   session,
@@ -69,11 +67,7 @@ export function useSessionTime({
     ].join(SEPARATOR);
   };
 
-  return {
-    status: getStatus(),
-    companions,
-    summary: [duration, companions ?? translate("solo")].join(SEPARATOR),
-  };
+  return { status: getStatus(), companions };
 }
 
 const SEPARATOR = " · ";

@@ -37,6 +37,7 @@ const ACTIVE: SessionListItem = {
   companionNames: ["Jonas", "Ona"],
   invitedCount: 0,
   invitedBy: null,
+  results: null,
 };
 
 const PLANNED: SessionListItem = {
@@ -50,6 +51,7 @@ const PLANNED: SessionListItem = {
   companionNames: [],
   invitedCount: 2,
   invitedBy: null,
+  results: null,
 };
 
 const INVITATION: SessionListItem = {
@@ -63,6 +65,7 @@ const INVITATION: SessionListItem = {
   companionNames: ["Jonas"],
   invitedCount: 1,
   invitedBy: { id: "7", displayName: "Jonas", avatarUrl: null },
+  results: null,
 };
 
 const COMPLETED: SessionListItem = {
@@ -76,6 +79,7 @@ const COMPLETED: SessionListItem = {
   companionNames: ["Jonas", "Ona", "Rūta", "Petras"],
   invitedCount: 0,
   invitedBy: null,
+  results: null,
 };
 
 const CANCELLED: SessionListItem = {
@@ -323,6 +327,45 @@ describe("SessionsPage", () => {
       screen.queryByRole("button", { name: "Load more" }),
     ).not.toBeInTheDocument();
   });
+
+  it.each([
+    { locale: "en", details: "5 exercises · with Jonas", label: "2 PR" },
+    { locale: "lt", details: "5 pratimai · kartu: Jonas", label: "2 PR" },
+  ] as const)(
+    "shows what the reader did and links to its summary in $locale",
+    ({ locale, details, label }) => {
+      renderPage({
+        locale,
+        tab: "history",
+        history: [
+          {
+            ...COMPLETED,
+            companionNames: ["Jonas"],
+            results: { exerciseCount: 5, recordCount: 2 },
+          },
+          {
+            ...CANCELLED,
+            results: { exerciseCount: 1, recordCount: 0 },
+          },
+        ],
+      });
+
+      const [completed, cancelled] = within(
+        screen.getByRole("tabpanel"),
+      ).getAllByRole("link");
+      expect(visibleText(completed)).toMatch(
+        new RegExp(`${details} ${label}$`),
+      );
+      expect(completed).toHaveAttribute(
+        "href",
+        `/${locale}/progress/session/${COMPLETED.id}`,
+      );
+      expect(cancelled).toHaveAttribute(
+        "href",
+        `/${locale}/sessions/${CANCELLED.id}`,
+      );
+    },
+  );
 
   it("offers Load more while older sessions follow", async () => {
     renderPage({ tab: "history", hasMoreHistory: true });

@@ -19,11 +19,12 @@ import (
 // /{locale}/sessions.
 
 type sessionRow struct {
-	ID             string             `json:"id"`
-	Status         string             `json:"status"`
-	CompanionNames []string           `json:"companionNames"`
-	InvitedCount   int                `json:"invitedCount"`
-	InvitedBy      *actions.BuddyUser `json:"invitedBy"`
+	ID             string                  `json:"id"`
+	Status         string                  `json:"status"`
+	CompanionNames []string                `json:"companionNames"`
+	InvitedCount   int                     `json:"invitedCount"`
+	InvitedBy      *actions.BuddyUser      `json:"invitedBy"`
+	Results        *actions.SessionResults `json:"results"`
 }
 
 // historyPage is the history prop: one page of a cursor paginator.

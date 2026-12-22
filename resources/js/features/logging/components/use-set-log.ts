@@ -56,7 +56,7 @@ export function useSetLog({
   entries,
 }: {
   entries: readonly SessionLogEntry[];
-}): SetLogActions & { getSets: SetLookup } {
+}): SetLogActions & { getSets: SetLookup; hasUnsavedSets: boolean } {
   const translate = useTranslations();
   const format = useFormat();
   const currentUserId = useCurrentUser()?.id ?? null;
@@ -277,6 +277,9 @@ export function useSetLog({
 
   return {
     getSets,
+    hasUnsavedSets: [...changes.values()].some(
+      ({ status }) => status !== "saved",
+    ),
     logSet: (entryId: string, participantId: string, values: SetValues) => {
       triggerHapticFeedback();
       startChange(crypto.randomUUID(), {

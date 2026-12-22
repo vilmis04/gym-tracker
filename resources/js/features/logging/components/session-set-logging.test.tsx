@@ -123,6 +123,7 @@ const renderLog = ({
       entries={nextEntries}
       participants={[RUTA, JONAS]}
       canEdit
+      onUnsavedChange={vi.fn()}
     />
   );
   const view = renderWithIntl(renderList(entries), { locale: "en" });

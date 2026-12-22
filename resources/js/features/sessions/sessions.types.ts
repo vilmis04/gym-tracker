@@ -198,6 +198,16 @@ export interface SessionListItem extends TitledSession {
   invitedCount: number;
   /** Who invited the user, on the Invitations tab only. */
   invitedBy: BuddyUser | null;
+  /** On finished sessions (History, Home's last session) only. */
+  results: SessionResults | null;
+}
+
+/** What the user did in a finished session (actions.SessionResults). */
+export interface SessionResults {
+  /** Exercises they logged sets of. */
+  exerciseCount: number;
+  /** How many of those have a personal record; 0 once cancelled. */
+  recordCount: number;
 }
 
 /** One page of History (a cursor paginator's JSON; only `data` is read). */
@@ -229,7 +239,7 @@ export interface SessionRowText {
   /** The long date, for screen readers and the tooltip. */
   fullDate: string;
   title: string;
-  /** The muted line: "07:30 · with Jonas and Ona". */
+  /** "07:30 · with Jonas and Ona", or "5 exercises · with Jonas". */
   details: string;
   label: SessionRowLabel | null;
   /** Cancelled sessions are muted. */
@@ -322,7 +332,7 @@ export interface SessionControlsProps extends Pick<
   | "recentLocations"
 > {
   title: string;
-  /** "42 min · with Jonas and Ona": what **Complete** sums up. */
+  /** "5 exercises · 42 sets": what **Complete** sums up. */
   completeSummary: string;
   /** The status change being sent, whose button shows a spinner. */
   pendingAction: SessionStatusAction | null;
@@ -372,6 +382,11 @@ export interface SessionManagementOptions {
   sessionId: string;
   /** Gets focus after a change reloaded the page. */
   contentRef: RefObject<HTMLElement | null>;
+  /**
+   * Whether sets or notes on this device aren't saved yet: **Complete**
+   * then stays on the page, where they can be retried.
+   */
+  hasUnsavedChangesRef: RefObject<boolean>;
 }
 
 /** The session page's texts that follow the clock (useSessionTime). */
@@ -393,6 +408,11 @@ export interface UpNextSectionProps {
   session: SessionListItem;
 }
 
+/** Home's "Last session" (E09-T02): the latest completed one. */
+export interface LastSessionSectionProps {
+  session: SessionListItem;
+}
+
 /** Home's pending row for session invitations (E07-T07). */
 export interface PendingSessionInvitationsLinkProps {
   /** Unanswered invitations, as the Invitations tab lists; hidden at 0. */
@@ -404,8 +424,6 @@ export interface SessionTimeText {
   status: string;
   /** "with Jonas and Ona"; `null` when nobody else joined. */
   companions: string | null;
-  /** "42 min · with Jonas and Ona" (or "· solo"). */
-  summary: string;
 }
 
 export interface SessionParticipationOptions {

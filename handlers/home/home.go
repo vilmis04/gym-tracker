@@ -1,5 +1,5 @@
 // Package home serves Home, the first page after signing in (E07-T07): the
-// active session or Start session, Up next, the pending rows and, for new
+// active session or Start session, Up next, the last session, the pending rows and, for new
 // users, the onboarding steps.
 package home
 
@@ -15,8 +15,8 @@ import (
 	"app/support/pagehead"
 )
 
-// Show loads Home's sections concurrently, one query each (the two session
-// sections share one), so the page is as slow as its slowest query and
+// Show loads Home's sections concurrently, one query each (the active and
+// the next session share one), so the page is as slow as its slowest query and
 // arrives with every section in its props: Home makes no requests of its
 // own.
 func Show(r *web.Request) *web.Response {
@@ -24,11 +24,16 @@ func Show(r *web.Request) *web.Response {
 
 	userID := models.CurrentUser(r).ID
 	var sessions actions.HomeSessions
+	var lastSession *actions.SessionListItem
 	var onboarding *actions.OnboardingProgress
 	var pendingSessionInvitationCount, pendingBuddyRequestCount int
 	err := task.Run(r,
 		func(ctx context.Context) (err error) {
 			sessions, err = actions.FindHomeSessions(ctx, userID)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			lastSession, err = actions.FindLastCompletedSession(ctx, userID)
 			return err
 		},
 		func(ctx context.Context) (err error) {
@@ -51,6 +56,7 @@ func Show(r *web.Request) *web.Response {
 	return inertia.Render("Home", inertia.Props{
 		"activeSession":                 sessions.Active,
 		"upNextSession":                 sessions.UpNext,
+		"lastSession":                   lastSession,
 		"pendingSessionInvitationCount": pendingSessionInvitationCount,
 		"pendingBuddyRequestCount":      pendingBuddyRequestCount,
 		"onboarding":                    onboarding,

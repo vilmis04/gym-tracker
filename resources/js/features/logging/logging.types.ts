@@ -196,6 +196,11 @@ export interface SessionExerciseListProps {
    * list is read-only (cancelled, locked).
    */
   canEdit: boolean;
+  /**
+   * Whether leaving the page now would lose something: a set not saved
+   * yet, or a note that couldn't be (one being saved still arrives).
+   */
+  onUnsavedChange: (hasUnsavedChanges: boolean) => void;
 }
 
 export interface SessionExerciseItemProps extends SessionExerciseMenuProps {
@@ -379,6 +384,8 @@ export type SetLookup = (
 ) => readonly DisplayedSet[];
 
 export interface ParticipantSwitcherProps {
+  /** What the choice is for: "Logging for". */
+  label: string;
   participants: readonly BuddyUser[];
   selectedId: string;
   onSelect: (participantId: string) => void;
@@ -434,6 +441,8 @@ export interface NoteTarget {
 }
 
 export interface NoteLog {
+  /** Notes that couldn't be saved, waiting for Retry. */
+  hasFailedNotes: boolean;
   getNote: (entryId: string, participantId: string) => DisplayedNote | null;
   /** This device's last save of the note; `undefined`: none pending. */
   getNoteStatus: (

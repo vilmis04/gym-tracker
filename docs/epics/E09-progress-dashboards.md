@@ -72,13 +72,28 @@
 **Out of scope:** Sharing the summary outside the app.
 
 **Acceptance criteria**
-- [ ] Totals and per-exercise numbers match the logged sets (fixture test).
-- [ ] Delta arrows compare to the participant's last attempt (D6); "First time" when there's none.
-- [ ] Switching participant shows that person's summary for the same session.
-- [ ] Non-participants get a 404.
-- [ ] Readable on a 360 px phone in both themes and languages.
+- [x] Totals and per-exercise numbers match the logged sets (fixture test). — `TestTotalsMatchTheLoggedSetsOfTheDemoSeed` adds up the demo seed's sets of every lifter and completed session on its own and compares the summary's totals (and History's counts); per exercise, T01's shared cases (`TestSessionMetricsMatchTheSharedCases`). The page prints the server's numbers (`session-summary-page.test.tsx`).
+- [x] Delta arrows compare to the participant's last attempt (D6); "First time" when there's none. — `TestTheSummaryPageShowsTheChosenParticipant`; up, down, same and first time in `session-summary-page.test.tsx`. "Last attempt" is the latest one before this session (T01's decision).
+- [x] Switching participant shows that person's summary for the same session. — the same Go test (`?participant=`), and in the browser: a chip, Back and a shared link.
+- [x] Non-participants get a 404. — the same Go test: a stranger, an invitee, an unknown or malformed participant or session.
+- [x] Readable on a 360 px phone in both themes and languages. — checked in the browser at 360, 390 and 1280 px, light and dark, EN and LT: no horizontal scroll, no console errors.
 
 **Depends on:** E09-T01, E07-T05
+
+**Done (E09-T02):** the look is in [design-system.md](../design-system.md#session-summary-e09-t02).
+- **Page** `SessionSummary` at `/{locale}/progress/session/{session}` (`handlers/sessions/summary.go`, `sessions.Summary`): props `session` (as on the session page) and `summary` (`ViewSessionSummary`). `?participant={userId}` says whose, the reader without it; `getSessionSummaryPath(locale, sessionId, participantId?)` builds the link. No migration, no JSON endpoint.
+- **UI** in `resources/js/features/progress/`: `SessionSummaryTotals`, `SummaryExercise`, `TopSetChange`, and `progress.types.ts` (`ExerciseAttempt`, `MetricsChange`, … mirror the Go structs). The switcher is E08's `ParticipantSwitcher`, now with a `label`.
+- **The change is the top set's:** kilograms when the weight changed, else reps, else "= Same". Bodyweight top sets always change in reps, so one rule covers both.
+- **Entry points.** **Complete session** opens the summary in the session page's place in history (Back doesn't reopen a session that looks active). It stays on the page while a set or note isn't saved, because leaving would lose it. History's completed rows, Home's new **Last session** row and **View summary** on a completed session's page open it too; its **Open session** link leads back.
+- **History** rows read "5 exercises · with Jonas" with "2 PR" at the end: `SessionListItem.results {exerciseCount, recordCount}` (`null` in the other lists), the reader's own, from the list's one query (`SessionHistorySQL`: the page first, then the metrics of only its exercises; p95 ≈ 10 ms with two years of data). A cancelled session counts no PRs there. `FindLastCompletedSession` is the same query for Home.
+- **Decisions.** Cancelled, planned and active sessions have a summary too (their status is in the subtitle); without sets it is an empty state. A cancelled session has no duration ("—"). "Last time" links to that session's page, not its summary: the participant shown may have left it. One PR chip per exercise, so the chips add up to the PR total.
+- **Until T03** an exercise's name opens its library page (`getExercisePath`), so there is no dead link.
+- **Not verified:** a human design review (Q13: no mock-up); screen readers beyond the accessible names.
+
+**Hand-offs from E09-T02:**
+- **E09-T03:** in `features/progress/components/summary-exercise.tsx` change the name's `href` from `getExercisePath` to the exercise's progress page (`/{locale}/progress/exercise/{exercise.id}`), always the reader's own (D10); add the expectation to `session-summary-page.test.tsx` and update design-system.md → Session summary. Points and rows open `getSessionSummaryPath(locale, sessionId)` when `canOpenSession`. Reuse `ExerciseAttempt` from `progress.types.ts` and add the page to `SIGNED_IN_PAGES` in `app.tsx`, or it renders without the app shell.
+- **E09-T05:** "By session" can use `ListSessionHistory` and `SessionRow` (exercise and PR counts included). Home already has the **Last session** row below Up next; decide whether desktop's stats replace it.
+- **E09-T06:** the summary has no tag filter; its exercises carry their `tags`.
 
 ### E09-T03 · Dashboard: user per exercise — `M`
 **Why:** The main progress view: how one exercise developed over time.

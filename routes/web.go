@@ -67,6 +67,7 @@ func pages(localized *routing.Router) {
 	app.Get("/sessions/new", sessions.New)
 	app.Get("/sessions/{session}", sessions.Show).Where("session", routing.UUID)
 	app.Get("/progress", sections.Progress)
+	app.Get("/progress/session/{session}", sessions.Summary).Where("session", routing.UUID)
 	app.Get("/buddies", buddies.Index)
 	app.Get("/buddies/add/{code}", invites.Show)
 	app.Get("/exercises", exercises.Library)

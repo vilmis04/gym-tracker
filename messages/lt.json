@@ -56,7 +56,8 @@
     "onboardingAddBuddy": "Pridėkite treniruočių draugą",
     "onboardingStartSession": "Pradėkite pirmąją treniruotę",
     "onboardingLogSet": "Užregistruokite pirmąją seriją",
-    "onboardingStepDone": "atlikta"
+    "onboardingStepDone": "atlikta",
+    "lastSession": "Paskutinė treniruotė"
   },
   "sessions": {
     "newSession": "Nauja treniruotė",
@@ -158,7 +159,10 @@
     "everyoneInvited": "Visi jūsų draugai jau dalyvauja arba yra pakviesti.",
     "loadingBuddies": "Įkeliami jūsų draugai",
     "when": "Kada",
-    "location": "Vieta"
+    "location": "Vieta",
+    "recordCount": "{count} PR",
+    "nothingLogged": "Serijų dar neužregistruota.",
+    "viewSummary": "Peržiūrėti santrauką"
   },
   "newSession": {
     "when": "Kada",
@@ -347,7 +351,24 @@
   },
   "progress": {
     "emptyState": "Čia matysite kiekvieno pratimo pažangą.",
-    "libraryLink": "Peržiūrėti pratimus"
+    "libraryLink": "Peržiūrėti pratimus",
+    "summary": "Santrauka",
+    "openSession": "Atidaryti treniruotę",
+    "summaryOf": "Kieno santrauka",
+    "duration": "Trukmė",
+    "exercises": "Pratimai",
+    "sets": "Serijos",
+    "volume": "Apimtis",
+    "records": "PR",
+    "totals": "Iš viso",
+    "topSet": "Geriausia serija",
+    "totalReps": "Kartojimai",
+    "increase": "Daugiau nei praėjusį kartą: {change}",
+    "decrease": "Mažiau nei praėjusį kartą: {change}",
+    "noChange": "Tiek pat",
+    "noChangeLabel": "Tiek pat, kiek praėjusį kartą",
+    "emptyOwnSummary": "Šioje treniruotėje serijų neužregistravote.",
+    "emptySummary": "{name} šioje treniruotėje serijų neužregistravo."
   },
   "buddies": {
     "emptyState": "Čia matysite savo treniruočių draugus ir draugystės kvietimus.",

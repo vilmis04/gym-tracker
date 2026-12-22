@@ -5,7 +5,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { showToast } from "@/components/ui/toast";
 import type { Buddy } from "@/features/buddies/buddies.types";
-import type { SessionLogEntry } from "@/features/logging/logging.types";
+import type {
+  SessionLogEntry,
+  SessionLogSet,
+} from "@/features/logging/logging.types";
+import { logSet } from "@/features/logging/set-actions";
 import type { Locale } from "@/lib/i18n/i18n.types";
 import SessionPage from "@/pages/Session";
 import { stubInertiaPage } from "@tests/helpers/inertia-page";
@@ -30,6 +34,10 @@ vi.mock("../session-actions", () => ({
   updateSessionDetails: vi.fn(),
   inviteBuddiesToSession: vi.fn(),
   removeSessionParticipant: vi.fn(),
+}));
+vi.mock(import("@/features/logging/set-actions"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  logSet: vi.fn(),
 }));
 // The picker loads suggestions when it mounts; the exercise list's own
 // tests cover adding (features/logging).
@@ -342,6 +350,29 @@ const LOGGED_SQUAT: SessionLogEntry = {
   previousBests: [],
 };
 
+const createSet = (id: string, userId: string): SessionLogSet => ({
+  id,
+  userId,
+  setNumber: 1,
+  weightKg: "60.00",
+  reps: 8,
+  recordedBy: userId,
+  createdAt: "2026-12-22T12:10:00Z",
+  updatedAt: "2026-12-22T12:10:00Z",
+});
+
+// Jonas's and Rūta's set; the exercise nobody did yet doesn't count.
+const LOGGED_EXERCISES: readonly SessionLogEntry[] = [
+  {
+    ...LOGGED_SQUAT,
+    sets: [
+      createSet("5e700000-0000-4000-8000-000000000001", "1"),
+      createSet("5e700000-0000-4000-8000-000000000002", "2"),
+    ],
+  },
+  { ...LOGGED_SQUAT, id: "e0000000-0000-4000-8000-000000000002", position: 2 },
+];
+
 describe("SessionPage's exercises", () => {
   it("lists them with Add exercise while the session is active", () => {
     renderParticipantPage({ session: ACTIVE, loggedExercises: [LOGGED_SQUAT] });
@@ -448,16 +479,17 @@ describe("SessionPage for a participant who joined", () => {
   });
 
   it.each([
-    { locale: "en", summary: "42 min · with Jonas" },
-    { locale: "lt", summary: "42 min. · kartu: Jonas" },
+    { locale: "en", summary: "1 exercise · 2 sets" },
+    { locale: "lt", summary: "1 pratimas · 2 serijos" },
   ] as const)(
-    "completes after a confirmation with a short summary in $locale",
+    "completes after a confirmation with what was logged, then opens the summary in $locale",
     async ({ locale, summary }) => {
       vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
       vi.mocked(changeSessionStatus).mockResolvedValue(succeed());
       const { user, reload, visit } = renderParticipantPage({
         session: ACTIVE,
         locale,
+        loggedExercises: LOGGED_EXERCISES,
       });
       const labels = COMPLETE_LABELS[locale];
 
@@ -481,12 +513,43 @@ describe("SessionPage for a participant who joined", () => {
         }),
       );
       await waitFor(() => expect(showToast).toHaveBeenCalledWith(labels.toast));
-      // The completed session's page (E09-T02's summary takes its place).
-      expect(reload).toHaveBeenCalled();
-      expect(visit).not.toHaveBeenCalled();
+      expect(visit).toHaveBeenCalledWith(
+        `/${locale}/progress/session/${SESSION.id}`,
+        expect.objectContaining({ replace: true }),
+      );
+      expect(reload).not.toHaveBeenCalled();
       vi.useRealTimers();
     },
   );
+
+  it("stays on the page after Complete while a set isn't saved", async () => {
+    vi.mocked(changeSessionStatus).mockResolvedValue(succeed());
+    vi.mocked(logSet).mockResolvedValue({ ok: false, error: "UNKNOWN" });
+    const { user, reload, visit } = renderParticipantPage({
+      session: ACTIVE,
+      loggedExercises: LOGGED_EXERCISES.slice(0, 1),
+    });
+    await user.click(screen.getByRole("button", { name: /^Squat/ }));
+    await user.click(screen.getByRole("button", { name: "Add set 2" }));
+    expect(await screen.findByText("Not saved.")).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Complete session" }));
+    await user.click(await screen.findByRole("button", { name: "Complete" }));
+
+    await waitFor(() => expect(reload).toHaveBeenCalled());
+    expect(visit).not.toHaveBeenCalled();
+  });
+
+  it("links a completed session to its summary", () => {
+    renderParticipantPage({
+      session: { ...ACTIVE, status: "completed", completedAt: NOW.toJSON() },
+    });
+
+    expect(screen.getByRole("link", { name: "View summary" })).toHaveAttribute(
+      "href",
+      `/en/progress/session/${SESSION.id}`,
+    );
+  });
 
   it("keeps training when the confirmation is cancelled, focus back on the button", async () => {
     const { user } = renderParticipantPage({ session: ACTIVE });
