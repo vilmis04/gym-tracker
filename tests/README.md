@@ -31,9 +31,12 @@ tests/
                        session_sync_test.go (live sync: every session write broadcasts SessionChanged after commit, the sender's socket left out, members-only presence channel),
                        last_attempts_test.go (last attempt endpoint: D6, participants only, canOpenSession, 2-year load test with EXPLAIN, also of the session log with previous bests),
                        personal_records_test.go (E08-T08: estimated_one_rep_max and the session page's previousBests against the shared metric cases),
+                       exercise_progress_test.go (E09-T01: ViewExerciseProgress against the shared session metrics and the demo seed, periods, only shared sessions of others, 2-year load test with EXPLAIN),
+                       session_summary_test.go (E09-T01: ViewSessionSummary: totals, change since the attempt before, participants only, unfinished and cancelled sessions),
+                       demo_seed_test.go (the demo seed runs again, never in production),
                        home_test.go (Home: active session, Up next, pending counts matching their pages, onboarding),
                        app_test.go (locales, page head, preferences, channels, health, dev pages, local sign-in)
-  fixtures/metrics/     personal-records.json: metric cases shared by the TypeScript (resources/js/lib/metrics/metrics.test.ts) and SQL (personal_records_test.go) tests, so both compute the same (E09-T01)
+  fixtures/metrics/     personal-records.json: metric cases shared by the TypeScript (resources/js/lib/metrics/metrics.test.ts) and SQL (personal_records_test.go) tests, so both compute the same (E08-T08); session-metrics.json: the same for a session's metrics and records (session-metrics.test.ts, exercise_progress_test.go); demo-progress.csv: the demo seed's progress, one line per lifter, exercise and session (same tests)
   e2e/                 session-sync.e2e.mts: two members' phones in two browser contexts (E08-T07)
   helpers/             Vitest helpers: renderWithIntl(), stubInertiaPage() / createPage(), createTestUser(), createFakeEcho()
   setup/unit.ts        Vitest setup: jest-dom, an Inertia mock, browser APIs jsdom lacks
@@ -53,9 +56,11 @@ tests/
 - Seeded data: `client.Seed("catalog")` adds the exercise catalog (tags, machines, exercises) for the test; other tests start with an empty catalog.
 - Tables of later epics: a test may create a stand-in in its own transaction (rolled back with it), as E06 did for `exercise_usage` until E08-T01 (now `recordExerciseUse` logs a real, dated set). A regular table, not a temporary one: Postgres won't let a temporary table reference a permanent one.
 - Logged data (sets, notes, session exercises) is written as an acting user: the actions set it; raw SQL in a test calls `actAs(t, client, &user)` first (`session_logging_test.go`), or the triggers refuse (`GS006`). The setting lasts until the test's transaction ends.
-- Load tests: `TestExerciseSearchIsFastWithTenThousandExercises` seeds 10 000 exercises and checks the search's p95; `TestLastAttemptsAreFastWithTwoYearsOfData` seeds 2 years of sessions for 10 users (`seedTwoYearsOfTraining`), checks the last attempt's p95 (< 50 ms) and logs the query's `EXPLAIN (ANALYZE, BUFFERS)` (`go test -run LastAttemptsAreFast -v ./tests/feature/`). `go test -short` skips both. Inside a test's transaction autovacuum can't run, so they flush the GIN indexes' pending lists and analyze the tables themselves.
+- Load tests: `TestExerciseSearchIsFastWithTenThousandExercises` seeds 10 000 exercises and checks the search's p95; `TestLastAttemptsAreFastWithTwoYearsOfData` seeds 2 years of sessions for 10 users (`seedTwoYearsOfTraining`), checks the last attempt's p95 (< 50 ms) and logs the query's `EXPLAIN (ANALYZE, BUFFERS)` (`go test -run LastAttemptsAreFast -v ./tests/feature/`). `TestProgressIsFastWithTwoYearsOfData` does the same for a year of exercise progress and a session summary (< 150 ms). `go test -short` skips them. Inside a test's transaction autovacuum can't run, so they flush the GIN indexes' pending lists and analyze the tables themselves.
 - Dated sessions: `startSessionAt` (`last_attempts_test.go`) moves a session's start (and completion) to a given time; `pastSession` logs sets and notes in a completed session dated so (`pastLog`).
 - Actions can be called directly with `client.Context()` (see `catalog_test.go`); their writes run as savepoints, so a rejected write (unique or foreign key violation) doesn't break the test's transaction.
+
+- The demo seed's progress (`fixtures/metrics/demo-progress.csv`) is written by SQL and checked by TypeScript. After a deliberate change of `database/seeders/demo_plan.go` or a metric, write it again with `UPDATE_METRIC_FIXTURES=1 go test ./tests/feature/ -run TheDemoSeedMatches`, read the difference and run `npm test`: TypeScript must agree.
 
 ## Unit and component tests
 

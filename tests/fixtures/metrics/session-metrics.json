@@ -1,0 +1,250 @@
+{
+  "about": "Shared cases of the session metrics (E09-T01), next to personal-records.json: resources/js/lib/metrics/session-metrics.test.ts runs them through summarizeSets and findSessionRecords, tests/feature/exercise_progress_test.go through SQL (the exercise progress and the session summary). Each case is one lifter's sessions of one exercise, oldest first, sets as \"weight×reps\" in kg. status is completed unless given: a planned session has no started_at and is dated by its plan, a cancelled one counts nowhere, so only the SQL test sees it.",
+  "cases": [
+    {
+      "name": "the top set is the heaviest, then the one with most reps",
+      "sessions": [
+        {
+          "sets": ["60×8", "62.5×5", "62.5×6", "57.5×12"],
+          "metrics": {
+            "setCount": 4,
+            "totalReps": 31,
+            "maxReps": 12,
+            "volumeKg": "1857.50",
+            "topSet": { "weightKg": "62.50", "reps": 6 },
+            "bestEstimatedOneRepMaxKg": "80.50",
+            "isBodyweight": false
+          },
+          "records": []
+        }
+      ]
+    },
+    {
+      "name": "100 kg × 5 is 116.67 kg, and over 12 reps nothing is estimated",
+      "sessions": [
+        {
+          "sets": ["100×5"],
+          "metrics": {
+            "setCount": 1,
+            "totalReps": 5,
+            "maxReps": 5,
+            "volumeKg": "500.00",
+            "topSet": { "weightKg": "100.00", "reps": 5 },
+            "bestEstimatedOneRepMaxKg": "116.67",
+            "isBodyweight": false
+          },
+          "records": []
+        },
+        {
+          "sets": ["80×13", "80×15"],
+          "metrics": {
+            "setCount": 2,
+            "totalReps": 28,
+            "maxReps": 15,
+            "volumeKg": "2240.00",
+            "topSet": { "weightKg": "80.00", "reps": 15 },
+            "bestEstimatedOneRepMaxKg": null,
+            "isBodyweight": false
+          },
+          "records": []
+        },
+        {
+          "sets": ["97.5×6"],
+          "metrics": {
+            "setCount": 1,
+            "totalReps": 6,
+            "maxReps": 6,
+            "volumeKg": "585.00",
+            "topSet": { "weightKg": "97.50", "reps": 6 },
+            "bestEstimatedOneRepMaxKg": "117.00",
+            "isBodyweight": false
+          },
+          "records": ["estimated_one_rep_max"]
+        }
+      ]
+    },
+    {
+      "name": "a session beats the best of all earlier ones, not just the last",
+      "sessions": [
+        {
+          "sets": ["80×3"],
+          "metrics": {
+            "setCount": 1,
+            "totalReps": 3,
+            "maxReps": 3,
+            "volumeKg": "240.00",
+            "topSet": { "weightKg": "80.00", "reps": 3 },
+            "bestEstimatedOneRepMaxKg": "88.00",
+            "isBodyweight": false
+          },
+          "records": []
+        },
+        {
+          "status": "cancelled",
+          "sets": ["200×5"],
+          "metrics": null,
+          "records": []
+        },
+        {
+          "sets": ["70×5"],
+          "metrics": {
+            "setCount": 1,
+            "totalReps": 5,
+            "maxReps": 5,
+            "volumeKg": "350.00",
+            "topSet": { "weightKg": "70.00", "reps": 5 },
+            "bestEstimatedOneRepMaxKg": "81.67",
+            "isBodyweight": false
+          },
+          "records": []
+        },
+        {
+          "status": "planned",
+          "sets": ["80×3", "75×5"],
+          "metrics": {
+            "setCount": 2,
+            "totalReps": 8,
+            "maxReps": 5,
+            "volumeKg": "615.00",
+            "topSet": { "weightKg": "80.00", "reps": 3 },
+            "bestEstimatedOneRepMaxKg": "88.00",
+            "isBodyweight": false
+          },
+          "records": []
+        },
+        {
+          "sets": ["82.5×3"],
+          "metrics": {
+            "setCount": 1,
+            "totalReps": 3,
+            "maxReps": 3,
+            "volumeKg": "247.50",
+            "topSet": { "weightKg": "82.50", "reps": 3 },
+            "bestEstimatedOneRepMaxKg": "90.75",
+            "isBodyweight": false
+          },
+          "records": ["weight", "estimated_one_rep_max"]
+        }
+      ]
+    },
+    {
+      "name": "bodyweight sessions have reps, no weight records",
+      "sessions": [
+        {
+          "sets": ["0×10", "0×8"],
+          "metrics": {
+            "setCount": 2,
+            "totalReps": 18,
+            "maxReps": 10,
+            "volumeKg": "0.00",
+            "topSet": { "weightKg": "0.00", "reps": 10 },
+            "bestEstimatedOneRepMaxKg": null,
+            "isBodyweight": true
+          },
+          "records": []
+        },
+        {
+          "sets": ["0×9", "0×10", "0×10"],
+          "metrics": {
+            "setCount": 3,
+            "totalReps": 29,
+            "maxReps": 10,
+            "volumeKg": "0.00",
+            "topSet": { "weightKg": "0.00", "reps": 10 },
+            "bestEstimatedOneRepMaxKg": null,
+            "isBodyweight": true
+          },
+          "records": []
+        },
+        {
+          "sets": ["0×12"],
+          "metrics": {
+            "setCount": 1,
+            "totalReps": 12,
+            "maxReps": 12,
+            "volumeKg": "0.00",
+            "topSet": { "weightKg": "0.00", "reps": 12 },
+            "bestEstimatedOneRepMaxKg": null,
+            "isBodyweight": true
+          },
+          "records": ["reps"]
+        }
+      ]
+    },
+    {
+      "name": "bodyweight and weighted sets mix",
+      "sessions": [
+        {
+          "sets": ["0×10"],
+          "metrics": {
+            "setCount": 1,
+            "totalReps": 10,
+            "maxReps": 10,
+            "volumeKg": "0.00",
+            "topSet": { "weightKg": "0.00", "reps": 10 },
+            "bestEstimatedOneRepMaxKg": null,
+            "isBodyweight": true
+          },
+          "records": []
+        },
+        {
+          "sets": ["5×6", "0×11"],
+          "metrics": {
+            "setCount": 2,
+            "totalReps": 17,
+            "maxReps": 11,
+            "volumeKg": "30.00",
+            "topSet": { "weightKg": "5.00", "reps": 6 },
+            "bestEstimatedOneRepMaxKg": "6.00",
+            "isBodyweight": false
+          },
+          "records": ["weight", "reps"]
+        },
+        {
+          "sets": ["5×20", "0×9"],
+          "metrics": {
+            "setCount": 2,
+            "totalReps": 29,
+            "maxReps": 20,
+            "volumeKg": "100.00",
+            "topSet": { "weightKg": "5.00", "reps": 20 },
+            "bestEstimatedOneRepMaxKg": null,
+            "isBodyweight": false
+          },
+          "records": []
+        },
+        {
+          "sets": ["0×12"],
+          "metrics": {
+            "setCount": 1,
+            "totalReps": 12,
+            "maxReps": 12,
+            "volumeKg": "0.00",
+            "topSet": { "weightKg": "0.00", "reps": 12 },
+            "bestEstimatedOneRepMaxKg": null,
+            "isBodyweight": true
+          },
+          "records": ["reps"]
+        }
+      ]
+    },
+    {
+      "name": "volume adds up to the hundredth",
+      "sessions": [
+        {
+          "sets": ["0.33×3", "1.25×7", "9999.99×999"],
+          "metrics": {
+            "setCount": 3,
+            "totalReps": 1009,
+            "maxReps": 999,
+            "volumeKg": "9989999.75",
+            "topSet": { "weightKg": "9999.99", "reps": 999 },
+            "bestEstimatedOneRepMaxKg": "1.54",
+            "isBodyweight": false
+          },
+          "records": []
+        }
+      ]
+    }
+  ]
+}

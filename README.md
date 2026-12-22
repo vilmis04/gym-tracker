@@ -22,7 +22,7 @@ npm ci
 cp .env.example .env               # then fill in values (see below)
 go run . key:generate --force      # writes APP_KEY into .env
 createdb gym_tracker               # or point DATABASE_URL at another database
-go run . migrate --seed            # tables, the exercise catalog, a test user with buddies
+go run . migrate --seed            # tables, the exercise catalog, a test user with buddies, demo users with training
 ```
 
 Then run the Go server and Vite (two terminals):
@@ -35,7 +35,7 @@ go run . serve
 npm run dev
 ```
 
-Open [http://localhost:8000](http://localhost:8000): it redirects to `/lt` or `/en` (your browser language) and shows the landing page. With `APP_ENV=local`, [/dev/sign-in](http://localhost:8000/dev/sign-in) signs you in as the seeded `test@example.com` without Google (`?email=` picks another seeded user; with `&name=` a missing one is created, for browser scripts). Real Google sign-in needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` ([Authentication](#authentication-google)).
+Open [http://localhost:8000](http://localhost:8000): it redirects to `/lt` or `/en` (your browser language) and shows the landing page. With `APP_ENV=local`, [/dev/sign-in](http://localhost:8000/dev/sign-in) signs you in as the seeded `test@example.com` without Google (`?email=` picks another seeded user, e.g. `demo@example.com` with six months of training; with `&name=` a missing one is created, for browser scripts). Real Google sign-in needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` ([Authentication](#authentication-google)).
 
 Live updates (buddies, and a session between its members) need Reverb and a queue worker: set `BROADCAST_CONNECTION=reverb` and the `REVERB_APP_*` values in `.env`, then also run `go run . reverb:start` and `go run . queue:work --sleep=1`. With `BROADCAST_CONNECTION=log` the app works the same, and pages update when they reload.
 
@@ -46,6 +46,7 @@ Live updates (buddies, and a session between its members) need Reverb and a queu
 | `go run . serve`           | Serve the app on port 8000 (`SERVER_PORT`)                                                                                 |
 | `go run . migrate`         | Run pending migrations (`--seed` seeds, `migrate:fresh --seed` rebuilds and reseeds)                                       |
 | `go run . db:seed catalog` | (Re)seed the exercise catalog from `database/seeders/catalog.json`; idempotent, deploys run it                             |
+| `go run . db:seed demo`    | Six months of training for three buddies (`demo@example.com`, …), up to last week; repeatable, local only                  |
 | `go run . queue:work`      | Run queued jobs (broadcasts)                                                                                               |
 | `go run . reverb:start`    | WebSocket server for live updates (port 8080)                                                                              |
 | `go test ./...`            | Go feature tests (needs Postgres; see [Tests](#tests))                                                                     |

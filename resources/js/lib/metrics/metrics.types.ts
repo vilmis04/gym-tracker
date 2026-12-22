@@ -19,3 +19,22 @@ export interface PersonalBest {
 
 /** Which record a set beat; weight goes before the estimated one-rep max. */
 export type PersonalRecordKind = "weight" | "estimated_one_rep_max" | "reps";
+
+/**
+ * The metrics of someone's sets of one exercise in one session
+ * (actions.SessionMetrics in Go).
+ */
+export interface SessionMetrics {
+  setCount: number;
+  totalReps: number;
+  /** The most reps of any of the sets, whatever its weight. */
+  maxReps: number;
+  /** Σ weight × reps, so sets at 0 kg add nothing. */
+  volumeKg: string;
+  /** The heaviest set; of equally heavy ones, the one with most reps. */
+  topSet: MetricSet;
+  /** `null` when every set had over 12 reps or no weight. */
+  bestEstimatedOneRepMaxKg: string | null;
+  /** Every set was at 0 kg, so only the reps say anything. */
+  isBodyweight: boolean;
+}
