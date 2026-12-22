@@ -611,6 +611,21 @@ Not on the canvas (Q12): built from desktop Home's numbers and heatmap (`Desktop
 - **Empty** (`EmptyState`, `ChartLine`), without numbers or tabs: "Your progress will appear here once you start training." with **Start session** and **Browse exercises**. With sessions but no sets, By exercise says "Log sets in a session to see each exercise’s progress here."
 - Checked at 360 px (LT light, EN dark), 390 px (EN light, LT dark), 1024 px (LT light) and 1280 px (EN light, LT dark): both tabs, the orders, tooltip, popover, keyboard, Back, a new user; no horizontal scroll, no console errors.
 
+### Progress tag filter (E09-T06)
+
+Not on the canvas: the library's toggle pill and the overview's own type sizes. Between the numbers and the tabs of the progress overview, because it is for everything below it; components `TagFilter` and `TagFilterSummary`.
+
+- **Label**, always there, says how tags combine: "Filter: exercises with any of the chosen tags" / "Filtras: pratimai su bet kuria pasirinkta žyma" (muted 14 px). It names the `role="group"`.
+- **Chips:** toggle buttons (`aria-pressed`), 44 px pills with a solid `border-border`; on = `bg-primary-soft`, medium weight and a check, so never color alone. Only tags of the reader's exercises, plus any chosen one, in `TagSlug`'s order: muscle groups from head to toe, movements, equipment. Below 1024 px one row that scrolls sideways to the screen's edges and opens at the first chosen tag (Lithuanian labels are long: "Plačiausieji nugaros raumenys"); from 1024 px they wrap.
+- **While something is chosen**, below the chips:
+  - "6 exercises tagged Back or Legs" / "6 pratimai su žyma Nugara ar Kojos" (16 px medium, `role="status"`), which also names the chips out of sight, and **Clear filters** (secondary, small) at the end. Clearing moves the focus to the chips' group.
+  - **Volume this month** / **Apimtis šį mėnesį**: the numbers' style, 24 px; a skeleton while the server answers. "Bodyweight sets have no volume." when only bodyweight exercises are left.
+  - "Sessions, streak and records above are of all your training." (muted 14 px).
+- **Heatmap:** volumes and steps are of the matching exercises. A training day without one is a hollow square (2 px `--heatmap-1` outline), still a link: "December 18, 2026, 1 session, no matching exercises"; a matching day is "…, 2,160 kg in matching exercises", or, only bodyweight, the lightest step and "matching exercises without volume". The key gains "Other exercises only" / "Tik kiti pratimai" and the count reads "23 of 71 training days". The tooltip wraps at 220 px.
+- **Sessions** are those with a matching exercise; their rows still say what the whole session had. By session is at half opacity and `aria-busy` until the server answers.
+- **Nothing matches** (only through a link): "You haven’t logged an exercise with these tags." / "No session has an exercise with these tags." with **Clear filters**.
+- Checked at 360 px (LT light, EN dark), 390 px (EN light, LT dark) and 1280 px (EN light, LT dark): both tabs, no match, quick presses on a slow network, Back, keyboard; no horizontal scroll, no console errors.
+
 ## Iconography
 
 `lucide-react`, 1.5 px stroke, 20 px default size, colored with `currentColor`.

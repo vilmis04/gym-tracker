@@ -431,7 +431,20 @@
     "activityNone": "No session",
     "activityLess": "Less volume",
     "activityMore": "More",
-    "activityVolume": "{weight} volume"
+    "activityVolume": "{weight} volume",
+    "tagFilterLabel": "Filter: exercises with any of the chosen tags",
+    "tagFilterResult": "{count, plural, =0 {No exercises} one {# exercise} other {# exercises}} tagged {tags}",
+    "volumeThisMonth": "Volume this month",
+    "bodyweightVolume": "Bodyweight sets have no volume.",
+    "unfilteredNumbers": "Sessions, streak and records above are of all your training.",
+    "emptyFilteredExercises": "You haven’t logged an exercise with these tags.",
+    "emptyFilteredSessions": "No session has an exercise with these tags.",
+    "matchingTrainingDays": "{matchingCount} of {count, plural, one {# training day} other {# training days}}",
+    "activityUnmatched": "Other exercises only",
+    "activityMatchVolume": "{weight} in matching exercises",
+    "activityMatchNoVolume": "matching exercises without volume",
+    "activityNoMatch": "no matching exercises",
+    "tagFilter": "Tag filter"
   },
   "buddies": {
     "emptyState": "Your gym buddies and buddy requests will appear here.",

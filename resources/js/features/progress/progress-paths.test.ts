@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { TagSlug } from "@/lib/tags/tag-slug";
+
 import {
   getExerciseProgressPath,
   getProgressOverviewPath,
@@ -64,15 +66,23 @@ describe("the overview's URL", () => {
   it.each([
     {
       path: "/lt/progress",
-      selection: { tab: "exercises", sort: "last_done" },
+      selection: { tab: "exercises", sort: "last_done", tags: [] },
     },
     {
       path: "/lt/progress?tab=sessions&sort=most_improved",
-      selection: { tab: "sessions", sort: "most_improved" },
+      selection: { tab: "sessions", sort: "most_improved", tags: [] },
     },
     {
       path: "/lt/progress?sort=name",
-      selection: { tab: "exercises", sort: "name" },
+      selection: { tab: "exercises", sort: "name", tags: [] },
+    },
+    {
+      path: "/lt/progress?tab=sessions&sort=name&tags=back,legs",
+      selection: {
+        tab: "sessions",
+        sort: "name",
+        tags: [TagSlug.BACK, TagSlug.LEGS],
+      },
     },
   ] as const)("writes and reads $path", ({ path, selection }) => {
     expect(getProgressOverviewPath("lt", selection)).toBe(path);
@@ -82,6 +92,30 @@ describe("the overview's URL", () => {
   it("falls back to the defaults on unknown values", () => {
     expect(
       parseProgressOverviewSelection("/lt/progress?tab=map&sort=weight"),
-    ).toEqual({ tab: "exercises", sort: "last_done" });
+    ).toEqual({ tab: "exercises", sort: "last_done", tags: [] });
+  });
+
+  it.each(["legs,back", "back,legs", " legs,nonsense,,back,legs,Chest"])(
+    "reads the tags of %j once each, in one order",
+    (tags) => {
+      const selection = parseProgressOverviewSelection(
+        `/lt/progress?tags=${encodeURIComponent(tags)}`,
+      );
+
+      expect(selection.tags).toEqual([TagSlug.BACK, TagSlug.LEGS]);
+      expect(getProgressOverviewPath("en", selection)).toBe(
+        "/en/progress?tags=back,legs",
+      );
+    },
+  );
+
+  it("writes the tags in one order", () => {
+    expect(
+      getProgressOverviewPath("en", {
+        tab: "exercises",
+        sort: "last_done",
+        tags: [TagSlug.LEGS, TagSlug.BACK],
+      }),
+    ).toBe("/en/progress?tags=back,legs");
   });
 });

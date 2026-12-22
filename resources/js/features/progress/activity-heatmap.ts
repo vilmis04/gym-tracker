@@ -10,7 +10,8 @@ import type {
  * The heatmap's weeks from the calendar's first Monday to today (E09-T05).
  * A day's level is its volume in quarters of the busiest day's, so the scale
  * is the reader's own. A day of only bodyweight sets, or none, has no volume
- * but still a session: level 1.
+ * but still a session: level 1. With a tag filter the scale is of the matching
+ * exercises, and a day without one is `unmatched`.
  */
 export function buildHeatmapWeeks({
   firstDay,
@@ -65,6 +66,7 @@ const getActivityLevel = (
   mostVolumeKg: number,
 ): ActivityLevel => {
   if (activity === null) return 0;
+  if (!activity.isMatch) return "unmatched";
   const share =
     mostVolumeKg === 0 ? 0 : Number(activity.volumeKg) / mostVolumeKg;
   if (share > 0.75) return 4;

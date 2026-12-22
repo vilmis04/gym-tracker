@@ -18,27 +18,45 @@ import (
 	"app/support/pagehead"
 )
 
+type overviewParams struct {
+	Tags string `json:"tags"`
+}
+
 // Index is the progress overview (E09-T05): the numbers with the activity
 // heatmap, every logged exercise, and the first page of the sessions behind
 // them; <InfiniteScroll> requests the next pages (only the sessions prop,
 // ?cursor=). The browser reads ?tab= and ?sort= itself: both tabs come with
 // the page, one query each, so switching needs no request.
+//
+// ?tags=legs,back (E09-T06) narrows the volumes, the heatmap's matching days and
+// the sessions to exercises with any of the tags. The exercises come whole: the
+// browser filters them by the tags they carry, and offers only those tags.
 func Index(r *web.Request) *web.Response {
 	pagehead.Title(r, "nav.progress")
 
+	params, err := r.Query[overviewParams]()
+	if err != nil {
+		return web.Fail(err)
+	}
 	userID := models.CurrentUser(r).ID
 	locale := localization.Of(r)
 	timeZone := localization.Location(r)
+	tags, err := actions.ListTags(r, locale)
+	if err != nil {
+		return web.Fail(err)
+	}
+	tagSlugs := actions.ReadTagSlugs(params.Tags, tags)
 
 	return inertia.Render("Progress", inertia.Props{
+		"tags": tags,
 		"trainingOverview": inertia.Lazy(func(ctx context.Context) (*actions.TrainingOverview, error) {
-			return actions.ViewTrainingOverview(ctx, userID, timeZone)
+			return actions.ViewTrainingOverview(ctx, userID, timeZone, tagSlugs)
 		}),
 		"exercises": inertia.Lazy(func(ctx context.Context) ([]actions.ExerciseOverview, error) {
 			return actions.ListExerciseOverviews(ctx, userID, locale)
 		}),
 		"sessions": inertia.Scroll(func(ctx context.Context) (any, error) {
-			return actions.ListTrainingSessions(ctx, userID, r.Page(actions.SessionHistoryPageSize))
+			return actions.ListTrainingSessions(ctx, userID, tagSlugs, r.Page(actions.SessionHistoryPageSize))
 		}),
 	})
 }

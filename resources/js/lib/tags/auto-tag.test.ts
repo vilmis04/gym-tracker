@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { AUTO_TAG_LIMIT, autoTag } from "./auto-tag";
 import { AUTO_TAG_RULES } from "./rules";
-import { TagSlug } from "./tag-slug";
+import { TAG_SLUGS, TagSlug } from "./tag-slug";
 import catalogJson from "../../../../database/seeders/catalog.json";
 
 const seededNameSchema = z.object({ name: z.string() });
@@ -54,6 +54,15 @@ const fixtureCases = catalog.exercises.flatMap((exercise) => {
     machineName: machine?.[locale],
     handPickedTags: new Set(exercise.tags),
   }));
+});
+
+describe("TAG_SLUGS", () => {
+  it("is every seeded tag, muscle groups first", () => {
+    expect(TAG_SLUGS).toEqual(catalog.tags.map(({ slug }) => slug));
+    expect([
+      ...new Set(TAG_SLUGS.map((slug) => tagCategories.get(slug))),
+    ]).toEqual(["muscle_group", "movement", "equipment"]);
+  });
 });
 
 describe("autoTag", () => {

@@ -31,10 +31,10 @@ var vilnius = func() *time.Location {
 	return location
 }()
 
-func viewTrainingOverview(t *testing.T, client *laraveltest.Client, user models.User, timeZone *time.Location) actions.TrainingOverview {
+func viewTrainingOverview(t *testing.T, client *laraveltest.Client, user models.User, timeZone *time.Location, tagSlugs ...string) actions.TrainingOverview {
 	t.Helper()
 
-	overview, err := actions.ViewTrainingOverview(client.Context(), user.ID, timeZone)
+	overview, err := actions.ViewTrainingOverview(client.Context(), user.ID, timeZone, tagSlugs)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,10 +54,10 @@ func assertNumbers(t *testing.T, what string, overview actions.TrainingOverview,
 	}
 }
 
-func listTrainingSessions(t *testing.T, client *laraveltest.Client, user models.User, size int) []actions.SessionListItem {
+func listTrainingSessions(t *testing.T, client *laraveltest.Client, user models.User, size int, tagSlugs ...string) []actions.SessionListItem {
 	t.Helper()
 
-	page, err := actions.ListTrainingSessions(client.Context(), user.ID, pagination.Page{Size: size})
+	page, err := actions.ListTrainingSessions(client.Context(), user.ID, tagSlugs, pagination.Page{Size: size})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestOnlyStartedSessionsTheUserIsInCount(t *testing.T) {
 
 	planned := createSession(t, client, jonas, models.SessionPlanned)
 	invite(t, client, planned, ruta)
-	if overview, err := actions.ViewTrainingOverview(client.Context(), jonas.ID, vilnius); err != nil || overview != nil {
+	if overview, err := actions.ViewTrainingOverview(client.Context(), jonas.ID, vilnius, nil); err != nil || overview != nil {
 		t.Errorf("a planned session alone gives %+v (%v), want none", overview, err)
 	}
 

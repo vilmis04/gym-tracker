@@ -47,7 +47,7 @@ func Show(r *web.Request) *web.Response {
 			return err
 		},
 		func(ctx context.Context) (err error) {
-			trainingOverview, err = actions.ViewTrainingOverview(ctx, userID, timeZone)
+			trainingOverview, err = actions.ViewTrainingOverview(ctx, userID, timeZone, nil)
 			return err
 		},
 		func(ctx context.Context) (err error) {

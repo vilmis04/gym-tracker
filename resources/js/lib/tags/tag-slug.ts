@@ -1,5 +1,6 @@
 // Every seeded tag (database/seeders/catalog.json; tags are seed-only).
-// auto-tag.test.ts checks that this list matches the seed.
+// auto-tag.test.ts checks that this list matches the seed, its order too:
+// muscle groups (head to toe), then movements, then equipment.
 export enum TagSlug {
   CHEST = "chest",
   BACK = "back",
@@ -44,11 +45,14 @@ export enum TagSlug {
   RESISTANCE_BAND = "resistance_band",
 }
 
-const TAG_SLUGS: ReadonlySet<string> = new Set(Object.values(TagSlug));
+/** In the order they are offered as filters: muscle groups first. */
+export const TAG_SLUGS: readonly TagSlug[] = Object.values(TagSlug);
+
+const KNOWN_TAG_SLUGS: ReadonlySet<string> = new Set(TAG_SLUGS);
 
 /**
  * Whether a slug from the server is one this client knows: a tag seeded
  * after the client was built isn't, and forms only send slugs they know.
  */
 export const isKnownTagSlug = (slug: string): slug is TagSlug =>
-  TAG_SLUGS.has(slug);
+  KNOWN_TAG_SLUGS.has(slug);

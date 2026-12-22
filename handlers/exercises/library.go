@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"slices"
 	"strings"
 
 	"go.laravel.com/inertia"
@@ -65,7 +64,7 @@ func Library(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	filters := libraryFilters{Q: strings.TrimSpace(params.Q), Tags: knownTagSlugs(params.Tags, tags), IsOnlyDone: params.Done}
+	filters := libraryFilters{Q: strings.TrimSpace(params.Q), Tags: actions.ReadTagSlugs(params.Tags, tags), IsOnlyDone: params.Done}
 	filter := actions.ExerciseLibraryFilter{Query: filters.Q, TagSlugs: filters.Tags, IsOnlyDone: filters.IsOnlyDone}
 	if machineID, err := uuid.Parse(params.Machine); err == nil {
 		filter.MachineID = &machineID
@@ -128,19 +127,3 @@ func Destroy(r *web.Request) *web.Response {
 
 // Room for every seeded tag's slug, comma-separated.
 const libraryTagsParamMaxLength = 1000
-
-// knownTagSlugs reads ?tags= ("legs,barbell"): each slug once, in the order
-// given, dropping any that isn't a seeded tag so the page never filters by
-// a tag it can't show.
-func knownTagSlugs(param string, tags []actions.TagOption) []string {
-	slugs := []string{}
-	for _, slug := range strings.Split(param, ",") {
-		slug = strings.TrimSpace(slug)
-		isKnown := slices.ContainsFunc(tags, func(tag actions.TagOption) bool { return tag.Slug == slug })
-		if isKnown && !slices.Contains(slugs, slug) {
-			slugs = append(slugs, slug)
-		}
-	}
-
-	return slugs
-}

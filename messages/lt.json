@@ -431,7 +431,20 @@
     "activityNone": "Be treniruotės",
     "activityLess": "Mažesnė apimtis",
     "activityMore": "Didesnė",
-    "activityVolume": "apimtis {weight}"
+    "activityVolume": "apimtis {weight}",
+    "tagFilterLabel": "Filtras: pratimai su bet kuria pasirinkta žyma",
+    "tagFilterResult": "{count, plural, =0 {Nėra pratimų} one {# pratimas} few {# pratimai} many {# pratimo} other {# pratimų}} su žyma {tags}",
+    "volumeThisMonth": "Apimtis šį mėnesį",
+    "bodyweightVolume": "Serijos su kūno svoriu apimties neturi.",
+    "unfilteredNumbers": "Treniruotės, savaitės be pertraukos ir rekordai viršuje skaičiuojami iš visų treniruočių.",
+    "emptyFilteredExercises": "Pratimų su šiomis žymomis dar neužregistravote.",
+    "emptyFilteredSessions": "Treniruočių su pasirinktų žymų pratimais nėra.",
+    "matchingTrainingDays": "{matchingCount} iš {count, plural, one {# treniruočių dienos} few {# treniruočių dienų} many {# treniruočių dienos} other {# treniruočių dienų}}",
+    "activityUnmatched": "Tik kiti pratimai",
+    "activityMatchVolume": "atitinkančių pratimų apimtis {weight}",
+    "activityMatchNoVolume": "atitinkantys pratimai be apimties",
+    "activityNoMatch": "atitinkančių pratimų nėra",
+    "tagFilter": "Žymų filtras"
   },
   "buddies": {
     "emptyState": "Čia matysite savo treniruočių draugus ir draugystės kvietimus.",

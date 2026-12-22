@@ -23,6 +23,9 @@ import type { ActivityHeatmapProps, HeatmapTooltip } from "../progress.types";
  * the progress overview and desktop Home. A darker square (lighter in the
  * dark theme) is a day of more volume; pressing one opens its session.
  *
+ * With a tag filter the volumes are of the matching exercises, and a day of
+ * other training is only outlined.
+ *
  * From 1024 px the weeks share the width. Below that they keep 24 px each,
  * enough to tap, and scroll sideways from today.
  *
@@ -30,11 +33,16 @@ import type { ActivityHeatmapProps, HeatmapTooltip } from "../progress.types";
  * days, which are the only squares with a name. The tooltip only repeats
  * that name, for the pointer and the keyboard's focus.
  */
-export function ActivityHeatmap({ calendar }: ActivityHeatmapProps) {
+export function ActivityHeatmap({
+  calendar,
+  isFiltered = false,
+}: ActivityHeatmapProps) {
   const translate = useTranslations("progress");
   const headingId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
-  const { formatDay, describeActivity } = useActivityDayText();
+  const { formatDay, describeActivity } = useActivityDayText({
+    isFiltered,
+  });
   const [focusedDate, setFocusedDate] = useState<string | null>(null);
   const [tooltip, setTooltip] = useState<HeatmapTooltip | null>(null);
   const weeks = useMemo(() => buildHeatmapWeeks(calendar), [calendar]);
@@ -43,6 +51,9 @@ export function ActivityHeatmap({ calendar }: ActivityHeatmapProps) {
       new Map(weeks.flatMap(({ days }) => days).map((day) => [day.date, day])),
     [weeks],
   );
+  const matchingDayCount = calendar.days.filter(
+    ({ isMatch }) => isMatch,
+  ).length;
   const hideTooltip = () => setTooltip(null);
 
   const showTooltip = (target: EventTarget) => {
@@ -125,6 +136,7 @@ export function ActivityHeatmap({ calendar }: ActivityHeatmapProps) {
             <HeatmapWeeks
               weeks={weeks}
               tabStop={focusedDate ?? calendar.days.at(-1)?.date}
+              isFiltered={isFiltered}
             />
           </div>
         </div>
@@ -132,7 +144,7 @@ export function ActivityHeatmap({ calendar }: ActivityHeatmapProps) {
           <div
             aria-hidden="true"
             style={{ left: tooltip.left, top: tooltip.top - TOOLTIP_GAP_PX }}
-            className="pointer-events-none absolute z-20 flex w-max -translate-x-1/2 -translate-y-full flex-col rounded-md border border-border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-overlay"
+            className="pointer-events-none absolute z-20 flex w-max max-w-55 -translate-x-1/2 -translate-y-full flex-col rounded-md border border-border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-overlay"
           >
             <span className="font-semibold">
               {describeActivity(tooltip.day)}
@@ -145,7 +157,12 @@ export function ActivityHeatmap({ calendar }: ActivityHeatmapProps) {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-muted-foreground">
         <span>
-          {translate("trainingDays", { count: calendar.days.length })}
+          {isFiltered
+            ? translate("matchingTrainingDays", {
+                matchingCount: matchingDayCount,
+                count: calendar.days.length,
+              })
+            : translate("trainingDays", { count: calendar.days.length })}
         </span>
         {/* Each training day's name says its volume. */}
         <span
@@ -156,6 +173,17 @@ export function ActivityHeatmap({ calendar }: ActivityHeatmapProps) {
             <span className={cn(LEGEND_SQUARE_CLASS_NAME, "bg-surface")} />
             <span>{translate("activityNone")}</span>
           </span>
+          {isFiltered && (
+            <span className="flex items-center gap-1.5">
+              <span
+                className={cn(
+                  LEGEND_SQUARE_CLASS_NAME,
+                  "border-2 border-heatmap-1",
+                )}
+              />
+              <span>{translate("activityUnmatched")}</span>
+            </span>
+          )}
           <span className="flex items-center gap-1.5">
             <span>{translate("activityLess")}</span>
             {LEGEND_LEVEL_CLASS_NAMES.map((className) => (

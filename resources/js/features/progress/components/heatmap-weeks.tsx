@@ -30,6 +30,7 @@ import type {
 export const HeatmapWeeks = memo(function HeatmapWeeks({
   weeks,
   tabStop,
+  isFiltered,
 }: HeatmapWeeksProps) {
   const format = useFormat({ fixedTimeZone: "UTC" });
   const [firstWeek] = weeks;
@@ -69,6 +70,7 @@ export const HeatmapWeeks = memo(function HeatmapWeeks({
               key={day.date}
               day={day}
               isTabStop={day.date === tabStop}
+              isFiltered={isFiltered}
             />
           ))}
         </div>
@@ -81,11 +83,15 @@ export const HeatmapWeeks = memo(function HeatmapWeeks({
  * A square: a link to the day's session, or for several a button that lists
  * them. Days without a session are only drawn.
  */
-const HeatmapDayMark = ({ day, isTabStop }: HeatmapDayMarkProps) => {
+const HeatmapDayMark = ({
+  day,
+  isTabStop,
+  isFiltered,
+}: HeatmapDayMarkProps) => {
   const locale = useLocale();
   const format = useFormat();
   const { getTitle } = useSessionTitles();
-  const { formatDay, describeActivity } = useActivityDayText();
+  const { formatDay, describeActivity } = useActivityDayText({ isFiltered });
   const { date, activity, level } = day;
   const className = cn(
     "relative block aspect-square w-full rounded-[25%] forced-color-adjust-none",
@@ -158,4 +164,5 @@ const LEVEL_CLASS_NAMES: Record<ActivityLevel, string> = {
   2: "bg-heatmap-2",
   3: "bg-heatmap-3",
   4: "bg-heatmap-4",
+  unmatched: "border-2 border-heatmap-1",
 };

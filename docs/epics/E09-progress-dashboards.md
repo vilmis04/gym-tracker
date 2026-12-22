@@ -219,9 +219,33 @@
 **Out of scope:** Custom saved views.
 
 **Acceptance criteria**
-- [ ] Selecting "legs" shows only exercises tagged legs and recalculates volume for them only.
-- [ ] Multiple tags combine as OR (any matching tag), clearly labeled in the UI.
-- [ ] Reloading or sharing the URL keeps the filter.
-- [ ] Clearing filters restores the full overview.
+- [x] Selecting "legs" shows only exercises tagged legs and recalculates volume for them only. — `TestTheTagFilterMatchesTheDemoSeed`: half a year of three lifters, every day's volume against the matching exercises of each session's summary; `TestTagsFilterTheVolumesDaysAndSessions` for the month, bodyweight and untagged exercises; the list in `progress-overview-page.test.tsx`, and in the browser.
+- [x] Multiple tags combine as OR (any matching tag), clearly labeled in the UI. — "Filter: exercises with any of the chosen tags" and "6 exercises tagged Back or Legs"; an exercise with two of the tags counts once (the same tests).
+- [x] Reloading or sharing the URL keeps the filter. — `TestTheProgressPageReadsTheTagsOfItsURL`, `progress-paths.test.ts`, and in the browser: reload, a pasted link, Back from a session.
+- [x] Clearing filters restores the full overview. — `progress-overview-page.test.tsx`, and in the browser.
 
 **Depends on:** E09-T05
+
+**Done (E09-T06):** the look is in [design-system.md](../design-system.md#progress-tag-filter-e09-t06).
+- **URL:** `?tags=back,legs` beside `tab` and `sort` (`ProgressOverviewSelection.tags`), always in `TagSlug`'s order so one filter is one link. Browser and server (`actions.ReadTagSlugs`, now shared with the library) both drop unknown slugs; only unknown ones is no filter. Every change replaces the history entry, as the tab and order do: Back leaves the page, and Back from an exercise or session returns to the same filter.
+- **Who filters what:** the browser the exercises, at once, by the tags they carry; the server the volumes, matching days and sessions, so a tag change reloads only `trainingOverview` and `sessions`. `useOverviewSelection()` keeps the newest choice while requests overlap.
+- **An exercise's tags are its own.** Machines have none; a machine only suggests tags when the exercise is created (E06-T05). Suggested and chosen tags count alike. An exercise without tags is under none.
+- **Decisions.**
+  - *Volume:* T05 dropped it from the headline, so it appears only while filtering, as **Volume this month**, the period of the numbers above. Sessions, streak and records are always of all training, and the page says so.
+  - *Days with only other exercises* stay in the heatmap, hollow, and stay links: hiding them would say "no session", which is false. Matching bodyweight days get the lightest step, as without a filter.
+  - *The session list is filtered too* (beyond the scope's three parts): sessions the user logged a matching exercise in, so it agrees with the filled squares. Its rows keep the whole session's exercise and PR counts.
+  - *Offered tags* are those of the user's exercises; a chosen one always shows, or a shared link's tag couldn't be taken off.
+- **Speed:** the filtered page with 312 sessions p95 ≈ 48 ms (`TestProgressIsFastWithTwoYearsOfData`). No migration. Home passes no tags.
+- **Not verified:** a human design review (no mock-up); a screen reader beyond names and roles; iOS Safari.
+
+### Epic wrap-up (E09)
+
+T01, T02, T03, T05 and T06 are done; T04 is dropped (D10). What later work must know:
+- **E10-T01 (e2e):** the happy path can end at the session summary, which **Complete session** opens, then `/progress`. `go run . db:seed demo` gives three lifters half a year (needs `APP_ENV` `local` or `testing`). `router.replace` changes the URL a moment later: wait for it.
+- **E10-T02 (accessibility):** listen with a real screen reader to the progress chart (its label plus the history list), the heatmap (a toolbar with one Tab stop) and the tag filter (toggle buttons, a status line). `--chart-1` and `--chart-4` are hard to tell apart when color-blind: add a shape or size.
+- **E10-T03 (performance):** measured locally only: overview p95 ≈ 35 ms, 48 ms filtered, Home ≈ 30 ms, each with two years of data. Every read of `buildSessionMetricsSQL` covers the user's whole history, which records need. Recharts (≈ 120 kB gzip) must stay in the exercise progress page's chunk. Production's planner, network and phones are unmeasured.
+- **E10-T04 (security):** who may read what is in the actions: `ViewSessionSummary` (accepted participants), `ViewExerciseProgress` (someone else's only for shared sessions, D8). The pages only pass the reader's own id, except the summary's `?participant=`.
+- **E10-T05 (account deletion):** summaries, progress and records are computed from `session_sets`; nothing is stored besides them.
+- **New tags or metrics:** a seeded tag also goes in `TagSlug`, at the seed's place (a test compares them). A changed metric changes TypeScript, SQL and `tests/fixtures/metrics/` together.
+- **Known gaps:** no designer has seen the summary, the overview or the tag filter (Q12, Q13). The tag filter is only on the overview, not on the exercise progress page's switcher. In the exercise library a next page still loading when a filter changes can be added to the new results; the overview avoids that by remounting its list (`pages/Progress.tsx`), the library doesn't yet.
+- **Next migration prefix:** `2026_12_18_000005_`; E09 added none.
