@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "use-intl";
 import { Combobox } from "@/components/ui/combobox/combobox";
 import type { ComboboxSearchOptions } from "@/components/ui/combobox/combobox.types";
 import { showToast } from "@/components/ui/toast";
+import { type ErrorCode, errorMessageKey } from "@/lib/errors";
 
 import { CATALOG_SEARCH_MIN_QUERY_LENGTH } from "../catalog-query";
 import { createMachine } from "../machine-actions";
@@ -32,6 +33,7 @@ export function MachinePicker({
   "aria-invalid": isInvalid,
 }: MachinePickerProps) {
   const translate = useTranslations("exercises");
+  const translateError = useTranslations();
   const locale = useLocale();
   const { suggestions, refresh } = useCatalogSuggestions(
     fetchMachineSuggestions,
@@ -59,10 +61,9 @@ export function MachinePicker({
     if (pickCount !== pickCountRef.current) return;
     if (!result.ok) {
       showToast(
-        translate(
-          result.error === "VALIDATION"
-            ? "machineNameLength"
-            : "machineCreateFailed",
+        translateError(
+          CREATE_ERROR_MESSAGE_KEYS[result.error] ??
+            "exercises.machineCreateFailed",
         ),
       );
       return;
@@ -106,6 +107,13 @@ export function MachinePicker({
     />
   );
 }
+
+const CREATE_ERROR_MESSAGE_KEYS: Partial<
+  Record<ErrorCode, "exercises.machineNameLength" | "errors.tooManyRequests">
+> = {
+  VALIDATION: "exercises.machineNameLength",
+  TOO_MANY_REQUESTS: errorMessageKey.TOO_MANY_REQUESTS,
+};
 
 const NO_MACHINES: readonly PickerMachine[] = [];
 

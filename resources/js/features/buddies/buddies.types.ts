@@ -1,3 +1,4 @@
+import type { ErrorCode } from "@/lib/errors";
 import type { Locale } from "@/lib/i18n/i18n.types";
 
 import type { buddyRelationSchema } from "./schemas";
@@ -93,6 +94,8 @@ export interface UserSearchState {
   /** `idle`: nothing searchable typed yet (or the user isn't loaded). */
   status: UserSearchStatus;
   users: readonly UserSearchResult[];
+  /** Why the search failed; `null` unless `status` is `error`. */
+  error: ErrorCode | null;
   /** Shows the relation an action just produced, without searching again. */
   setRelation: (userId: string, relation: BuddyRelation) => void;
   /** Searches the current query again, keeping the results on screen. */
@@ -105,7 +108,7 @@ export interface UserSearchState {
 export interface UserSearchResponse {
   query: string;
   users: readonly UserSearchResult[];
-  isError: boolean;
+  error: ErrorCode | null;
 }
 
 export interface UserSearchResultRowProps {

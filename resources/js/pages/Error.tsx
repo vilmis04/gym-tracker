@@ -10,7 +10,8 @@ import type { ErrorPageProps } from "./pages.types";
 /**
  * The server's error page (inertia.Middleware's ErrorPage): "Page not found"
  * with a way back for a 404 (an unknown `/lt/…` path or invite record), else
- * "Something went wrong" with **Try again**. The server's message is never
+ * "Something went wrong" with **Try again**, saying so when it is a rate
+ * limit. The server's message is never
  * shown; server errors are reported on the server.
  */
 export default function ErrorPage({ error }: ErrorPageProps) {
@@ -33,7 +34,9 @@ export default function ErrorPage({ error }: ErrorPageProps) {
         {translateErrors(isNotFound ? "pageNotFoundTitle" : "pageTitle")}
       </h1>
       <p className="max-w-xs text-base text-muted-foreground">
-        {translateErrors(isNotFound ? "notFound" : "pageDescription")}
+        {translateErrors(
+          DESCRIPTION_MESSAGE_KEYS[error.status] ?? "pageDescription",
+        )}
       </p>
       {isNotFound ? (
         <Button variant="secondary" asChild>
@@ -51,3 +54,10 @@ export default function ErrorPage({ error }: ErrorPageProps) {
 }
 
 const NOT_FOUND_STATUS = 404;
+
+const DESCRIPTION_MESSAGE_KEYS: Partial<
+  Record<number, "notFound" | "tooManyRequests">
+> = {
+  404: "notFound",
+  429: "tooManyRequests",
+};

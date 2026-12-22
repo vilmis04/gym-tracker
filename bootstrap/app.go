@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"errors"
+	"net/url"
 	"strings"
 	"time"
 	_ "time/tzdata" // Validates the browser's time zone even on images without zoneinfo.
@@ -13,6 +15,7 @@ import (
 	"go.laravel.com/head"
 	"go.laravel.com/inertia"
 	"go.laravel.com/middleware"
+	"go.laravel.com/rate"
 	"go.laravel.com/web"
 
 	"app/commands"
@@ -26,6 +29,8 @@ import (
 	"app/routes"
 	"app/services"
 	"app/support/localization"
+	"app/support/result"
+	"app/support/security"
 )
 
 func Options() laravel.Options {
@@ -36,9 +41,11 @@ func Options() laravel.Options {
 			Channels: routes.Channels,
 			Health:   "/up",
 		},
+		Configure: configure,
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			// Coolify's proxy (Traefik) terminates TLS in front of the app.
 			m.Proxies = []string{"*"}
+			m.Global.Prepend(security.Headers{})
 			m.Global.Append(builtAssets{})
 			// The browser writes its time zone for server-rendered dates.
 			m.Replace(middleware.EncryptCookies{Except: []string{localization.TimeZoneCookieName}})
@@ -52,7 +59,8 @@ func Options() laravel.Options {
 			})
 			m.Web.Append(documentLanguage{})
 		},
-		Views: resources.Views,
+		Errors: web.Errors{Render: renderTooManyRequests},
+		Views:  resources.Views,
 		Head: head.Config{
 			Defaults: head.Head{TitleTemplate: "%s · Gym Tracker"},
 			Errors: func(status int) head.Head {
@@ -72,6 +80,32 @@ func Options() laravel.Options {
 
 		Services: laravel.BuildServices(services.New),
 	}
+}
+
+// configure limits who may use Reverb: browsers only listen, and in
+// production only the app's own pages may connect (REVERB_APP_ALLOWED_ORIGINS
+// names other hosts).
+func configure(cfg *config.Config, env *config.Env) {
+	appURL, err := url.Parse(cfg.App.URL)
+	isRestricted := cfg.App.Env == config.Production && err == nil && appURL.Hostname() != "" &&
+		len(env.List("REVERB_APP_ALLOWED_ORIGINS")) == 0
+	for index := range cfg.Reverb.Apps {
+		reverbApp := &cfg.Reverb.Apps[index]
+		reverbApp.ClientEvents = config.ClientEventsFromNone
+		if isRestricted {
+			reverbApp.AllowedOrigins = []string{appURL.Hostname()}
+		}
+	}
+}
+
+// renderTooManyRequests answers the JSON endpoints' rate limits with their
+// result contract; anything else is rendered as usual.
+func renderTooManyRequests(r *web.Request, err error) *web.Response {
+	if _, isLimited := errors.AsType[*rate.TooManyAttemptsError](err); !isLimited || !r.ExpectsJSON() {
+		return nil
+	}
+
+	return result.Fail(result.TooManyRequests)
 }
 
 // builtAssets lets browsers keep Vite's files for good: their names carry a

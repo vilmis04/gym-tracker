@@ -195,21 +195,25 @@ describe("MachinePicker", () => {
     );
   });
 
-  it("keeps the selection and says why when creating fails", async () => {
-    vi.mocked(createMachine).mockResolvedValue({
-      ok: false,
-      error: "VALIDATION",
-    });
-    const { onChange } = renderField();
-    await openPicker();
+  it.each([
+    ["VALIDATION", "Use 2 to 60 characters."],
+    ["TOO_MANY_REQUESTS", "Too many requests. Wait a moment and try again."],
+    ["UNKNOWN", "Couldn’t add the machine. Try again."],
+  ] as const)(
+    "keeps the selection and says why creating fails: %s",
+    async (error, message) => {
+      vi.mocked(createMachine).mockResolvedValue({ ok: false, error });
+      const { onChange } = renderField();
+      await openPicker();
 
-    await type("a".repeat(61));
-    await user.click(screen.getByRole("option", { name: /^Create/ }));
-    await act(() => vi.runOnlyPendingTimersAsync());
+      await type("a".repeat(61));
+      await user.click(screen.getByRole("option", { name: /^Create/ }));
+      await act(() => vi.runOnlyPendingTimersAsync());
 
-    expect(onChange).not.toHaveBeenCalled();
-    expect(showToast).toHaveBeenCalledWith("Use 2 to 60 characters.");
-  });
+      expect(onChange).not.toHaveBeenCalled();
+      expect(showToast).toHaveBeenCalledWith(message);
+    },
+  );
 
   it("ignores a slow Create once another machine was picked", async () => {
     let finishCreating: (

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { showToast } from "@/components/ui/toast";
 import type { Locale } from "@/lib/i18n/i18n.types";
+import { fail, ok, type Result } from "@/lib/result";
 import { renderWithIntl } from "@tests/helpers/render-with-intl";
 
 import { AddBuddyButton } from "./add-buddy-button";
@@ -74,7 +75,7 @@ const openSheet = async ({
 
 /** Opens the sheet and searches for Tomas, who has `relation` to the user. */
 const findTomas = async (relation: BuddyRelation) => {
-  vi.mocked(searchUsers).mockResolvedValue([createResult(relation)]);
+  vi.mocked(searchUsers).mockResolvedValue(ok([createResult(relation)]));
   const user = await openSheet();
   await user.type(screen.getByRole("searchbox"), "tomas");
   const results = await screen.findByRole("list", { name: "People found" });
@@ -83,7 +84,7 @@ const findTomas = async (relation: BuddyRelation) => {
 
 describe("AddBuddyButton", () => {
   beforeEach(() => {
-    vi.mocked(searchUsers).mockResolvedValue([]);
+    vi.mocked(searchUsers).mockResolvedValue(ok([]));
   });
 
   it("opens the sheet with the focused search field, its hint and a calm idle state", async () => {
@@ -114,7 +115,7 @@ describe("AddBuddyButton", () => {
   });
 
   it("searches the trimmed query once typing pauses, showing loading meanwhile", async () => {
-    let resolveSearch = (_users: UserSearchResult[]) => {};
+    let resolveSearch = (_result: Result<UserSearchResult[]>) => {};
     vi.mocked(searchUsers).mockReturnValue(
       new Promise((resolve) => {
         resolveSearch = resolve;
@@ -129,7 +130,7 @@ describe("AddBuddyButton", () => {
     expect(searchUsers).toHaveBeenCalledWith("ruta@example.com", {
       signal: expect.any(AbortSignal),
     });
-    resolveSearch([createResult("none")]);
+    resolveSearch(ok([createResult("none")]));
     expect(await screen.findByRole("status")).toHaveTextContent(
       "1 person found",
     );
@@ -152,8 +153,8 @@ describe("AddBuddyButton", () => {
 
   it("searches again, keeping the results, when buddy connections change elsewhere", async () => {
     vi.mocked(searchUsers)
-      .mockResolvedValueOnce([createResult("none")])
-      .mockResolvedValue([createResult("pending_in")]);
+      .mockResolvedValueOnce(ok([createResult("none")]))
+      .mockResolvedValue(ok([createResult("pending_in")]));
     const renderSheet = (version: number) => (
       <BuddyConnectionsVersionContext value={version}>
         <AddBuddyButton outgoingRequests={[]} inviteCode={null} />
@@ -183,10 +184,23 @@ describe("AddBuddyButton", () => {
     expect(searchUsers).toHaveBeenCalledTimes(2);
   });
 
+  it("says to wait when the user searched too often", async () => {
+    vi.mocked(searchUsers).mockResolvedValue(fail("TOO_MANY_REQUESTS"));
+    const user = await openSheet();
+    await user.type(screen.getByRole("searchbox"), "tomas");
+
+    expect(
+      await screen.findByRole("button", { name: "Try again" }),
+    ).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Too many requests. Wait a moment and try again.",
+    );
+  });
+
   it("shows an error with Try again, which searches again", async () => {
     vi.mocked(searchUsers)
-      .mockRejectedValueOnce(new Error("offline"))
-      .mockResolvedValue([createResult("none")]);
+      .mockResolvedValueOnce(fail("UNKNOWN"))
+      .mockResolvedValue(ok([createResult("none")]));
     const user = await openSheet();
     await user.type(screen.getByRole("searchbox"), "tomas");
 
@@ -308,7 +322,7 @@ describe("AddBuddyButton", () => {
       error: "NOT_FOUND",
     });
     const { user, row } = await findTomas("pending_in");
-    vi.mocked(searchUsers).mockResolvedValue([createResult("none")]);
+    vi.mocked(searchUsers).mockResolvedValue(ok([createResult("none")]));
 
     await user.click(within(row).getByRole("button", { name: /Accept/ }));
 

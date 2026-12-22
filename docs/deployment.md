@@ -34,6 +34,8 @@ All three app services run the same image: a static Go binary plus `public/` (bu
    ufw --force enable
    ```
 
+   Then go through the [server hardening checklist](security-review.md#server-hardening-checklist), and again before the launch.
+
    Docker publishes container ports through iptables and bypasses ufw, so create the same rules in the cloud provider's firewall too.
 3. DNS: `A <coolify-domain>`, `A <prod-domain>` and `A <ws-domain>` (e.g. `ws.<prod-domain>`) → server IP.
 
@@ -81,9 +83,11 @@ The first is `APP_KEY` (encrypts sessions and cookies: changing it signs everyon
    | `APP_URL` | `https://<prod-domain>` |
    | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from step 3 |
    | `REVERB_APP_KEY`, `REVERB_APP_SECRET` | from step 4 |
-   | `REVERB_PUBLIC_HOST` | `<ws-domain>` (no scheme) |
+   | `REVERB_PUBLIC_HOST` | `<ws-domain>` (no scheme). The pages' security policy allows connections to it |
    | `SENTRY_DSN` | optional; Sentry project DSN |
    | `SENTRY_ENVIRONMENT` | optional; defaults to `production` |
+
+   Live updates accept connections only from pages of `APP_URL`'s host; with more than one public host, add `REVERB_APP_ALLOWED_ORIGINS` (comma-separated hosts) to the compose file.
 
    `SERVICE_PASSWORD_POSTGRES` (the database password) and `SOURCE_COMMIT` (the deployed SHA, shown by `/api/health`) are filled in by Coolify.
 4. Health checks (`/up` on the app and on Reverb) and CPU and memory limits come from the compose file; don't override them in the UI. The limits fit the server above with room to spare ([performance.md → Load](performance.md#load)). Leave *Enable gzip compression* on: the app doesn't compress.
@@ -133,6 +137,10 @@ Coolify builds the image, starts the new containers, and switches traffic once `
 1. `curl -s https://<prod-domain>/api/health` → `{"status":"ok","version":"<sha>"}`.
 2. Sign in with Google; open *Buddies* in two browsers and send a request: the other browser shows it without reloading (Reverb + queue). Then open a session you both joined in both browsers: each shows the other under "Here now", and a set logged in one shows in the other within 2 s.
 3. With `SENTRY_DSN` set: set `ENABLE_TEST_ERROR_PAGE=true`, *Restart*, open `/debug/error`, trigger both errors, check them in Sentry with release = SHA, then remove the variable and restart.
+
+### Security updates
+
+When the weekly [Security audit](ci.md#security-audit) reports the image, or a base image was updated: Coolify → resource → **Deploy → Force rebuild without cache**, so Alpine's packages are fetched again. For Postgres, on the server: `docker pull postgres:16-alpine`, then *Restart* the resource.
 
 ## Roll back
 

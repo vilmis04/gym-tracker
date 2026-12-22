@@ -14,7 +14,7 @@ import { Chip } from "@/components/ui/chip";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { type ErrorCode } from "@/lib/errors";
+import { type ErrorCode, errorMessageKey } from "@/lib/errors";
 import { autoTag } from "@/lib/tags/auto-tag";
 import {
   addTag,
@@ -60,6 +60,7 @@ export function ExerciseForm({
   onNameChange,
 }: ExerciseFormProps) {
   const translate = useTranslations("exercises");
+  const translateError = useTranslations();
   const locale = useLocale();
   const tagOptions = useTagOptions();
   const [name, setName] = useState(exercise?.name ?? initialName);
@@ -344,7 +345,7 @@ export function ExerciseForm({
       <div className="sticky bottom-0 mt-auto flex flex-col gap-3 bg-popover pt-2">
         {saveError !== null && saveError !== "CONFLICT" && (
           <p role="alert" className="text-sm font-medium text-destructive">
-            {translate(SAVE_ERROR_MESSAGE_KEYS[saveError])}
+            {translateError(SAVE_ERROR_MESSAGE_KEYS[saveError])}
           </p>
         )}
         <Button type="submit" size="lg" isLoading={isSaving}>
@@ -418,10 +419,11 @@ const SUBMIT_MESSAGE_KEYS = {
 } as const;
 
 const SAVE_ERROR_MESSAGE_KEYS = {
-  VALIDATION: "exerciseInvalid",
-  FORBIDDEN: "exerciseEditForbidden",
-  NOT_FOUND: "exerciseSaveFailed",
-  UNAUTHORIZED: "exerciseSaveFailed",
-  LOCKED: "exerciseSaveFailed",
-  UNKNOWN: "exerciseSaveFailed",
+  VALIDATION: "exercises.exerciseInvalid",
+  FORBIDDEN: "exercises.exerciseEditForbidden",
+  NOT_FOUND: "exercises.exerciseSaveFailed",
+  UNAUTHORIZED: "exercises.exerciseSaveFailed",
+  LOCKED: "exercises.exerciseSaveFailed",
+  TOO_MANY_REQUESTS: errorMessageKey.TOO_MANY_REQUESTS,
+  UNKNOWN: "exercises.exerciseSaveFailed",
 } as const satisfies Record<Exclude<ErrorCode, "CONFLICT">, string>;

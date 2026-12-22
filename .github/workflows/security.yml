@@ -1,0 +1,63 @@
+# Known vulnerabilities in the dependencies and the Docker image
+# (docs/ci.md → Security audit). Not part of `CI passed`: a vulnerability
+# published overnight shouldn't block an unrelated pull request. It runs
+# every Monday, and on pull requests that change what it checks.
+name: Security audit
+
+on:
+  schedule:
+    # Mondays 04:23 UTC.
+    - cron: "23 4 * * 1"
+  pull_request:
+    paths:
+      - go.mod
+      - go.sum
+      - package.json
+      - package-lock.json
+      - Dockerfile
+      - .github/workflows/security.yml
+  workflow_dispatch:
+
+concurrency:
+  group: security-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: npm packages
+        run: npm audit --audit-level=high
+      - uses: actions/setup-go@v6
+        if: ${{ !cancelled() }}
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      # Only what the app's code can reach, the standard library included.
+      - name: Go modules
+        if: ${{ !cancelled() }}
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  image:
+    name: Image scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      # Without a cache, so the scan sees today's Alpine packages.
+      - name: Build image
+        run: docker build --pull --no-cache --tag gym-tracker:audit .
+      # The container rather than the action: one pinned digest, no nested actions.
+      - name: Scan for high and critical vulnerabilities
+        run: |
+          docker run --rm \
+            --volume /var/run/docker.sock:/var/run/docker.sock \
+            mirror.gcr.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+            image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --no-progress gym-tracker:audit

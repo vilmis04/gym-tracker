@@ -133,25 +133,38 @@
 **Why:** The app stores personal training data and shares it between users; a final review confirms the protections hold.
 
 **Scope**
-- Checklist review of RLS for every table and operation (select/insert/update/delete) against the data-model doc; fill any test gaps.
-- Confirm the service-role key is only used in the webhook/admin module.
-- Webhook signature verification and replay handling.
-- Rate limits on `search_users`, exercise/machine creation and buddy requests (e.g. Upstash or Postgres-based counter).
-- Security headers (CSP, HSTS, frame-ancestors), dependency audit (`npm audit`, Dependabot), Docker base image scan (e.g. Trivy).
+- Checklist review of who may select, insert, update and delete in every table (`actions/` and the session tables' triggers) against the data-model doc; fill any test gaps, through the HTTP endpoints too.
+- Rate limits on the user search, exercise/machine creation, buddy requests, session invitations and sign-in.
+- Security headers (CSP, HSTS, frame-ancestors), dependency audit (`npm audit`, `govulncheck`, Dependabot), Docker image scan (Trivy).
 - Self-hosted server: Coolify and OS up to date, SSH key-only, firewall (22/80/443 only), Coolify dashboard behind strong auth/2FA, no unused open ports.
 - Check that no private data (emails, notes) appears in logs or error tracking.
 
 **Out of scope:** External penetration test.
 
 **Acceptance criteria**
-- [ ] Every table has RLS tests for all four operations.
-- [ ] Rate limits return a translated "Too many requests" after the threshold.
-- [ ] Security headers score A on securityheaders.com (or equivalent check).
-- [ ] No high or critical vulnerabilities open in dependencies or the Docker image.
-- [ ] Server hardening checklist completed (port scan shows only 22/80/443).
-- [ ] Review notes stored in `docs/security-review.md`.
+- [x] Every table has tests of who may do each of the four operations. ([Table by table](../security-review.md#who-may-do-what); `access_control_test.go` also tries every endpoint as a guest, and every endpoint with an id as an outsider, a former participant and an invitee.)
+- [x] Rate limits return a translated "Too many requests" after the threshold. (`rate_limits_test.go`; seen in the browser in EN and LT, light and dark.)
+- [x] Security headers score A on securityheaders.com (or equivalent check). (Equivalent: `security_headers_test.go` checks the six headers the site grades. The site itself needs the public server.)
+- [x] No high or critical vulnerabilities open in dependencies or the Docker image. (The Security audit workflow on [PR #80](https://github.com/vilmis04/gym-tracker/pull/80), 22 December 2026: `npm audit` and `govulncheck` 0, Trivy 0 high or critical in the built image. The separate `postgres:16-alpine` image has findings from upstream: [open and accepted](../security-review.md#open-and-accepted).)
+- [ ] Server hardening checklist completed (port scan shows only 22/80/443). (Written with its commands in [security-review.md](../security-review.md#server-hardening-checklist); the maintainer runs it on the server.)
+- [x] Review notes stored in `docs/security-review.md`.
 
 **Depends on:** E10-T01
+
+**Done (E10-T04):**
+- **Built as.** [security-review.md](../security-review.md): the review, rate limits, headers, scans, checklist and open risks. `support/security` (headers), `routes/throttles.go` (limits), the **Security audit** workflow and Dependabot ([ci.md](../ci.md#security-audit)).
+- **Fixed here:** the list is in [the review](../security-review.md#fixed-in-this-review).
+- **Decisions.**
+  - **Limits are per user**, far above what a person does; only sign-in is per address, with room for a gym's shared Wi-Fi.
+  - **The audit doesn't block other PRs**: it runs weekly and when dependencies change.
+  - **Inline styles stay allowed**; inline scripts need a nonce.
+- **Deviations:** the task was written for Supabase and Clerk. Row-level security is the authorization in `actions/`, triggers and feature tests; `search_users` is `GET /actions/buddies/search`; there is no service-role key and no webhook to check; Upstash is the framework's limiter in Postgres.
+- **Not verified:** the real server, and securityheaders.com.
+
+**Hand-offs from E10-T04:**
+- **T05 (privacy and deletion):** decide how long `sessions` (address, browser) and `failed_jobs` (names in payloads) are kept, e.g. a scheduled `queue:flush --hours=…`; the policy must mention last attempts with notes (D6). The new endpoints need rows in `access_control_test.go`, and the export and the deletion a limit in `routes/throttles.go`.
+- **T06 (PWA):** `manifest-src` and `worker-src` already allow the app's own files; register the service worker from a built file, not an inline script.
+- **T07 (launch):** go through the server checklist, run securityheaders.com and turn on GitHub's security settings; tick the open criteria.
 
 ### E10-T05 · Privacy & account deletion — `M`
 **Why:** EU users (GDPR) have the right to see and delete their data; it's also simply expected.

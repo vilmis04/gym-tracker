@@ -11,12 +11,11 @@
 # and the browser gets what it needs from the server's shared props, so one
 # image serves any host.
 
-ARG NODE_IMAGE=node:22.23.5-alpine3.24@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
-ARG GO_IMAGE=golang:1.27-alpine3.24
-ARG RUNTIME_IMAGE=alpine:3.24
+# The base images are pinned by digest, in FROM itself where Dependabot
+# finds them (.github/dependabot.yml).
 
 # --- assets: Vite build into public/build -------------------------------------
-FROM ${NODE_IMAGE} AS assets
+FROM node:22.23.5-alpine3.24@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS assets
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm \
@@ -30,7 +29,7 @@ COPY public ./public
 RUN npm run build
 
 # --- binary: the Go application, migrations and views embedded ----------------
-FROM ${GO_IMAGE} AS binary
+FROM golang:1.27-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS binary
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
@@ -40,7 +39,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/app .
 
 # --- runtime -------------------------------------------------------------------
-FROM ${RUNTIME_IMAGE}
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 WORKDIR /app
 
 # The commit reported by /api/health and sent to Sentry; a runtime
@@ -53,9 +52,11 @@ ENV APP_ENV=production \
     SERVER_HOST=0.0.0.0 \
     SERVER_PORT=8000
 
+# upgrade: Alpine's security fixes since the base image was published.
 # ca-certificates: Google sign-in and Sentry over HTTPS. Unprivileged user;
 # only storage/ is writable.
-RUN apk add --no-cache ca-certificates \
+RUN apk upgrade --no-cache \
+    && apk add --no-cache ca-certificates \
     && addgroup -S -g 1001 app \
     && adduser -S -u 1001 -G app -H -s /sbin/nologin app
 
