@@ -1,4 +1,4 @@
-import { router } from "@inertiajs/react";
+import { reloadInBackground } from "@/lib/inertia/reload-in-background";
 
 /**
  * Reloads the session page's `loggedExercises` (sets and notes) after a
@@ -6,5 +6,5 @@ import { router } from "@inertiajs/react";
  * before it.
  */
 export function reloadLoggedExercises(onLoaded: () => void) {
-  router.reload({ only: ["loggedExercises"], onSuccess: onLoaded });
+  reloadInBackground({ only: ["loggedExercises"], onSuccess: onLoaded });
 }

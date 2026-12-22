@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "use-intl";
 
 import { getAppPath } from "@/components/common/app-shell/nav-items";
 import { showToast } from "@/components/ui/toast";
+import { reloadInBackground } from "@/lib/inertia/reload-in-background";
 import { getEcho } from "@/lib/realtime/echo";
 import { createThrottle } from "@/lib/utils/create-throttle";
 
@@ -20,7 +21,7 @@ export const BUDDY_CONNECTION_CHANGED_EVENT = "BuddyConnectionChanged";
 /**
  * Keeps the signed-in user's buddy data live. Everything that shows buddy
  * connections (Buddies page, Home's pending row, the invite page) comes
- * from page props, so a change only needs `router.reload()`:
+ * from page props, so a change only needs a reload:
  *
  * - on every `BuddyConnectionChanged` on the user's private channel;
  * - when the tab comes back (`focus`, `visibilitychange`), e.g. a phone
@@ -43,7 +44,7 @@ export function useBuddyNotifications(): number {
   const [version, setVersion] = useState(0);
 
   const refreshData = useEffectEvent(() => {
-    router.reload();
+    reloadInBackground();
     setVersion((current) => current + 1);
   });
 

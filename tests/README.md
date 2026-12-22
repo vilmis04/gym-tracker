@@ -5,9 +5,9 @@
 | Feature (HTTP, database, broadcasts) | `go test` + `go.laravel.com` `laraveltest` | `tests/feature/*_test.go`                        | `go test ./...`                   |
 | Unit, component                      | Vitest + React Testing Library + jsdom     | next to the code: `resources/js/**/*.test.ts(x)` | `npm test` · `npm run test:watch` |
 | Scripts                              | Vitest (Node)                              | `tests/unit/scripts/`                            | part of `npm test`                |
-| End-to-end (two browsers)            | Playwright (library, Chromium)             | `tests/e2e/*.e2e.mts`                            | `npm run e2e` (local stack)       |
+| End-to-end (two browsers)            | Playwright Test (Chromium)                 | `tests/e2e/*.e2e.ts`                             | `npm run e2e`                     |
 
-CI runs all of them on every PR ([docs/ci.md](../docs/ci.md)), except the end-to-end check ([End-to-end](#end-to-end)).
+CI runs all of them on every PR ([docs/ci.md](../docs/ci.md)).
 
 ```
 tests/
@@ -40,7 +40,11 @@ tests/
                        home_test.go (Home: active session, Up next, pending counts matching their pages, onboarding),
                        app_test.go (locales, page head, preferences, channels, health, dev pages, local sign-in)
   fixtures/metrics/     personal-records.json: metric cases shared by the TypeScript (resources/js/lib/metrics/metrics.test.ts) and SQL (personal_records_test.go) tests, so both compute the same (E08-T08); session-metrics.json: the same for a session's metrics and records (session-metrics.test.ts, exercise_progress_test.go); demo-progress.csv: the demo seed's progress, one line per lifter, exercise and session (same tests)
-  e2e/                 session-sync.e2e.mts: two members' phones in two browser contexts (E08-T07)
+  e2e/                 end-to-end tests (E10-T01):
+                       shared-workout.e2e.ts (two members through the UI: buddies, a session, logging for each other, summary, a second session with a PR, progress),
+                       session-sync.e2e.ts (live sync between two phones, flight mode, an outsider refused; E08-T07),
+                       pages-smoke.e2e.ts (every key page in lt + dark and en + light),
+                       support/ (the `signInMember` fixture, actions to arrange data, the session page's controls, the list of key pages)
   helpers/             Vitest helpers: renderWithIntl(), stubInertiaPage() / createPage(), createTestUser(), createFakeEcho(), createExerciseAttempt()
   setup/unit.ts        Vitest setup: jest-dom, an Inertia mock, browser APIs jsdom lacks
   unit/scripts/        tests of scripts/ (deploy scripts against a fake Coolify server,
@@ -81,10 +85,33 @@ Coverage: `npm run test:coverage` (text summary, HTML in `coverage/`).
 
 ## End-to-end
 
-`npm run e2e` (`tests/e2e/session-sync.e2e.mts`) drives two members' phones (390 px) in two Chromium contexts against the running local stack: `go run . serve`, `go run . reverb:start` and `go run . queue:work --sleep=1`, with `APP_ENV=local` and `BROADCAST_CONNECTION=reverb` in `.env`, after `npm run build`. It signs in fresh users through `/dev/sign-in?email=…&name=…` (so it runs again on the same database), makes them buddies with a session, and checks presence, a new exercise, a set (< 2 s, "Logged by …", once on the phone that logged it), a note, a reorder, flight mode (`context.setOffline`: the offline notice, a set logged offline sent once back, the other's set shown), a completed status and an outsider's refused subscription; it prints one line per check and exits 1 on a failure. `E2E_BASE_URL` points it elsewhere. It uses the `playwright` library (no browsers are downloaded: `npx playwright install chromium` once if there is none) without traces. Not in CI yet: it needs the whole stack and a browser; E10-T01 brings the e2e suite to CI.
+`npm run e2e` ([`playwright.config.ts`](../playwright.config.ts)) drives the real app in Chromium. It starts the server (8000), Reverb (8080) and a queue worker itself, with the settings it needs (`APP_ENV=local`, `BROADCAST_CONNECTION=reverb`, …), and stops them at the end. Beforehand:
+
+- a migrated `DATABASE_URL` with the catalog and an `APP_KEY`, both from `.env` ([README → Getting started](../README.md#getting-started));
+- `npm run build` after a frontend change: the tests use the built assets;
+- `npx playwright install chromium` once.
+
+| To…                           | Run                                                                                                                                  |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| run one file, or one test     | `npm run e2e -- session-sync`, `npm run e2e -- -g "train together"`                                                                  |
+| run one device                | `npm run e2e -- --project=iphone` (or `desktop`)                                                                                     |
+| watch and step through        | `npm run e2e -- --ui`                                                                                                                |
+| use a stack that already runs | `E2E_BASE_URL=http://localhost:8000 npm run e2e` (it needs `BROADCAST_CONNECTION=reverb`, `reverb:start` and `queue:work --sleep=1`) |
+| see what failed               | `npx playwright show-report`                                                                                                         |
+
+Two projects: **iphone** (the iPhone 15's screen, touch and user agent, but Chromium's engine) and **desktop** (1280 px). `session-sync` runs on phones only. A failed test keeps a screenshot of each open page and a trace; the output names the failed step.
+
+Writing one:
+
+- Import `test` and `expect` from `./support/test`. **`signInMember("Jonas")`** signs in a new user (`/dev/sign-in`, `APP_ENV=local` only) in a browser context of their own and answers `{ page, id, name, email }`. Every run has its own users, so it can run again on the same database. An uncaught error on any member's page fails the test.
+- Arrange data with `support/actions.ts` (`connectBuddies`, `startSession`, `addSessionExercise`, `logSet`, …); use the page for what is under test. Names of shared data (exercises) need something random.
+- Wrap each part in a `test.step` that says what a user does: it is what a failure shows.
+- No retries and no fixed waits: wait for something the user sees. Two members' pages are in sync only once both show the other one under "Here now" (`expectHereNow`); a change made before that is missed.
+- Phones and desktop differ on the session page: `support/session-page.ts` hides that (`openExercise`, `showParticipant`, `addSet`).
+- A new page goes in `support/key-pages.ts`, so the smoke test opens it in both languages and themes.
 
 ## Writing tests
 
 - Each test arranges its own data; never rely on another test's leftovers or on order.
-- New endpoint or rule → Go feature test. New client logic or component → Vitest test next to it.
+- A changed user flow → its end-to-end test. New endpoint or rule → Go feature test. New client logic or component → Vitest test next to it.
 - Keep tests lint- and type-clean (`npm run lint`, `npm run typecheck`, `gofmt`, `go vet`).

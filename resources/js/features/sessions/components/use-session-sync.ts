@@ -1,6 +1,7 @@
-import { router, usePage } from "@inertiajs/react";
+import { usePage } from "@inertiajs/react";
 import { useEffect, useState } from "react";
 
+import { reloadInBackground } from "@/lib/inertia/reload-in-background";
 import { getEcho } from "@/lib/realtime/echo";
 import { createThrottle } from "@/lib/utils/create-throttle";
 
@@ -50,7 +51,7 @@ export function useSessionSync({
 
     let shouldReloadSession = false;
     const reloadThrottle = createThrottle(() => {
-      router.reload({
+      reloadInBackground({
         only: shouldReloadSession ? SESSION_PROPS : LOG_PROPS,
       });
       shouldReloadSession = false;

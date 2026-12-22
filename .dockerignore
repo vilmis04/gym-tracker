@@ -4,6 +4,8 @@ node_modules
 public/build
 public/hot
 coverage
+playwright-report
+test-results
 storage/logs/*
 storage/framework/*
 
@@ -20,6 +22,8 @@ storage/framework/*
 *.pem
 
 # Tests and docs the image doesn't use
+playwright.config.ts
+tests/e2e
 tests/unit
 tests/setup
 tests/helpers

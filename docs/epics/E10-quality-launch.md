@@ -11,7 +11,7 @@
 
 **Scope**
 - Playwright scenarios with two test users (A and B) in separate browser contexts:
-  1. A and B sign in (testing tokens).
+  1. A and B sign in (`/dev/sign-in`, which exists only with `APP_ENV=local`).
   2. A finds B and sends a buddy request; B accepts.
   3. A creates a session and invites B; B accepts.
   4. A adds an existing exercise; B creates a new exercise from the picker.
@@ -25,12 +25,37 @@
 **Out of scope:** Load testing.
 
 **Acceptance criteria**
-- [ ] All scenarios pass in CI on every PR to `main`.
-- [ ] 20 consecutive CI runs pass without retries (no flaky tests).
-- [ ] Failure output includes screenshot, trace and the step that failed.
-- [ ] Suite runs in under 6 minutes.
+- [x] All scenarios pass in CI on every PR to `main`. — the **End-to-end tests** job of `ci.yml` runs on every pull request and is in `ci-passed.needs`; on this task's PR all 12 tests passed.
+- [ ] 20 consecutive CI runs pass without retries (no flaky tests). — not shown yet: CI has run it only for this PR. Locally the whole suite passed 20 times in a row, starting its own stack each time, with `retries: 0`: 20 × 12 passed, 30–35 s each. Whoever maintains the repo ticks this after 20 green runs in a row on GitHub.
+- [x] Failure output includes screenshot, trace and the step that failed. — shown in CI with a deliberately wrong total (removed again): the log and the annotation name "… › Rūta sees it completed and opens her summary" with the expected and received text, and the run uploaded the `playwright-report` artifact (15 MB). The same failure locally: a screenshot of both members' pages, the trace and the page's accessibility tree.
+- [x] Suite runs in under 6 minutes. — 39 s in CI for the 12 tests (the whole job, with Chromium and the build, 1 min 44 s); 30–35 s locally. `globalTimeout` ends it at 8 minutes.
 
 **Depends on:** E09-T03
+
+**Done (E10-T01):**
+- **Built as.** `@playwright/test` (the version of the `playwright` library already used), `playwright.config.ts`, tests in `tests/e2e/`. `npm run e2e` starts the server, Reverb and a queue worker itself, so CI and a laptop run the same thing ([tests/README.md → End-to-end](../../tests/README.md#end-to-end)); `E2E_BASE_URL` points it at a running stack instead.
+  - `shared-workout.e2e.ts`: the scope's eight parts as one test through the UI, a `test.step` each, on an iPhone 15 screen and on desktop.
+  - `pages-smoke.e2e.ts`: 14 pages (guest and signed in, with data) in `lt` + dark and `en` + light, on both devices: heading, language, theme, no console error, nothing wider than the screen.
+  - `session-sync.e2e.ts`: E08-T07's script moved into the suite (presence, exercise, set, note, reorder, flight mode, completing, an outsider refused).
+- **Bugs the suite found, fixed here:**
+  - A set logged in flight mode could stay "Not saved." after coming back online: browsers fire `online` before requests get through, and the one automatic try failed. Failed sets and notes are now tried again after 1, 3 and 10 seconds too (`useRetryWhenOnline`).
+  - A live update's page reload that lost its connection was an uncaught error (reported to Sentry). Reloads the user didn't ask for now go through `reloadInBackground()`, which ignores it.
+- **A flaky CI check, fixed too:** the **Docker image** job compared `/api/health` as text, but Go writes the two keys in a random order (37 of 300 answers locally had them swapped), so it failed now and then on any PR. It now compares JSON.
+- **Decisions.**
+  - **Both members use the project's device.** So the flow runs phone + phone and desktop + desktop, not mixed.
+  - **iPhone = its screen, touch and user agent in Chromium**, not WebKit: one browser to install, and real Safari needs a real phone anyway.
+  - **Live sync's 2 s target isn't asserted any more**, only noted per change in the report (it was 0.1–1.4 s in the local runs): a busy CI machine would fail it now and then. A change that never arrives still fails.
+  - **Every run brings its own users**; nothing is cleaned up. CI's database lasts one job; a local one collects `e2e-…@example.test` users.
+- **Deviations:** "testing tokens" were Clerk's; the app's own `/dev/sign-in` signs in (it stays behind `APP_ENV=local`, `TestLocalSignInCreatesANamedUserForBrowserScripts`), so Google's sign-in itself is covered only by the Go feature tests. "Progress dashboard with two data points" = the exercise progress page: the chart's label "over 2 sessions" and two rows of sessions.
+- **Not verified:** real phones and Safari; the artifact's contents as downloaded from GitHub (its upload is).
+
+**Hand-offs from E10-T01:**
+- **T02 (accessibility):** `support/key-pages.ts` lists every key page with data; run axe where `pages-smoke.e2e.ts` opens each. An option in the exercise picker reads "Lat pulldown , Lat pulldown machine", with a space before the comma.
+- **T03 (performance):** a completed run's trace or `/build` sizes aren't budgets; add those separately.
+- **T04 (security):** rate limits must allow what a run does: 16 new users from one address within a minute, each with a few searches, one exercise created and one buddy request. A CSP must allow Reverb's `ws://localhost:8080` when `APP_ENV=local`; the smoke test fails on a console error, so a blocked script shows.
+- **T05 (account deletion):** a second member's page can stay open while the first deletes the account: `signInMember` gives each their own context.
+- **T06 (PWA):** a service worker would answer requests the tests expect from the server; set `serviceWorkers: "block"` in `playwright.config.ts` except where it is under test.
+- **T07 (launch):** tick the 20 CI runs above; require **CI passed** on `main` ([ci.md](../ci.md#branch-protection-on-main-manual-one-time)).
 
 ### E10-T02 · Accessibility audit — `S`
 **Why:** The app must be usable by everyone, including keyboard and screen-reader users, in both themes.

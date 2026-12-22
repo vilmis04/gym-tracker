@@ -13,7 +13,7 @@
 | UI primitives | **shadcn/ui** (Radix) | |
 | i18n | **use-intl** on the client, the same `messages/*.json` on the server | Locales `lt` (default), `en` |
 | Validation | Laravel Go validation on the server, **zod** for every response the browser reads | |
-| Testing | `go test` with `laraveltest` (feature tests on Postgres), **Vitest** + Testing Library | See [tests/README.md](../tests/README.md) |
+| Testing | `go test` with `laraveltest` (feature tests on Postgres), **Vitest** + Testing Library, **Playwright** end to end | See [tests/README.md](../tests/README.md) |
 | Error tracking | **Sentry** (`@sentry/react` in the browser) | Optional; off without `SENTRY_DSN` |
 | CI | GitHub Actions | [ci.md](ci.md) |
 | Hosting | **Self-hosted Coolify**, Docker Compose (app, queue, reverb, Postgres) | [deployment.md](deployment.md) |
@@ -56,7 +56,7 @@
 
 Buddy connection changes dispatch an event (`events/buddies.go`) that is broadcast **through the queue** to the private channels `users.{id}` of both users. `routes/channels.go` authorizes a channel only for its own user (`POST /broadcasting/auth`). In the browser `BuddyNotifications` (mounted by the signed-in layout) listens with Echo, reloads the page's props (throttled, and again when the tab returns or the socket reconnects, since missed events are not replayed), and shows a toast for a new request or an accepted one.
 
-A gym session is synced live between its accepted members (E08-T07). Every write in `actions/session_logging.go` and `actions/sessions.go` (exercises added, moved, removed; sets; notes; status and details; invitations, leaving, removal) dispatches `events.SessionChanged` (`{sessionId, change, actorId, sessionExerciseId, setIds, participantId}`: ids only) inside its transaction, so it goes out only after the commit, through the queue, to the **presence channel** `presence-sessions.{id}`. `routes/channels.go` lets a user join it only while they are an accepted member (`sessions.ChannelMember` → `actions.IsSessionMember` → `is_session_member()`); the member info is the user id. `requestJson()` sends the tab's socket id (`X-Socket-ID`) and the event is sent with `broadcast.ToOthers`, so the tab that made the change doesn't get its own echo. In the browser `useSessionSync` (mounted by `pages/Session.tsx`) reloads `loggedExercises` (and the session's own props for status and participant changes), throttled to one reload per 500 ms, and again on focus, `online` and a reconnect; `useSetLog` and `useNoteLog` keep this device's pending changes on top of a reload. The channel's presence list is the "Here now" avatars; "Offline – changes will sync" shows while the browser or the socket is offline. To stay under 2 s the queue worker polls every second (`queue:work --sleep=1`).
+A gym session is synced live between its accepted members (E08-T07). Every write in `actions/session_logging.go` and `actions/sessions.go` (exercises added, moved, removed; sets; notes; status and details; invitations, leaving, removal) dispatches `events.SessionChanged` (`{sessionId, change, actorId, sessionExerciseId, setIds, participantId}`: ids only) inside its transaction, so it goes out only after the commit, through the queue, to the **presence channel** `presence-sessions.{id}`. `routes/channels.go` lets a user join it only while they are an accepted member (`sessions.ChannelMember` → `actions.IsSessionMember` → `is_session_member()`); the member info is the user id. `requestJson()` sends the tab's socket id (`X-Socket-ID`) and the event is sent with `broadcast.ToOthers`, so the tab that made the change doesn't get its own echo. In the browser `useSessionSync` (mounted by `pages/Session.tsx`) reloads `loggedExercises` (and the session's own props for status and participant changes), throttled to one reload per 500 ms, and again on focus, `online` and a reconnect; `useSetLog` and `useNoteLog` keep this device's pending changes on top of a reload. What failed to save while offline is sent again when the browser is back online, and after 1, 3 and 10 seconds more (`useRetryWhenOnline`), because `online` often comes before requests get through. Such reloads go through `reloadInBackground()` (`lib/inertia`), which drops a network error instead of reporting it: the next reload catches up. The channel's presence list is the "Here now" avatars; "Offline – changes will sync" shows while the browser or the socket is offline. To stay under 2 s the queue worker polls every second (`queue:work --sleep=1`).
 
 ## Code structure
 
@@ -81,6 +81,7 @@ resources/
   js/lib/                  http, i18n, formatting, utilities, tags (auto-tagging rules), metrics (E09-T01 definitions, mirrored in SQL)
 tests/feature/             Go feature tests
 tests/unit/                Vitest tests of scripts
+tests/e2e/                 Playwright tests: two members' browsers against the whole stack
 ```
 
 ## Conventions

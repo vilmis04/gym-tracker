@@ -1,5 +1,5 @@
 import { router } from "@inertiajs/react";
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 
 import { useCurrentUser } from "@/components/common/auth/account-context";
@@ -9,6 +9,7 @@ import { getOutdatedSessionMessageKey } from "@/features/sessions/components/ses
 
 import { saveNote } from "../note-actions";
 import { reloadLoggedExercises } from "../reload-logged-exercises";
+import { useRetryWhenOnline } from "./use-retry-when-online";
 
 import type {
   DisplayedNote,
@@ -154,16 +155,11 @@ export function useNoteLog({
   };
 
   // Back online: what couldn't be saved goes again ("changes will sync").
-  const retryFailedNotes = useEffectEvent(() => {
+  useRetryWhenOnline(() => {
     for (const { entryId, participantId } of changesRef.current.values()) {
       retryNote(entryId, participantId);
     }
   });
-  useEffect(() => {
-    const handleOnline = () => retryFailedNotes();
-    window.addEventListener("online", handleOnline);
-    return () => window.removeEventListener("online", handleOnline);
-  }, []);
 
   const editor = useMemo<BuddyUser | null>(
     () =>
