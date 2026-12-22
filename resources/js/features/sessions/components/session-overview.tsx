@@ -15,9 +15,11 @@ import type { SessionOverviewProps } from "../sessions.types";
  * An invitee's preview shows it on the page, members in **Participants and
  * details** (E07-T05). With `onRemove` (the owner, while the session isn't
  * cancelled) each participant who is in or invited has a remove button.
+ * Whoever deleted their account since is a "Deleted user" at the end.
  */
 export function SessionOverview({ session, onRemove }: SessionOverviewProps) {
   const translate = useTranslations("sessions");
+  const translateCommon = useTranslations("common");
   const format = useFormat();
 
   return (
@@ -79,6 +81,20 @@ export function SessionOverview({ session, onRemove }: SessionOverviewProps) {
               </li>
             );
           })}
+          {Array.from(
+            { length: session.deletedParticipantCount },
+            (_, index) => (
+              <li
+                key={`deleted-${index}`}
+                className="flex min-h-16 items-center gap-3.5 border-b border-border py-3 last:border-b-0"
+              >
+                <Avatar name={translateCommon("deletedUser")} isDecorative />
+                <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                  {translateCommon("deletedUser")}
+                </span>
+              </li>
+            ),
+          )}
         </ul>
       </section>
     </div>

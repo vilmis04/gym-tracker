@@ -13,6 +13,7 @@ import { createTestUser } from "@tests/helpers/test-user";
 import { useBuddyConnectionsVersion } from "./buddy-connections-version";
 import { BuddyNotifications } from "./buddy-notifications";
 import {
+  BUDDY_ACCOUNT_DELETED_EVENT,
   BUDDY_CONNECTION_CHANGED_EVENT,
   REFRESH_THROTTLE_MS,
 } from "./use-buddy-notifications";
@@ -164,6 +165,15 @@ describe("BuddyNotifications", () => {
     await act(() => vi.advanceTimersByTimeAsync(REFRESH_THROTTLE_MS));
 
     expect(reload).toHaveBeenCalledTimes(3);
+    expect(showToast).not.toHaveBeenCalled();
+  });
+
+  it("reloads without a toast when a buddy deleted their account", () => {
+    const { reload } = renderNotifications();
+
+    fakeEcho.broadcast(`users.${ME}`, BUDDY_ACCOUNT_DELETED_EVENT, {});
+
+    expect(reload).toHaveBeenCalledOnce();
     expect(showToast).not.toHaveBeenCalled();
   });
 

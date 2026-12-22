@@ -14,6 +14,7 @@ Gym Tracker is a clean, minimal web app for logging workouts together with frien
 | [ui-mockups.md](ui-mockups.md) | UI mock-ups ([design canvas](https://claude.ai/artifact/FsPAXBmTkAVZ3SPNsBWqNS#page-dcb81aee8d83)), screen list and design decisions |
 | [accessibility.md](accessibility.md) | Accessibility: what is checked, findings and their status, VoiceOver script |
 | [security-review.md](security-review.md) | Security: who may do what and its tests, rate limits, headers, scans, server hardening checklist, open risks |
+| [privacy.md](privacy.md) | Personal data: what is kept and how long, export, account deletion |
 | [ci.md](ci.md) | CI pipeline: jobs, failures, secrets, branch protection |
 | [deployment.md](deployment.md) | Deployment runbook: Coolify Docker Compose setup, Google OAuth, deploy pipeline, rollback, backups, secret rotation |
 | [roadmap.md](roadmap.md) | Milestones, epic order, dependencies |

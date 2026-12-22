@@ -6,7 +6,7 @@ Production runs as one **Docker Compose** resource on a self-hosted [Coolify v4]
 |---|---|---|---|
 | `app` | `./app migrate --force && ./app db:seed catalog --force && exec ./app` | 8000 | `https://<prod-domain>` |
 | `reverb` | `./app reverb:start` (WebSocket server) | 8080 | `https://<ws-domain>` |
-| `queue` | `./app queue:work --sleep=1` (sends broadcasts; polls every second so a session's live updates arrive within 2 s) | — | no |
+| `queue` | `./app queue:work --sleep=1` (sends broadcasts and deletes expired personal data every hour; polls every second so a session's live updates arrive within 2 s) | — | no |
 | `db` | `postgres:16-alpine`, volume `postgres-data` | 5432 | no |
 
 All three app services run the same image: a static Go binary plus `public/` (built Vite assets) on Alpine, as a non-root user. The image has no secrets; everything comes from runtime variables.
@@ -49,7 +49,7 @@ All three app services run the same image: a static Go binary plus `public/` (bu
 
 Google Cloud Console → *APIs & Services*:
 
-1. *OAuth consent screen*: external, app name, support email, scopes `openid`, `email`, `profile`.
+1. *OAuth consent screen*: external, app name, support email, scopes `openid`, `email`, `profile`, privacy policy `https://<prod-domain>/en/privacy`.
 2. *Credentials → Create credentials → OAuth client ID* → **Web application**. Authorized redirect URI: `https://<prod-domain>/auth/google/callback` (add `http://localhost:8000/auth/google/callback` to a separate dev client).
 3. Keep the client ID and secret for step 5.
 
@@ -86,6 +86,11 @@ The first is `APP_KEY` (encrypts sessions and cookies: changing it signs everyon
    | `REVERB_PUBLIC_HOST` | `<ws-domain>` (no scheme). The pages' security policy allows connections to it |
    | `SENTRY_DSN` | optional; Sentry project DSN |
    | `SENTRY_ENVIRONMENT` | optional; defaults to `production` |
+   | `PRIVACY_CONTROLLER_NAME` | the person or company responsible for the data; public on the [privacy policy](privacy.md) |
+   | `PRIVACY_CONTACT_EMAIL` | an address for privacy requests; public too, so not a private one |
+   | `PRIVACY_HOSTING` | the hosting provider and its country, e.g. `Example Hosting, Finland`; public |
+
+   The app also runs without the `PRIVACY_…` variables, but the policy then says that no contact address has been published. Set them before opening to the public.
 
    Live updates accept connections only from pages of `APP_URL`'s host; with more than one public host, add `REVERB_APP_ALLOWED_ORIGINS` (comma-separated hosts) to the compose file.
 
@@ -159,6 +164,8 @@ docker exec $(docker ps -qf name=db-) pg_dump -U gym_tracker -Fc gym_tracker > g
 ```
 
 Schedule it (cron or Coolify *Scheduled tasks* on the `db` service) and copy the dumps off the server. Restore into an empty database with `pg_restore -U gym_tracker -d gym_tracker --clean <file>`.
+
+Dumps hold personal data, deleted accounts' too: keep them private and delete old ones, e.g. after 30 days. Restoring one brings back the accounts deleted since it was made: delete them again.
 
 ## Rotating secrets
 

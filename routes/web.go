@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/account"
 	"app/handlers/buddies"
 	"app/handlers/buddyrequests"
 	"app/handlers/devtools"
@@ -17,6 +18,7 @@ import (
 	"app/handlers/landing"
 	"app/handlers/machines"
 	"app/handlers/preferences"
+	"app/handlers/privacy"
 	"app/handlers/progress"
 	"app/handlers/sessions"
 	"app/handlers/settings"
@@ -62,6 +64,9 @@ func pages(localized *routing.Router) {
 	guest.Get("/", landing.Show)
 	guest.Get("/sign-in", signin.Show)
 
+	// For visitors and signed-in users alike.
+	localized.Get("/privacy", privacy.Show)
+
 	app := localized.Middleware(auth.Authenticate{})
 	app.Get("/dashboard", home.Show)
 	app.Get("/sessions", sessions.Index)
@@ -82,6 +87,8 @@ func pages(localized *routing.Router) {
 // actions are the JSON endpoints the signed-in pages fetch (support/result).
 func actions(route *routing.Router) {
 	route.Patch("/preferences", preferences.Update)
+	route.Get("/account/export", account.Export).Middleware(throttleAccountExport)
+	route.Post("/account/delete", account.Destroy).Middleware(throttleAccountDeletion)
 
 	route.Get("/buddies/search", buddies.Search).Middleware(throttleUserSearch)
 	route.Post("/buddies/invite-code", buddies.RegenerateInviteCode)

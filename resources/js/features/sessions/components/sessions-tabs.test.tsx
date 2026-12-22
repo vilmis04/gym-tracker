@@ -35,6 +35,7 @@ const ACTIVE: SessionListItem = {
   startedAt: "2026-12-18T09:05:00Z",
   completedAt: null,
   companionNames: ["Jonas", "Ona"],
+  deletedCompanionCount: 0,
   invitedCount: 0,
   invitedBy: null,
   results: null,
@@ -49,6 +50,7 @@ const PLANNED: SessionListItem = {
   startedAt: null,
   completedAt: null,
   companionNames: [],
+  deletedCompanionCount: 0,
   invitedCount: 2,
   invitedBy: null,
   results: null,
@@ -63,6 +65,7 @@ const INVITATION: SessionListItem = {
   startedAt: null,
   completedAt: null,
   companionNames: ["Jonas"],
+  deletedCompanionCount: 0,
   invitedCount: 1,
   invitedBy: { id: "7", displayName: "Jonas", avatarUrl: null },
   results: null,
@@ -77,6 +80,7 @@ const COMPLETED: SessionListItem = {
   startedAt: "2026-12-15T16:05:00Z",
   completedAt: "2026-12-15T17:00:00Z",
   companionNames: ["Jonas", "Ona", "Rūta", "Petras"],
+  deletedCompanionCount: 0,
   invitedCount: 0,
   invitedBy: null,
   results: null,
@@ -366,6 +370,22 @@ describe("SessionsPage", () => {
       );
     },
   );
+
+  it("counts companions who deleted their account", () => {
+    renderPage({
+      tab: "history",
+      history: [
+        { ...COMPLETED, companionNames: ["Jonas"], deletedCompanionCount: 1 },
+        { ...COMPLETED, id: CANCELLED.id, deletedCompanionCount: 2 },
+      ],
+    });
+
+    const rows = within(
+      screen.getByRole("list", { name: "Past sessions" }),
+    ).getAllByRole("link");
+    expect(visibleText(rows[0])).toContain("with Jonas and Deleted user");
+    expect(visibleText(rows[1])).toContain("with Jonas, Ona, and 4 more");
+  });
 
   it("offers Load more while older sessions follow", async () => {
     renderPage({ tab: "history", hasMoreHistory: true });

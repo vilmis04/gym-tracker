@@ -245,6 +245,14 @@ test("the other dialogs, menus and charts have no axe violations", async ({
   await ruta.page.goto(`/en/sessions/${plannedId}`);
   await expectAccessible(ruta.page, "an invitation to a session");
 
+  await page.goto("/en/settings");
+  await page.getByRole("button", { name: "Delete account" }).click();
+  const deletion = page.getByRole("alertdialog");
+  await deletion.getByRole("button", { name: "Delete my account" }).click();
+  await expect(deletion.getByText(/exactly as shown/)).toBeVisible();
+  await expectAccessible(page, "deleting the account without the word");
+  await page.keyboard.press("Escape");
+
   await page.goto("/en/progress?tags=back");
   await expectAccessible(page, "progress of a tag");
   await page.getByRole("button", { name: /^Sort by/ }).click();

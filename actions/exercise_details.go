@@ -18,7 +18,7 @@ const ExerciseTagCountMax = 12
 // form, the translated ones (DisplayName, DisplayDescription) for reading,
 // each tag with its label and source, whether the reader created it (IsOwn:
 // only then may they edit it) and who did (CreatorName; null for seeded
-// exercises, "Gym Tracker").
+// exercises, "Gym Tracker", and once the creator deleted their account).
 type ExerciseView struct {
 	ID          uuid.UUID `json:"id"`
 	Name        string    `json:"name"`
@@ -32,6 +32,8 @@ type ExerciseView struct {
 	Tags               db.JSON[[]ExerciseViewTag] `json:"tags"`
 	IsOwn              bool                       `json:"isOwn"`
 	CreatorName        *string                    `json:"creatorName"`
+	// IsSeeded: from the app's catalog, not created by a user.
+	IsSeeded bool `json:"isSeeded"`
 }
 
 // ExerciseViewTag is one of an exercise's tags, labeled in the reader's
@@ -96,7 +98,8 @@ const exerciseViewSQL = `
 			exercises.description,
 			coalesce(exercise_translation.description, exercises.description) as display_description,
 			coalesce(exercises.created_by = ?, false) as is_own,
-			users.name as creator_name
+			users.name as creator_name,
+			exercises.created_by is null and exercise_translation.exercise_id is not null as is_seeded
 		from (select ?::uuid as exercise_id) as target
 		` + exerciseSummaryJoins + `
 		left join users on users.id = exercises.created_by

@@ -42,7 +42,7 @@ export interface CatalogListQuery {
  * One exercise for its details and the edit form: as saved (`name`,
  * `description`) and in the reader's language, with each tag's source,
  * whether the reader may edit it (`isOwn`) and who added it (`creatorName`,
- * `null` for the seeded catalog, "Gym Tracker").
+ * `null` for the seeded catalog, "Gym Tracker", and for a deleted user).
  */
 export type ExerciseView = z.infer<typeof exerciseViewSchema>;
 

@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"context"
 	"errors"
 	"net/url"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	"go.laravel.com/rate"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/commands"
 	"app/database/migrations"
 	"app/database/schema"
@@ -76,10 +78,23 @@ func Options() laravel.Options {
 		Commands:  commands.All,
 		Schedule:  commands.Schedule,
 		Listeners: listeners.All,
+		Ticks:     []laravel.Tick{prunePersonalData},
 		Jobs:      jobs.All,
 
 		Services: laravel.BuildServices(services.New),
 	}
+}
+
+// prunePersonalData keeps the retention the privacy policy promises, from the
+// queue worker: one always runs, and only one.
+var prunePersonalData = laravel.Tick{
+	Name:        "prune-personal-data",
+	Every:       time.Hour,
+	Immediately: true,
+	When:        laravel.Host.IsWorker,
+	Run: func(ctx context.Context) error {
+		return actions.PrunePersonalData(ctx, services.From(ctx).SessionLifetime)
+	},
 }
 
 // configure limits who may use Reverb: browsers only listen, and in

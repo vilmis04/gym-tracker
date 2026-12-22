@@ -534,6 +534,17 @@ describe("Live sync", () => {
             ),
             recordedBy: JONAS.id,
           },
+          {
+            ...createSet(
+              "5e7c0000-0000-4000-8000-000000000005",
+              JONAS.id,
+              3,
+              "60.00",
+              10,
+            ),
+            // Typed by someone who deleted their account since.
+            recordedBy: null,
+          },
         ]),
       ],
     });
@@ -545,6 +556,7 @@ describe("Live sync", () => {
     expect(getSetRows(JONAS.displayName)).toEqual([
       "160 kg × 10Logged by Rūta Žemaitė.",
       "260 kg × 10",
+      "360 kg × 10Logged by Deleted user.",
     ]);
   });
 

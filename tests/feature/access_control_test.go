@@ -77,6 +77,7 @@ var publicEndpoints = []string{
 	"GET /up", "GET /api/health",
 	"GET /auth/google/redirect", "GET /auth/google/callback",
 	"GET /lt", "GET /lt/sign-in", "GET /en", "GET /en/sign-in",
+	"GET /lt/privacy", "GET /en/privacy",
 	// 404 unless turned on (TestDeveloperPagesAreHiddenInProduction).
 	"GET /dev/tokens", "GET /dev/ui", "GET /dev/format", "GET /dev/og-image/{locale}", "GET /dev/sign-in", "GET /debug/error",
 	// The framework's disks: public files, and private ones with a signed URL.

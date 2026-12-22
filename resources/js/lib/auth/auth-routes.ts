@@ -23,5 +23,10 @@ export function getLandingPath(locale: Locale): string {
   return `/${locale}`;
 }
 
+/** The privacy policy, for visitors and signed-in users. */
+export function getPrivacyPath(locale: Locale): string {
+  return `/${locale}/privacy`;
+}
+
 /** Google's own page for the account's name, photo and security. */
 export const GOOGLE_ACCOUNT_URL = "https://myaccount.google.com/";

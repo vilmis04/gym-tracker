@@ -3,6 +3,7 @@ import { useTranslations } from "use-intl";
 
 import { GoogleSignInButton } from "@/components/common/auth/google-sign-in-button";
 import { LanguageSwitcher } from "@/components/common/language/language-switcher";
+import { PrivacyPolicyLink } from "@/components/common/privacy/privacy-policy-link";
 import { ThemeToggle } from "@/components/common/theme/theme-toggle";
 
 /**
@@ -31,6 +32,7 @@ export default function SignInPage() {
       <div className="flex flex-col items-center gap-4">
         <LanguageSwitcher />
         <ThemeToggle />
+        <PrivacyPolicyLink className="my-0" />
       </div>
     </main>
   );

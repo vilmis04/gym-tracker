@@ -25,7 +25,10 @@ export function ActiveSessionCard({ session }: ActiveSessionCardProps) {
   const { getTitle } = useSessionTitles();
   const getCompanionsText = useCompanionsText();
   const duration = useSessionDuration(session);
-  const companions = getCompanionsText(session.companionNames);
+  const companions = getCompanionsText(
+    session.companionNames,
+    session.deletedCompanionCount,
+  );
   const titleId = useId();
 
   return (

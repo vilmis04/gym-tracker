@@ -21,6 +21,12 @@ var (
 	// Creating a session and inviting to one both notify buddies.
 	throttleSessionInvitations = middleware.ThrottlePerMinute(30).
 					WithBucket("session-invitations").WithLimits(rate.PerDay(200))
+	// Reads everything the user ever logged.
+	throttleAccountExport = middleware.ThrottlePerMinute(5).
+				WithBucket("account-export").WithLimits(rate.PerDay(20))
+	// It succeeds once; the rest are mistyped words and retries.
+	throttleAccountDeletion = middleware.ThrottlePerMinute(5).
+				WithBucket("account-deletion").WithLimits(rate.PerDay(20))
 	// A gym's Wi-Fi is one address, so this leaves room for a full class.
 	throttleSignIn = middleware.ThrottlePerMinute(60).WithBucket("sign-in")
 )

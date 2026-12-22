@@ -39,6 +39,9 @@ tests/
                        training_overview_test.go (E09-T05: the progress overview and desktop Home with a fixed clock: months, weeks and the streak in the reader's time zone, which sessions count, the demo seed's numbers, heatmap and sparklines against its summaries and progress, the page, the week agenda),
                        progress_tag_filter_test.go (E09-T06: ?tags= on the progress overview: any tag, volumes, matching days and sessions, against the demo seed's summaries; unknown slugs; Home unfiltered),
                        home_test.go (Home: active session, Up next, pending counts matching their pages, onboarding),
+                       account_deletion_test.go (E10-T05: no row of any table mentions a deleted user; sessions passed on; others' history unchanged; sign-out; retention),
+                       account_export_test.go (what the download holds, and nothing of others),
+                       privacy_test.go (the policy in both languages, its contact from the environment),
                        access_control_test.go (E10-T04: every route needs sign-in unless listed as public; every endpoint with an id tried with someone else's),
                        rate_limits_test.go (routes/throttles.go: the minute and daily limits, per user, sign-in per address),
                        security_headers_test.go (Content-Security-Policy and the other headers on pages, errors, files and redirects),
@@ -48,6 +51,7 @@ tests/
   e2e/                 end-to-end tests (E10-T01):
                        shared-workout.e2e.ts (two members through the UI: buddies, a session, logging for each other, summary, a second session with a PR, progress),
                        session-sync.e2e.ts (live sync between two phones, flight mode, an outsider refused; E08-T07),
+                       account.e2e.ts (the export's download, then an account deleted while a buddy has the session open; E10-T05),
                        pages-smoke.e2e.ts (every key page in lt + dark and en + light),
                        support/ (the `signInMember` fixture, actions to arrange data, the session page's controls, the list of key pages)
   helpers/             Vitest helpers: renderWithIntl(), stubInertiaPage() / createPage(), createTestUser(), createFakeEcho(), createExerciseAttempt()
@@ -72,6 +76,7 @@ tests/
 - Load tests: `TestExerciseSearchIsFastWithTenThousandExercises` seeds 10 000 exercises and checks the search's p95; `TestLastAttemptsAreFastWithTwoYearsOfData` seeds 2 years of sessions for 10 users (`seedTwoYearsOfTraining`), checks the last attempt's p95 (< 50 ms) and logs the query's `EXPLAIN (ANALYZE, BUFFERS)` (`go test -run LastAttemptsAreFast -v ./tests/feature/`). `TestProgressIsFastWithTwoYearsOfData` does the same for a year of exercise progress, the logged exercises, a session summary, a page of History, Home's last session, the training overview, the exercise overviews and the whole progress overview (also filtered by tag) and Home pages (< 150 ms). `go test -short` skips them. Inside a test's transaction autovacuum can't run, so they flush the GIN indexes' pending lists and analyze the tables themselves.
 - `TestReadsAreFastWithTenTimesTheDemoData` seeds `demo-load` and holds each reading query under 150 ms (p95). `npm run load-test` measures the running app instead ([docs/performance.md](../docs/performance.md)).
 - **A new endpoint** fails `access_control_test.go` until it is covered: a public one goes into `publicEndpoints`; one with an id in its path into the attempts of `TestNobodyReachesOtherPeoplesRecordsByTheirIDs`, or into `openEndpoints` when anyone signed in may use it.
+- **A new column that references users** fails `TestNoRowMentionsADeletedUser` (it reads the columns from the database's catalog) until that test's user has a row in it. Decide what happens to it when the account is deleted ([docs/privacy.md](../docs/privacy.md)).
 - Rate limits count in the memory cache, new for each test; `client.FreezeSecond()` keeps them from refilling, `client.Travel(time.Minute)` lifts them.
 - Dated sessions: `startSessionAt` (`last_attempts_test.go`) moves a session's start (and completion) to a given time; `pastSession` logs sets and notes in a completed session dated so (`pastLog`).
 - Actions can be called directly with `client.Context()` (see `catalog_test.go`); their writes run as savepoints, so a rejected write (unique or foreign key violation) doesn't break the test's transaction.

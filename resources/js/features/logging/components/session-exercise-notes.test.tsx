@@ -307,6 +307,19 @@ describe("Notes", () => {
     ).toHaveValue("Seat 4\nnarrow grip");
   });
 
+  it("says when a note's writer deleted their account", async () => {
+    const { user } = renderNotes({
+      entries: [createEntry([{ ...createNote("Seat 4"), updatedBy: null }])],
+    });
+    await openCard(user);
+
+    expect(
+      screen.getByRole("button", {
+        name: "Edit Rūta Žemaitė’s note: Seat 4 Saved by Deleted user.",
+      }),
+    ).toBeVisible();
+  });
+
   it("shows no avatar when the participant saved their own note", async () => {
     const { user } = renderNotes({
       entries: [createEntry([createNote("Seat 4")])],

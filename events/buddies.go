@@ -46,3 +46,20 @@ func (e BuddyConnectionChanged) BroadcastOn() []broadcast.Channel {
 func UserChannel(userID string) broadcast.Channel {
 	return broadcast.Private(fmt.Sprintf("users.%s", userID))
 }
+
+// BuddyAccountDeleted tells the users who had a connection with a deleted
+// account that it is gone, so their open pages refresh. It says nothing about
+// whose account it was: queued and failed broadcasts are kept for a while.
+type BuddyAccountDeleted struct {
+	// UserIDs are who hears it, not part of the broadcast.
+	UserIDs []string `json:"-"`
+}
+
+func (e BuddyAccountDeleted) BroadcastOn() []broadcast.Channel {
+	channels := make([]broadcast.Channel, 0, len(e.UserIDs))
+	for _, userID := range e.UserIDs {
+		channels = append(channels, UserChannel(userID))
+	}
+
+	return channels
+}

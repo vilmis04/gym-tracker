@@ -19,10 +19,11 @@ import type { KeyPage, Member, SmokeLocale } from "./e2e.types";
 
 /** The pages a guest sees. */
 export const getGuestPages = (locale: SmokeLocale): KeyPage[] => {
-  const { auth, common } = MESSAGES[locale];
+  const { auth, common, privacy } = MESSAGES[locale];
   return [
     { path: `/${locale}`, heading: common.appName },
     { path: `/${locale}/sign-in`, heading: auth.signIn },
+    { path: `/${locale}/privacy`, heading: privacy.title },
   ];
 };
 

@@ -3,6 +3,7 @@ import { useTranslations } from "use-intl";
 
 import { Avatar } from "@/components/ui/avatar";
 import { FOCUS_RING_CLASS_NAME } from "@/components/ui/focus-ring";
+import { useDeletedUser } from "@/lib/profiles/use-deleted-user";
 import { cn } from "@/lib/utils/cn";
 
 import { NoteEditor } from "./note-editor";
@@ -13,7 +14,8 @@ import type { ParticipantNoteProps } from "../logging.types";
  * A participant's note under their sets (E08-T06): one muted 14 px line
  * with the italic label "Note", which editors tap to edit (read-only
  * sessions show the whole note), and the small avatar of whoever saved it
- * when that wasn't the participant. The field opens from the line or the
+ * when that wasn't the participant ("Deleted user" once their account is
+ * gone, E10-T05). The field opens from the line or the
  * ⋯ menu's **Add note**; without a note and closed there is nothing.
  */
 export function ParticipantNote({
@@ -25,6 +27,7 @@ export function ParticipantNote({
   onClosedWithoutNote,
 }: ParticipantNoteProps) {
   const translate = useTranslations("logging");
+  const deletedUser = useDeletedUser();
   const note = noteLog.getNote(entryId, participant.id);
   const { editingNote } = noteLog;
   const isEditing =
@@ -62,9 +65,9 @@ export function ParticipantNote({
   }
   if (note === null) return null;
   const editor =
-    note.updatedBy !== null && note.updatedBy.id !== participant.id
-      ? note.updatedBy
-      : null;
+    note.updatedBy?.id === participant.id
+      ? null
+      : (note.updatedBy ?? deletedUser);
   const content = (
     <>
       <span className={cn("min-w-0 flex-1", canEdit && "truncate")}>

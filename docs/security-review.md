@@ -28,7 +28,7 @@ Both are called **the two route tests** below. "—" means that no endpoint or a
 | `users` | read | oneself; name and photo of others in search, invite links, requests, buddies and shared sessions; never an email | `SearchUsers`, `FindInvite`, `ListBuddies…`, `FindSession` | `TestSearchFindsPeopleByNameOrExactEmailWithTheirRelation`, `TestAnInviteLinkShowsTheInviter`, `TestTheSessionPageShowsTheSessionToItsMembersAndInvitees` |
 | | insert | a verified Google account | `handlers/sociallogin` | `TestANewUserSignsUpInTheLanguageTheyChose`, `TestAnUnverifiedEmailCannotSignIn` |
 | | update | oneself: language, theme, invite code; name, email and photo from Google at sign-in | `handlers/preferences`, `RegenerateInviteCode`, `handlers/sociallogin` | `TestUsersSaveTheirPreferences`, `TestARegeneratedInviteCodeRetiresTheOldLink`, `TestAnEmailNeverOpensAnotherGoogleAccountsUser` |
-| | delete | — (E10-T05) | | |
+| | delete | oneself, after typing a word | `DeleteAccount` | `TestDeletingAnAccountNeedsTheTypedWord`, `TestNoRowMentionsADeletedUser` |
 | `buddy_connections` | read | its two users | `ListBuddies…`, `routes/channels.go` | `TestTheBuddiesPageListsRequestsAndBuddies`, `TestUsersHearOnlyTheirOwnChannel` |
 | | insert | anyone, to anyone else, as the requester | `SendBuddyRequest` | `TestSendingABuddyRequest`, `TestNobodyCanRequestThemselves` |
 | | update | the addressee answers; the requester asks again after the cooldown | `AnswerBuddyRequest`, `SendBuddyRequest` | `TestOnlyTheAddresseeAnswersARequest`, `TestADeclinedRequesterWaitsBeforeAskingAgain` |
@@ -44,11 +44,11 @@ Both are called **the two route tests** below. "—" means that no endpoint or a
 | `gym_sessions` | read | accepted participants and invitees | `FindSession`, the lists | `TestANonMemberCannotSeeASessionOrItsParticipants`, `TestOnlyParticipantsReadASessionSummary` |
 | | insert | anyone signed in, as the owner | `CreateSession`; trigger `check_new_gym_session` | `TestCreatingASessionAddsTheOwnerAsAnAcceptedParticipant` |
 | | update | the owner: details, cancelling; any member: start, complete, reopen | `UpdateSessionDetails`, `ChangeSessionStatus`; trigger `check_gym_session_change` | `TestOnlyTheOwnerEditsInvitesRemovesAndCancels`, `TestAnyParticipantStartsCompletesAndReopens` |
-| | delete | — (cancelling keeps the row) | | `TestACancelledSessionTakesNoMoreChanges` |
+| | delete, change of owner | — (cancelling keeps the row), but when the owner deletes their account | `DeleteAccount`; trigger `check_gym_session_change` | `TestACancelledSessionTakesNoMoreChanges`, `TestTheOwnerOnlyChangesWhenTheirAccountIsDeleted`, `TestASessionNobodyElseJoinedIsDeleted` |
 | `session_participants` | read | accepted participants and invitees; only the owner sees who declined, left or was removed | `FindSession` | `TestTheSessionPageShowsTheSessionToItsMembersAndInvitees` |
 | | insert | the owner, buddies only | `InviteToSession`; trigger `check_new_session_participant` | `TestOnlyBuddiesCanBeInvited`, `TestOnlyTheOwnerInvites` |
 | | update | the invitee answers; a participant leaves; the owner removes | trigger `check_session_participant_change` and the actions | `TestOnlyTheInviteeAnswersTheirInvitation`, `TestLeavingASession`, `TestRemovingAParticipantRevokesTheirAccess` |
-| | delete | — (a status, so what they logged stays) | | `TestLeavingASession` |
+| | delete | — (a status, so what they logged stays), but with the account | `DeleteAccount` | `TestLeavingASession`, `TestOthersKeepTheirHistoryAndSeeADeletedUser` |
 | `session_exercises`, `session_sets`, `session_exercise_notes` | read | accepted participants; a last attempt, a previous best and progress in other sessions follow D6 and D8 | `ListSessionLog`, `ViewSessionLastAttempts`, `ViewExerciseProgress` | `TestOnlyMembersReadAndWriteLoggedData`, `TestLastAttemptsAreOnlyOfTheSessionsParticipants`, `TestAFormerParticipantsPreviousBestIsNotShown`, `TestSomeoneElsesProgressIsOnlyOfSharedSessions` |
 | | insert, update, delete | accepted participants, for any of them (D2), while the session is open | the logging actions; triggers `check_session_exercise_write`, `check_session_set_write`, `check_session_exercise_note_write` | `TestSetsAndNotesAreLoggedOnlyForAcceptedParticipants`, `TestWhoRecordedADataRowIsAlwaysTheActingUser`, `TestOnlyMembersLogSetsAndOnlyForMembers`, `TestNotesAreSavedOnlyByMembersForMembers`, `TestWritesToACancelledOrLockedSessionFail` |
 | `sessions`, `cache`, `jobs` and the framework's others | all | — (the server itself) | | |
@@ -74,6 +74,8 @@ Defined in [`routes/throttles.go`](../routes/throttles.go), counted in the datab
 | Sending buddy requests | 10 a minute, 50 a day | user |
 | Adding and editing exercises and machines, together | 20 a minute, 200 a day | user |
 | Creating sessions and inviting, together | 30 a minute, 200 a day | user |
+| Exporting the data | 5 a minute, 20 a day | user |
+| Deleting the account (a wrong word counts too) | 5 a minute, 20 a day | user |
 | Google sign-in (redirect and callback, together) | 60 a minute | address |
 
 The address is the one Coolify's proxy saw, which a client can't choose: earlier `X-Forwarded-For` entries are ignored. This holds while the app's port isn't published and nothing sits in front of the proxy. **With a CDN in front**, everyone would share the CDN's addresses: configure Traefik to trust the CDN's forwarded addresses first.
@@ -105,7 +107,7 @@ When adding something to a page:
 
 - **Server logs** hold the method, path and status of failed requests, never the query, body or form values. Database errors are logged with placeholders, not values. Requests that succeed are logged at debug level, which production doesn't write.
 - **Sentry** (browser only) is set to collect no cookies, bodies, query strings, IP addresses or user details, and `lib/sentry/scrub.ts` removes what could still slip in: emails, tokens, every query value, invite codes, notes, names, photos and the labels of clicked elements (`scrub.test.ts`).
-- **The database** holds more: the sign-in sessions (address, browser) and failed queue jobs, which can contain names. E10-T05 decides how long they are kept.
+- **The database** holds more: the sign-in sessions (address, browser) and failed queue jobs, which can contain names. An hourly task deletes them after 2 hours without use and after 7 days ([privacy.md](privacy.md#what-is-kept-and-for-how-long)).
 
 ## Vulnerability scans
 
@@ -190,6 +192,6 @@ The workflow repeats these every Monday, and Dependabot proposes updates weekly 
 | Low | `postgres:16-alpine` (the image of 16 December 2026) reports 1 critical and 29 high in the Go runtime of `gosu`, and 3 high in BusyBox | `gosu` only changes the user when the container starts and reads nothing from the network; the database has no public port. The fixes come with newer upstream images: pull `postgres:16-alpine` again from time to time and restart `db`. Maintainer. |
 | Low | `style-src 'unsafe-inline'` | Radix, Recharts and the toasts write style attributes. Scripts stay strict. Accepted. |
 | Low | Searching an exact email shows whether that person uses the app | How buddies find each other (E05-T02); limited per user. Accepted. |
-| Low | A session's members see each other's last attempt at its exercises, with its note, from other sessions | Decided in D6 and E08-T03; the privacy policy must say so (E10-T05). |
+| Low | A session's members see each other's last attempt at its exercises, with its note, from other sessions | Decided in D6 and E08-T03; the privacy policy says so (E10-T05). Accepted. |
 | Low | Other signed-in endpoints have no limit of their own | They touch only the user's own sessions; container limits hold the load ([performance.md](performance.md#load)). Accepted. |
 | Info | No external penetration test | Out of scope of the task. |

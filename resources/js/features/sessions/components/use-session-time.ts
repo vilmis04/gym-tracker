@@ -30,7 +30,14 @@ export function useSessionTime({
   const format = useFormat();
   const getCompanionsText = useCompanionsText();
   const readerId = useCurrentUser()?.id;
-  const { status, scheduledAt, startedAt, completedAt, participants } = session;
+  const {
+    status,
+    scheduledAt,
+    startedAt,
+    completedAt,
+    participants,
+    deletedParticipantCount,
+  } = session;
 
   const companions = useMemo(
     () =>
@@ -41,8 +48,9 @@ export function useSessionTime({
               inviteStatus === "accepted" && user.id !== readerId,
           )
           .map(({ user }) => user.displayName),
+        deletedParticipantCount,
       ),
-    [getCompanionsText, participants, readerId],
+    [getCompanionsText, participants, deletedParticipantCount, readerId],
   );
 
   const duration = useSessionDuration({ startedAt, completedAt });

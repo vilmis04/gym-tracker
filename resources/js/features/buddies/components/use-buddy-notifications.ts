@@ -19,12 +19,16 @@ export const REFRESH_THROTTLE_MS = 1000;
 /** The broadcast of a changed connection (events/buddies.go). */
 export const BUDDY_CONNECTION_CHANGED_EVENT = "BuddyConnectionChanged";
 
+/** The broadcast that a buddy's account is gone (events/buddies.go). */
+export const BUDDY_ACCOUNT_DELETED_EVENT = "BuddyAccountDeleted";
+
 /**
  * Keeps the signed-in user's buddy data live. Everything that shows buddy
  * connections (Buddies page, Home's pending row, the invite page) comes
  * from page props, so a change only needs a reload:
  *
- * - on every `BuddyConnectionChanged` on the user's private channel;
+ * - on every `BuddyConnectionChanged` and `BuddyAccountDeleted` on the
+ *   user's private channel;
  * - when the tab comes back (`focus`, `visibilitychange`), e.g. a phone
  *   waking up: broadcasts made meanwhile are not replayed;
  * - when the connection to Reverb is back after it was lost.
@@ -110,7 +114,10 @@ const listenToBuddyConnections = (
   }: { onChange: (payload: unknown) => void; onReconnected: () => void },
 ): (() => void) => {
   const channelName = `users.${userId}`;
-  echo.private(channelName).listen(BUDDY_CONNECTION_CHANGED_EVENT, onChange);
+  echo
+    .private(channelName)
+    .listen(BUDDY_CONNECTION_CHANGED_EVENT, onChange)
+    .listen(BUDDY_ACCOUNT_DELETED_EVENT, onChange);
 
   // Changes made while the connection was down are missed: reload once it
   // is back.

@@ -45,6 +45,12 @@ func TestScriptedUseIsRateLimited(t *testing.T) {
 		{"creating sessions", 30, func(client *laraveltest.Client, _ int) *webtest.Response {
 			return client.PostJSON("/actions/sessions", map[string]any{})
 		}},
+		{"exporting the account", 5, func(client *laraveltest.Client, _ int) *webtest.Response {
+			return client.GetJSON("/actions/account/export")
+		}},
+		{"deleting the account", 5, func(client *laraveltest.Client, _ int) *webtest.Response {
+			return client.PostJSON("/actions/account/delete", map[string]any{"confirmation": "no"})
+		}},
 	}
 
 	for _, limit := range limits {

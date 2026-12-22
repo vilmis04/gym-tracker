@@ -27,6 +27,9 @@ type SessionListItem struct {
 	// CompanionNames are the other accepted participants, the owner first,
 	// then in the order they were invited.
 	CompanionNames db.JSON[[]string] `json:"companionNames"`
+	// DeletedCompanionCount is how many others who trained in it have deleted
+	// their account.
+	DeletedCompanionCount int `json:"deletedCompanionCount"`
 	// InvitedCount is how many others haven't answered their invitation yet.
 	InvitedCount int `json:"invitedCount"`
 	// InvitedBy is the owner on the user's invitations, else null.
@@ -265,18 +268,19 @@ func readHistoryCursor(cursor pagination.Cursor) (historyCursor, bool) {
 }
 
 type sessionListRow struct {
-	ID             uuid.UUID            `db:"id"`
-	Title          *string              `db:"title"`
-	Status         models.SessionStatus `db:"status"`
-	ScheduledAt    time.Time            `db:"scheduled_at"`
-	StartedAt      *time.Time           `db:"started_at"`
-	CompletedAt    *time.Time           `db:"completed_at"`
-	CompanionNames db.JSON[[]string]    `db:"companion_names"`
-	InvitedCount   int                  `db:"invited_count"`
-	IsInvitation   bool                 `db:"is_invitation"`
-	OwnerID        int64                `db:"owner_id"`
-	OwnerName      string               `db:"owner_name"`
-	OwnerAvatarURL *string              `db:"owner_avatar_url"`
+	ID                    uuid.UUID            `db:"id"`
+	Title                 *string              `db:"title"`
+	Status                models.SessionStatus `db:"status"`
+	ScheduledAt           time.Time            `db:"scheduled_at"`
+	StartedAt             *time.Time           `db:"started_at"`
+	CompletedAt           *time.Time           `db:"completed_at"`
+	CompanionNames        db.JSON[[]string]    `db:"companion_names"`
+	DeletedCompanionCount int                  `db:"deleted_companion_count"`
+	InvitedCount          int                  `db:"invited_count"`
+	IsInvitation          bool                 `db:"is_invitation"`
+	OwnerID               int64                `db:"owner_id"`
+	OwnerName             string               `db:"owner_name"`
+	OwnerAvatarURL        *string              `db:"owner_avatar_url"`
 	// Only buildSessionResultsSQL selects these.
 	ExerciseCount *int `db:"exercise_count"`
 	RecordCount   *int `db:"record_count"`
@@ -293,14 +297,15 @@ func selectSessionListItems(ctx context.Context, userID int64, query string, bin
 	items := make([]SessionListItem, 0, len(rows))
 	for _, row := range rows {
 		item := SessionListItem{
-			ID:             row.ID,
-			Title:          row.Title,
-			Status:         row.Status,
-			ScheduledAt:    row.ScheduledAt,
-			StartedAt:      row.StartedAt,
-			CompletedAt:    row.CompletedAt,
-			CompanionNames: row.CompanionNames,
-			InvitedCount:   row.InvitedCount,
+			ID:                    row.ID,
+			Title:                 row.Title,
+			Status:                row.Status,
+			ScheduledAt:           row.ScheduledAt,
+			StartedAt:             row.StartedAt,
+			CompletedAt:           row.CompletedAt,
+			CompanionNames:        row.CompanionNames,
+			DeletedCompanionCount: row.DeletedCompanionCount,
+			InvitedCount:          row.InvitedCount,
 		}
 		if row.IsInvitation {
 			item.InvitedBy = &BuddyUser{ID: formatID(row.OwnerID), DisplayName: row.OwnerName, AvatarURL: row.OwnerAvatarURL}
@@ -330,6 +335,7 @@ const sessionListSelectSQL = `
 			join users as companion on companion.id = other.user_id
 			where other.session_id = session.id and other.user_id <> ? and other.invite_status = 'accepted'
 		), '[]') as companion_names,
+		session.deleted_participant_count as deleted_companion_count,
 		(
 			select count(*)
 			from session_participants as other

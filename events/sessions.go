@@ -35,8 +35,9 @@ const (
 type SessionChanged struct {
 	SessionID string        `json:"sessionId"`
 	Change    SessionChange `json:"change"`
-	// ActorID is who made the change (a decimal string, like page user ids).
-	ActorID           string   `json:"actorId"`
+	// ActorID is who made the change (a decimal string, like page user ids);
+	// nil when they deleted their account.
+	ActorID           *string  `json:"actorId"`
 	SessionExerciseID *string  `json:"sessionExerciseId"`
 	SetIDs            []string `json:"setIds"`
 	// ParticipantID is whose note changed, or who joined or left.
@@ -45,12 +46,15 @@ type SessionChanged struct {
 
 // NewSessionChanged is a change of sessionID by actorID with no details.
 func NewSessionChanged(sessionID uuid.UUID, actorID int64, change SessionChange) SessionChanged {
-	return SessionChanged{
-		SessionID: sessionID.String(),
-		Change:    change,
-		ActorID:   strconv.FormatInt(actorID, 10),
-		SetIDs:    []string{},
-	}
+	id := strconv.FormatInt(actorID, 10)
+
+	return SessionChanged{SessionID: sessionID.String(), Change: change, ActorID: &id, SetIDs: []string{}}
+}
+
+// NewSessionAccountDeleted is a participant gone with their account: it
+// doesn't say who, as broadcasts are kept for a while when they fail.
+func NewSessionAccountDeleted(sessionID uuid.UUID) SessionChanged {
+	return SessionChanged{SessionID: sessionID.String(), Change: SessionParticipantsChanged, SetIDs: []string{}}
 }
 
 // ForSessionExercise names the session exercise the change was in.

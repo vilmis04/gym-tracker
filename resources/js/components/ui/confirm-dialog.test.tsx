@@ -11,8 +11,10 @@ import { ConfirmDialog } from "./confirm-dialog";
 const Harness = ({
   onConfirmed,
   hasReturnFocus = false,
+  canConfirm,
 }: {
   onConfirmed: () => void;
+  canConfirm?: () => boolean;
   hasReturnFocus?: boolean;
 }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -27,6 +29,7 @@ const Harness = ({
         title="Remove buddy?"
         description="Jonas won’t see you either."
         confirmLabel="Remove"
+        canConfirm={canConfirm}
         onConfirmed={onConfirmed}
         returnFocusRef={hasReturnFocus ? returnFocusRef : undefined}
       >
@@ -52,6 +55,25 @@ describe("ConfirmDialog", () => {
 
     await waitFor(() => expect(onConfirmed).toHaveBeenCalledOnce());
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("stays open while canConfirm refuses", async () => {
+    const onConfirmed = vi.fn();
+    const canConfirm = vi.fn(() => false);
+    const user = userEvent.setup();
+    renderWithIntl(
+      <Harness onConfirmed={onConfirmed} canConfirm={canConfirm} />,
+      { locale: "en" },
+    );
+
+    await user.click(screen.getByRole("button", { name: "Open" }));
+    await user.click(await screen.findByRole("button", { name: "Remove" }));
+    expect(canConfirm).toHaveBeenCalledOnce();
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+
+    canConfirm.mockReturnValue(true);
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(onConfirmed).toHaveBeenCalledOnce());
   });
 
   it("cancels with the built-in label, focus back on its trigger", async () => {
