@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 
 import { requestJson } from "@/lib/http/request-json";
 import type { Result } from "@/lib/result";

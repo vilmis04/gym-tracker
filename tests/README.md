@@ -35,6 +35,7 @@ tests/
                        exercise_progress_page_test.go (E09-T03: the exercise progress page: the reader's whole history only, never logged, 404s, which exercises the switcher offers),
                        session_summary_test.go (E09-T01: ViewSessionSummary: totals, change since the attempt before, participants only, unfinished and cancelled sessions; E09-T02: the summary page and its 404s, totals and History's counts against the demo seed's sets, Home's last session),
                        demo_seed_test.go (the demo seed runs again, never in production),
+                       demo_load_test.go (E10-T03: every query a page reads with, under 150 ms on ten times the demo data),
                        training_overview_test.go (E09-T05: the progress overview and desktop Home with a fixed clock: months, weeks and the streak in the reader's time zone, which sessions count, the demo seed's numbers, heatmap and sparklines against its summaries and progress, the page, the week agenda),
                        progress_tag_filter_test.go (E09-T06: ?tags= on the progress overview: any tag, volumes, matching days and sessions, against the demo seed's summaries; unknown slugs; Home unfiltered),
                        home_test.go (Home: active session, Up next, pending counts matching their pages, onboarding),
@@ -48,7 +49,8 @@ tests/
   helpers/             Vitest helpers: renderWithIntl(), stubInertiaPage() / createPage(), createTestUser(), createFakeEcho(), createExerciseAttempt()
   setup/unit.ts        Vitest setup: jest-dom, an Inertia mock, browser APIs jsdom lacks
   unit/scripts/        tests of scripts/ (deploy scripts against a fake Coolify server,
-                       raw-color guard, contrast check, translations check)
+                       raw-color guard, contrast check, translations check,
+                       bundle budget, compiled messages, load test)
   unit/radix-dependencies.test.ts  one copy of the Radix layer packages (a Popover inside a Dialog needs it)
 ```
 
@@ -64,6 +66,7 @@ tests/
 - Tables of later epics: a test may create a stand-in in its own transaction (rolled back with it), as E06 did for `exercise_usage` until E08-T01 (now `recordExerciseUse` logs a real, dated set). A regular table, not a temporary one: Postgres won't let a temporary table reference a permanent one.
 - Logged data (sets, notes, session exercises) is written as an acting user: the actions set it; raw SQL in a test calls `actAs(t, client, &user)` first (`session_logging_test.go`), or the triggers refuse (`GS006`). The setting lasts until the test's transaction ends.
 - Load tests: `TestExerciseSearchIsFastWithTenThousandExercises` seeds 10 000 exercises and checks the search's p95; `TestLastAttemptsAreFastWithTwoYearsOfData` seeds 2 years of sessions for 10 users (`seedTwoYearsOfTraining`), checks the last attempt's p95 (< 50 ms) and logs the query's `EXPLAIN (ANALYZE, BUFFERS)` (`go test -run LastAttemptsAreFast -v ./tests/feature/`). `TestProgressIsFastWithTwoYearsOfData` does the same for a year of exercise progress, the logged exercises, a session summary, a page of History, Home's last session, the training overview, the exercise overviews and the whole progress overview (also filtered by tag) and Home pages (< 150 ms). `go test -short` skips them. Inside a test's transaction autovacuum can't run, so they flush the GIN indexes' pending lists and analyze the tables themselves.
+- `TestReadsAreFastWithTenTimesTheDemoData` seeds `demo-load` and holds each reading query under 150 ms (p95). `npm run load-test` measures the running app instead ([docs/performance.md](../docs/performance.md)).
 - Dated sessions: `startSessionAt` (`last_attempts_test.go`) moves a session's start (and completion) to a given time; `pastSession` logs sets and notes in a completed session dated so (`pastLog`).
 - Actions can be called directly with `client.Context()` (see `catalog_test.go`); their writes run as savepoints, so a rejected write (unique or foreign key violation) doesn't break the test's transaction.
 
@@ -75,7 +78,8 @@ tests/
 - Query the DOM like a user: `getByRole` first, `getByText` next, test ids last; interact with `@testing-library/user-event`.
 - No network, no server. `@inertiajs/react` is mocked in `tests/setup/unit.ts`: `usePage()` returns a guest page; set the page, user, props or flash with `stubInertiaPage({ url, user, props, flash })`, which also returns the `visit`, `get`, `reload` and `post` spies. `<InfiniteScroll>` is replaced by its markup (the items element and the `next` slot, with `hasMore` from the stubbed page's `scrollProps`), since the real one reads Inertia's own page.
 - Translations: render with `renderWithIntl(ui, { locale: "en" })` (`@tests/helpers/render-with-intl`, default `lt`) to assert on the real texts.
-- Live updates: mock `@/lib/realtime/echo` (`getEcho`, `getSocketId`) and return `createFakeEcho().echo` (`@tests/helpers/fake-echo`): it records private and presence channels and delivers broadcasts (`broadcast(channel, event, payload)`), presence members (`here`, `joining`, `leaving`) and connection states (`changeState`); see `buddy-notifications.test.tsx`, `session-sync.test.tsx`.
+- Live updates: mock `@/lib/realtime/echo` (`subscribeToEcho`, `getSocketId`) with `createFakeEcho().subscribe` (`@tests/helpers/fake-echo`): it records private and presence channels and delivers broadcasts (`broadcast(channel, event, payload)`), presence members (`here`, `joining`, `leaving`) and connection states (`changeState`); see `buddy-notifications.test.tsx`, `session-sync.test.tsx`.
+- Parts that load on demand (`DropdownMenu`, `ConfirmDialog`, `AddExercise`, the session's sheets, toasts): the first press in a file waits for the import, so use `findBy…`; with fake timers `await act(() => vi.dynamicImportSettled())`. A menu or picker replaces its trigger when first opened: query the button again.
 - Charts: jsdom has no layout, so Recharts draws nothing until `Element.prototype.clientWidth` / `clientHeight` are stubbed (`exercise-progress-page.test.tsx`).
 - Code that must also run outside the browser: put `// @vitest-environment node` first (see `lib/tags/auto-tag.test.ts`, which also uses `database/seeders/catalog.json` as its fixture, parsed with zod).
 - Fake timers with user-event: `vi.useFakeTimers()`, `userEvent.setup({ advanceTimers: vi.advanceTimersByTime })` and `vi.stubGlobal("jest", { advanceTimersByTime: vi.advanceTimersByTime })`.

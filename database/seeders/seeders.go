@@ -15,6 +15,7 @@ var All = []laravel.Seeder{
 	{Name: "catalog", Run: catalog, WithoutEvents: true},
 	{Name: "database", Run: database, WithoutEvents: true},
 	{Name: "demo", Run: demo, WithoutEvents: true},
+	{Name: "demo-load", Run: demoLoad, WithoutEvents: true},
 }
 
 // database makes a local user (test@example.com, signed in from /dev/sign-in

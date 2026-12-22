@@ -2,12 +2,13 @@ import { usePage } from "@inertiajs/react";
 import { useEffect, useState } from "react";
 
 import { reloadInBackground } from "@/lib/inertia/reload-in-background";
-import { getEcho } from "@/lib/realtime/echo";
+import { subscribeToEcho } from "@/lib/realtime/echo";
 import { createThrottle } from "@/lib/utils/create-throttle";
 
 import { sessionChangedSchema, sessionViewerSchema } from "../schemas";
 
 import type { SessionSync, SessionSyncOptions } from "../sessions.types";
+import type Echo from "laravel-echo";
 
 /** At most two reloads a second for a burst of changes. */
 export const SYNC_THROTTLE_MS = 500;
@@ -72,17 +73,19 @@ export function useSessionSync({
     document.addEventListener("visibilitychange", reloadOnReturn);
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
-    const stopListening = listenToSession(getEcho(broadcasting), sessionId, {
-      onChange: (payload) => {
-        const changed = sessionChangedSchema.safeParse(payload);
-        if (!changed.success || changed.data.sessionId !== sessionId) return;
-        requestReload(SESSION_CHANGES.has(changed.data.change));
-      },
-      onViewersChange: setViewerIds,
-      onReconnected: () => requestReload(true),
-      onAvailabilityChange: (isAvailable) =>
-        setIsSocketUnavailable(!isAvailable),
-    });
+    const stopListening = subscribeToEcho(broadcasting, (echo) =>
+      listenToSession(echo, sessionId, {
+        onChange: (payload) => {
+          const changed = sessionChangedSchema.safeParse(payload);
+          if (!changed.success || changed.data.sessionId !== sessionId) return;
+          requestReload(SESSION_CHANGES.has(changed.data.change));
+        },
+        onViewersChange: setViewerIds,
+        onReconnected: () => requestReload(true),
+        onAvailabilityChange: (isAvailable) =>
+          setIsSocketUnavailable(!isAvailable),
+      }),
+    );
 
     return () => {
       stopListening();
@@ -120,7 +123,7 @@ const NO_VIEWERS: ReadonlySet<string> = new Set();
 const UNAVAILABLE_STATES = new Set(["unavailable", "failed"]);
 
 const listenToSession = (
-  echo: ReturnType<typeof getEcho>,
+  echo: Echo<"reverb">,
   sessionId: string,
   {
     onChange,
@@ -134,8 +137,6 @@ const listenToSession = (
     onAvailabilityChange: (isAvailable: boolean) => void;
   },
 ): (() => void) => {
-  if (echo === null) return () => {};
-
   const channelName = `sessions.${sessionId}`;
   let viewerIds = new Set<string>();
   const publishViewers = (next: Set<string>) => {

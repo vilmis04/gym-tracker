@@ -561,6 +561,7 @@
     "close": "Uždaryti",
     "cancel": "Atšaukti",
     "loading": "Įkeliama",
+    "loadFailed": "Nepavyko atidaryti. Patikrinkite ryšį ir bandykite dar kartą.",
     "remove": "Pašalinti: {item}",
     "hiddenAvatars": "ir dar {count}",
     "comboboxCreate": "Sukurti „{query}“",

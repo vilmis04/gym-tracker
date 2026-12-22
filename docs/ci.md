@@ -10,7 +10,7 @@ All jobs run in parallel on `ubuntu-latest`. Node jobs use the shared setup ([`.
 
 | Check name (job) | What it runs | Fails when |
 |---|---|---|
-| **Lint, typecheck, format** (`checks`) | `npm run lint`, `typecheck`, `format:check`, `check:contrast`, `check:colors`, `i18n:check`, `build` (all always run, so one push shows every problem) | an ESLint warning, type error, unformatted file, token pair below WCAG AA, raw color literal in `resources/` outside `resources/css/app.css`, translation problem, or a failing Vite build |
+| **Lint, typecheck, format** (`checks`) | `npm run lint`, `typecheck`, `format:check`, `check:contrast`, `check:colors`, `i18n:check`, `build`, `check:bundle` (all always run, so one push shows every problem) | an ESLint warning, type error, unformatted file, token pair below WCAG AA, raw color literal in `resources/` outside `resources/css/app.css`, translation problem, or a failing Vite build |
 | **Frontend unit tests** (`unit`) | `npm run test:coverage` (Vitest) | a failing unit/component test |
 | **Go vet, format, tests** (`go`) | `gofmt -l`, `go vet ./...`, `go test -race ./...` against a Postgres 16 service | unformatted Go, a vet finding, a failing feature test (each test gets its own copy of the database) |
 | **End-to-end tests** (`e2e`) | installs Chromium, builds the assets, migrates and seeds a Postgres 16 service, then `npm run e2e`: Playwright starts the server, Reverb and a queue worker and drives two members' browsers, with axe on every key page ([tests/README.md](../tests/README.md#end-to-end)). No retries | a scenario fails or the suite takes over 8 minutes. The `playwright-report` artifact (kept 7 days) then has each failed step, screenshots of every open page and the trace |
@@ -24,6 +24,10 @@ All jobs run in parallel on `ubuntu-latest`. Node jobs use the shared setup ([`.
 The job's log names the failed step ("… › Rūta sees both sets on her device") with the line and the reason. For more, download **playwright-report** from the run's summary page, unzip it and open it with `npx playwright show-report <folder>`: the test has a screenshot of each member's page and a trace to step through (DOM, network and console of every page). Traces hold only the run's throwaway users.
 
 The job runs with `APP_ENV=local`, because `/dev/sign-in` exists only there; nothing in it reaches production. Don't add retries for a flaky test: find what it doesn't wait for.
+
+### Bundle check
+
+`npm run check:bundle` ([`scripts/check-bundle.mts`](../scripts/check-bundle.mts)) reads the build's manifest, prints every page's first-load JavaScript and fails when the session page's is over 200 kB gzipped. What to do then: [performance.md](performance.md#rules-that-keep-it-so).
 
 ### Translations check
 
@@ -55,7 +59,7 @@ With a single maintainer, GitHub doesn't let you approve your own PR; add the ma
 ## Running the same checks locally
 
 ```bash
-npm run lint && npm run typecheck && npm run format:check && npm run check:contrast && npm run check:colors && npm run i18n:check && npm run build
+npm run lint && npm run typecheck && npm run format:check && npm run check:contrast && npm run check:colors && npm run i18n:check && npm run build && npm run check:bundle
 ```
 
 ```bash

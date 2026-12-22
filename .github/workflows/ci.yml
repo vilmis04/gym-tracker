@@ -50,6 +50,10 @@ jobs:
       - name: Build assets
         if: ${{ !cancelled() }}
         run: npm run build
+      # The session page's first-load JavaScript stays under 200 kB gzipped.
+      - name: Check the bundle budget
+        if: ${{ !cancelled() }}
+        run: npm run check:bundle
 
   unit:
     name: Frontend unit tests

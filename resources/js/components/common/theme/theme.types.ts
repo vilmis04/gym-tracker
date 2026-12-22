@@ -1,6 +1,6 @@
-import { type z } from "zod";
-
 import { type themePreferenceSchema } from "./theme-preferences";
+
+import type * as z from "zod/mini";
 
 export type ThemePreference = z.infer<typeof themePreferenceSchema>;
 

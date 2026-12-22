@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { showToast } from "@/components/ui/toast";
 import type { Locale } from "@/lib/i18n/i18n.types";
 import type { SharedUser } from "@/lib/inertia/shared-props.types";
-import { getEcho } from "@/lib/realtime/echo";
+import { subscribeToEcho } from "@/lib/realtime/echo";
 import { createFakeEcho } from "@tests/helpers/fake-echo";
 import { stubInertiaPage } from "@tests/helpers/inertia-page";
 import { renderWithIntl } from "@tests/helpers/render-with-intl";
@@ -18,7 +18,7 @@ import {
 } from "./use-buddy-notifications";
 
 vi.mock("@/lib/realtime/echo", () => ({
-  getEcho: vi.fn(),
+  subscribeToEcho: vi.fn(),
   getSocketId: vi.fn(),
 }));
 vi.mock(import("@/components/ui/toast"), async (importOriginal) => ({
@@ -81,7 +81,7 @@ const renderNotifications = ({
 describe("BuddyNotifications", () => {
   beforeEach(() => {
     fakeEcho = createFakeEcho();
-    vi.mocked(getEcho).mockReturnValue(fakeEcho.echo);
+    vi.mocked(subscribeToEcho).mockImplementation(fakeEcho.subscribe);
   });
 
   afterEach(() => {
@@ -103,7 +103,7 @@ describe("BuddyNotifications", () => {
   });
 
   it("still reloads when the tab comes back while live updates are off", () => {
-    vi.mocked(getEcho).mockReturnValue(null);
+    vi.mocked(subscribeToEcho).mockReturnValue(() => {});
 
     const { reload } = renderNotifications();
     act(() => window.dispatchEvent(new Event("focus")));

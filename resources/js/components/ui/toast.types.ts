@@ -9,3 +9,13 @@ export interface ShowToastOptions {
    */
   id?: string;
 }
+
+export interface Toast {
+  message: string;
+  options: ShowToastOptions;
+}
+
+export interface ToastRendererProps {
+  /** The toasts show from now on; returns what to do when they no longer do. */
+  onMounted: () => () => void;
+}

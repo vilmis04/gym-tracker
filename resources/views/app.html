@@ -24,7 +24,8 @@
       })();
     </script>
     {{viteReactRefresh}} {{vite "resources/js/app.tsx" (print
-    "resources/js/pages/" .Component ".tsx")}} {{.Head}}
+    "resources/js/pages/" .Component ".tsx") (print
+    "resources/js/lib/i18n/messages/" .Data.locale ".ts")}} {{.Head}}
   </head>
   <body class="flex min-h-full flex-col">
     {{.Body}}

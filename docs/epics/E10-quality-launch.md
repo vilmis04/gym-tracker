@@ -98,21 +98,36 @@
 
 **Scope**
 - Lighthouse (mobile, throttled 4G) for landing, Home, session logging and Progress overview.
-- Bundle analysis (`@next/bundle-analyzer`); lazy-load charts and heavy pickers.
-- `EXPLAIN ANALYZE` for all RPCs on the demo dataset scaled ×10; add missing indexes.
-- Measure set-logging round-trip time (p95) on the Coolify preview/staging deployment; check server CPU/memory under a small load test (e.g. 20 concurrent users) and set container resource limits in Coolify.
-- Make sure static assets (`/_next/static`) are served with long-lived cache headers.
+- Bundle analysis (Vite's build); lazy-load charts and heavy pickers.
+- `EXPLAIN ANALYZE` for all queries (`actions/`) on the demo dataset scaled ×10; add missing indexes.
+- Measure set-logging round-trip time (p95) on the Coolify preview/staging deployment; check server CPU/memory under a small load test (e.g. 20 concurrent users) and set container resource limits (`docker-compose.yml`).
+- Make sure static assets (`/build/assets`) are served with long-lived cache headers.
 
 **Out of scope:** Adding a CDN or more servers (only if measurements show it's needed).
 
 **Acceptance criteria**
-- [ ] LCP < 2.5 s and Lighthouse performance ≥ 90 on the four pages.
-- [ ] Set logging round-trip p95 < 300 ms.
-- [ ] No RPC over 150 ms on the scaled dataset.
-- [ ] First-load JS for the session page under 200 kB (gzipped).
-- [ ] Server stays below 70% CPU and memory during the load test, with resource limits set.
+- [ ] LCP < 2.5 s and Lighthouse performance ≥ 90 on the four pages. (Met with Lighthouse's default simulated throttling: 94–100, LCP 0.9 s. **Not met with applied throttling**, which counts the JavaScript the first paint waits for: landing 94 and 2.52 s, the others 86–89 and 3.1–3.4 s, from 77–79 and 4.0–4.3 s.)
+- [ ] Set logging round-trip p95 < 300 ms. (16 ms with 20 users against the production containers on one machine; the server and a real network are still to be measured.)
+- [x] No query over 150 ms on the scaled dataset. (`TestReadsAreFastWithTenTimesTheDemoData`: slowest p95 35 ms.)
+- [x] First-load JS for the session page under 200 kB (gzipped). (189.4 kB, from 333.6 kB; `npm run check:bundle` in CI.)
+- [x] Server stays below 70% CPU and memory during the load test, with resource limits set. (20 users, locally on two CPU cores: all services 22 % of the server's CPU on average, 37 % at the peak; no container over 26 % of its CPU or 17 % of its memory limit.)
 
 **Depends on:** E10-T01
+
+**Done (E10-T03):**
+- **Built as.** Numbers, rules and how to measure again in [performance.md](../performance.md); `npm run check:bundle` (CI), `npm run load-test`, the `demo-load` seeder, cache headers for `/build/assets`, limits in `docker-compose.yml`.
+- **Fixed here:** 144 kB less JavaScript before the session page works: Echo, Sentry, menus, confirmations, sheets, the exercise picker, toasts and the other language load on demand; messages are compiled at build time; `zod/mini`. Errors from before Sentry has loaded, which used to be lost, are now reported.
+- **Decisions.**
+  - **No new index**: the plans on ten times the data show none missing.
+  - **On demand means when the page rests**, not only on the first press, so menus and pickers also open after the connection is lost.
+  - **LCP stays unticked** although Lighthouse's default passes: the simulation ignores the scripts these pages are drawn by.
+- **Deviations:** "RPCs" are the queries in `actions/`; Vite's manifest instead of `@next/bundle-analyzer`; `/build/assets` instead of `/_next/static`; limits in the compose file, which Coolify deploys, instead of its UI.
+- **Not verified:** the real server ([performance.md → On the server](../performance.md#on-the-server-to-do)), and load on Reverb from open WebSockets.
+
+**Hand-offs from E10-T03:**
+- **T04 (security):** chunks load with `import()` from `/build/assets`, so a CSP needs `script-src 'self'` and the hash or nonce of `app.html`'s inline theme script; `connect-src` needs Reverb's and Sentry's hosts.
+- **T06 (PWA):** `/build/assets` files never change and can be cached first; the parts loaded on demand are in Vite's manifest (`isDynamicEntry`).
+- **T07 (launch):** measure on the server and tick the first two criteria, or decide on Brotli or server-side rendering for the first visit.
 
 ### E10-T04 · Security review — `S`
 **Why:** The app stores personal training data and shares it between users; a final review confirms the protections hold.

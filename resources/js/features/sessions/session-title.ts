@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 
 // Weekdays as Intl writes them in English: the suffix of their
 // `sessions.defaultTitle*` message keys.

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 
 // "0.00", "57.50", "9999.99": what the stepper's number becomes with
 // toFixed(2).
@@ -29,7 +29,7 @@ export const addedSessionExerciseSchema = z.object({ id: z.uuid() });
  * place in the session's order (past the end: last).
  */
 export const sessionExercisePositionSchema = z.strictObject({
-  position: z.int().min(1),
+  position: z.int().check(z.gte(1)),
 });
 
 /**
@@ -44,18 +44,18 @@ export const reloadedSessionExercisesSchema = z.array(
 export const setIdSchema = z.uuid();
 
 /** A weight as the server stores it: 0..9999.99 kg, two decimals. */
-const weightKgSchema = z.string().regex(WEIGHT_KG_REGEX);
+const weightKgSchema = z.string().check(z.regex(WEIGHT_KG_REGEX));
 
 /** The body of `PATCH /actions/sets/{id}`. */
 export const setValuesBodySchema = z.strictObject({
   weightKg: weightKgSchema,
-  reps: z.int().min(1).max(999),
+  reps: z.int().check(z.gte(1), z.lte(999)),
 });
 
 /** The body of `POST /actions/session-exercises/{id}/sets`. */
-export const newSetBodySchema = setValuesBodySchema.extend({
+export const newSetBodySchema = z.extend(setValuesBodySchema, {
   id: z.uuid(),
-  participantId: z.string().regex(USER_ID_REGEX),
+  participantId: z.string().check(z.regex(USER_ID_REGEX)),
 });
 
 /** A set as the set endpoints answer it (actions.SessionLogSet in Go). */
@@ -65,18 +65,17 @@ export const loggedSetSchema = z.object({
   setNumber: z.int(),
   weightKg: z.string(),
   reps: z.int(),
-  recordedBy: z.string().nullable(),
+  recordedBy: z.nullable(z.string()),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
 
 /** The body of `POST /actions/session-exercises/{id}/sets/batch`. */
 export const newSetsBodySchema = z.strictObject({
-  participantId: z.string().regex(USER_ID_REGEX),
+  participantId: z.string().check(z.regex(USER_ID_REGEX)),
   sets: z
-    .array(setValuesBodySchema.extend({ id: z.uuid() }))
-    .min(1)
-    .max(MAX_SETS_PER_BATCH),
+    .array(z.extend(setValuesBodySchema, { id: z.uuid() }))
+    .check(z.minLength(1), z.maxLength(MAX_SETS_PER_BATCH)),
 });
 
 /** What `GET /actions/sessions/{id}/last-attempts` answers. */
@@ -86,8 +85,8 @@ export const sessionLastAttemptsSchema = z.array(
     participants: z.array(
       z.object({
         userId: z.string(),
-        lastAttempt: z
-          .object({
+        lastAttempt: z.nullable(
+          z.object({
             sessionId: z.uuid(),
             sessionDate: z.iso.datetime({ offset: true }),
             sets: z.array(
@@ -97,9 +96,9 @@ export const sessionLastAttemptsSchema = z.array(
                 reps: z.int(),
               }),
             ),
-            note: z.string().nullable(),
-          })
-          .nullable(),
+            note: z.nullable(z.string()),
+          }),
+        ),
         canOpenSession: z.boolean(),
       }),
     ),
@@ -107,7 +106,7 @@ export const sessionLastAttemptsSchema = z.array(
 );
 
 /** A participant's id, as the note endpoint's path takes it. */
-export const participantIdSchema = z.string().regex(USER_ID_REGEX);
+export const participantIdSchema = z.string().check(z.regex(USER_ID_REGEX));
 
 /**
  * The body of `PUT /actions/session-exercises/{id}/notes/{participant}`:
@@ -115,20 +114,20 @@ export const participantIdSchema = z.string().regex(USER_ID_REGEX);
  * text field UTF-16 units, so the field never lets through more than this.
  */
 export const noteBodySchema = z.strictObject({
-  note: z.string().max(MAX_NOTE_LENGTH),
+  note: z.string().check(z.maxLength(MAX_NOTE_LENGTH)),
 });
 
 /** A note as the page and the note endpoint have it (actions.SessionLogNote). */
 const sessionLogNoteSchema = z.object({
   userId: z.string(),
   note: z.string(),
-  updatedBy: z
-    .object({
+  updatedBy: z.nullable(
+    z.object({
       id: z.string(),
       displayName: z.string(),
-      avatarUrl: z.string().nullable(),
-    })
-    .nullable(),
+      avatarUrl: z.nullable(z.string()),
+    }),
+  ),
   updatedAt: z.string(),
 });
 
@@ -136,6 +135,7 @@ const sessionLogNoteSchema = z.object({
  * What saving a note answers: the note, or `null` once a blank one deleted
  * it (requestJson hands Go's `null` over as `undefined`).
  */
-export const savedNoteSchema = sessionLogNoteSchema
-  .nullish()
-  .transform((note) => note ?? null);
+export const savedNoteSchema = z.pipe(
+  z.nullish(sessionLogNoteSchema),
+  z.transform((note) => note ?? null),
+);

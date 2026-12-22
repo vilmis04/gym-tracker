@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 
 import { getAppPath } from "@/components/common/app-shell/nav-items";
 import type { Locale } from "@/lib/i18n/i18n.types";
@@ -95,8 +95,8 @@ const orderTags = (slugs: readonly string[]) => {
 };
 
 const overviewSelectionSchema = z.object({
-  tab: progressOverviewTabSchema.catch(DEFAULT_OVERVIEW_TAB),
-  sort: z.enum(EXERCISE_SORTS).catch(DEFAULT_EXERCISE_SORT),
+  tab: z.catch(progressOverviewTabSchema, DEFAULT_OVERVIEW_TAB),
+  sort: z.catch(z.enum(EXERCISE_SORTS), DEFAULT_EXERCISE_SORT),
 });
 
 const NO_SELECTION: ProgressSelection = {
@@ -105,15 +105,17 @@ const NO_SELECTION: ProgressSelection = {
 };
 
 const selectionSchema = z.object({
-  metric: z
-    .enum([
-      "top_weight",
-      "estimated_one_rep_max",
-      "volume",
-      "total_reps",
-      "max_reps",
-    ])
-    .nullable()
-    .catch(null),
-  range: z.enum(PROGRESS_RANGES).catch(DEFAULT_PROGRESS_RANGE),
+  metric: z.catch(
+    z.nullable(
+      z.enum([
+        "top_weight",
+        "estimated_one_rep_max",
+        "volume",
+        "total_reps",
+        "max_reps",
+      ]),
+    ),
+    null,
+  ),
+  range: z.catch(z.enum(PROGRESS_RANGES), DEFAULT_PROGRESS_RANGE),
 });

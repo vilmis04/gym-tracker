@@ -148,7 +148,7 @@ describe("BuddyList", () => {
     expect(getRows()).toHaveLength(10);
   });
 
-  it("opens the ⋯ menu with a long press", () => {
+  it("opens the ⋯ menu with a long press", async () => {
     vi.useFakeTimers();
     renderList([createBuddy("Ona")]);
     const [row] = getRows();
@@ -162,6 +162,7 @@ describe("BuddyList", () => {
     act(() => vi.advanceTimersByTime(499));
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     act(() => vi.advanceTimersByTime(1));
+    await act(() => vi.dynamicImportSettled());
 
     expect(
       screen.getByRole("menuitem", { name: "Remove buddy" }),
@@ -189,7 +190,7 @@ describe("BuddyList", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
-  it("opens the ⋯ menu on contextmenu (Android long press, right click)", () => {
+  it("opens the ⋯ menu on contextmenu (Android long press, right click)", async () => {
     renderList([createBuddy("Ona")]);
     const [row] = getRows();
     if (!row) throw new Error("No row");
@@ -197,6 +198,7 @@ describe("BuddyList", () => {
     const isNotPrevented = fireEvent.contextMenu(row);
 
     expect(isNotPrevented).toBe(false);
+    await act(() => vi.dynamicImportSettled());
     expect(
       screen.getByRole("menuitem", { name: "Remove buddy" }),
     ).toBeInTheDocument();

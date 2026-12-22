@@ -1,9 +1,9 @@
-import * as Sentry from "@sentry/react";
-import { z } from "zod";
+import * as z from "zod/mini";
 
 import { ErrorCode } from "@/lib/errors";
 import { getSocketId } from "@/lib/realtime/echo";
 import { fail, type Result } from "@/lib/result";
+import { reportError, reportMessage } from "@/lib/sentry/error-reporting";
 
 import { readCookie } from "./read-cookie";
 
@@ -25,7 +25,7 @@ import type { JsonRequest } from "./http.types";
  * `X-Socket-ID`, so the server's broadcast of the change leaves this tab
  * out (`broadcast.ToOthers`): it shows its own change already.
  */
-export async function requestJson<Schema extends z.ZodType>({
+export async function requestJson<Schema extends z.ZodMiniType>({
   method,
   url,
   body,
@@ -45,7 +45,7 @@ export async function requestJson<Schema extends z.ZodType>({
     });
   } catch (error) {
     // A caller that aborted no longer waits for the answer.
-    if (!signal?.aborted) Sentry.captureException(error);
+    if (!signal?.aborted) reportError(error);
     return fail(ErrorCode.UNKNOWN);
   }
 
@@ -53,7 +53,7 @@ export async function requestJson<Schema extends z.ZodType>({
   if (!parsedBody.success) {
     const code = STATUS_CODES[response.status] ?? ErrorCode.UNKNOWN;
     if (code === ErrorCode.UNKNOWN) {
-      Sentry.captureMessage(`Unexpected ${response.status} from ${url}`);
+      reportMessage(`Unexpected ${response.status} from ${url}`);
     }
     return fail(code);
   }
@@ -62,7 +62,7 @@ export async function requestJson<Schema extends z.ZodType>({
   // Go sends `null` for no data.
   const data = schema.safeParse(parsedBody.data.data ?? undefined);
   if (!data.success) {
-    Sentry.captureException(data.error);
+    reportError(data.error);
     return fail(ErrorCode.UNKNOWN);
   }
   return { ok: true, data: data.data };

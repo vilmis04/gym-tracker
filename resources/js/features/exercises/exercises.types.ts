@@ -8,7 +8,7 @@ import type {
   exerciseViewSchema,
   tagOptionSchema,
 } from "./schemas";
-import type { z } from "zod";
+import type * as z from "zod/mini";
 
 /**
  * An exercise with its names in the reader's language (`displayName`, else

@@ -41,28 +41,29 @@ Live updates (buddies, and a session between its members) need Reverb and a queu
 
 ## Scripts
 
-| Command                    | What it does                                                                                                               |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `go run . serve`           | Serve the app on port 8000 (`SERVER_PORT`)                                                                                 |
-| `go run . migrate`         | Run pending migrations (`--seed` seeds, `migrate:fresh --seed` rebuilds and reseeds)                                       |
-| `go run . db:seed catalog` | (Re)seed the exercise catalog from `database/seeders/catalog.json`; idempotent, deploys run it                             |
-| `go run . db:seed demo`    | Six months of training for three buddies (`demo@example.com`, …), up to last week; repeatable, local only                  |
-| `go run . queue:work`      | Run queued jobs (broadcasts)                                                                                               |
-| `go run . reverb:start`    | WebSocket server for live updates (port 8080)                                                                              |
-| `go test ./...`            | Go feature tests (needs Postgres; see [Tests](#tests))                                                                     |
-| `npm run dev`              | Vite dev server (hot reload)                                                                                               |
-| `npm run build`            | Build assets into `public/build`                                                                                           |
-| `npm run docker:build`     | Build the production image `gym-tracker` ([Docker](#docker))                                                               |
-| `npm run lint`             | ESLint; fails on any warning                                                                                               |
-| `npm run typecheck`        | `tsc --noEmit`                                                                                                             |
-| `npm run format`           | Format with Prettier (sorts Tailwind classes); `format:check` only checks                                                  |
-| `npm run check:contrast`   | WCAG contrast of the key design-token pairs in both themes                                                                 |
-| `npm run check:colors`     | Fail on raw hex/`rgb()`/`hsl()` colors in `resources/` outside `resources/css/app.css`                                     |
-| `npm run i18n:check`       | Missing keys, empty values and ICU errors in `messages/*.json`                                                             |
-| `npm test`                 | Frontend unit and component tests (Vitest + Testing Library, jsdom)                                                        |
-| `npm run test:coverage`    | The same with a coverage report in `coverage/`                                                                             |
-| `npm run og:images`        | Screenshot the link preview images into `public/og-image-{lt,en}.png` ([Link previews](#link-previews))                    |
-| `npm run e2e`              | End-to-end tests: two members training together, on the full running stack ([tests/README.md](tests/README.md#end-to-end)) |
+| Command                      | What it does                                                                                                               |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `go run . serve`             | Serve the app on port 8000 (`SERVER_PORT`)                                                                                 |
+| `go run . migrate`           | Run pending migrations (`--seed` seeds, `migrate:fresh --seed` rebuilds and reseeds)                                       |
+| `go run . db:seed catalog`   | (Re)seed the exercise catalog from `database/seeders/catalog.json`; idempotent, deploys run it                             |
+| `go run . db:seed demo`      | Six months of training for three buddies (`demo@example.com`, …), up to last week; repeatable, local only                  |
+| `go run . db:seed demo-load` | Ten times the demo data, to measure performance with (docs/performance.md); local only                                     |
+| `go run . queue:work`        | Run queued jobs (broadcasts)                                                                                               |
+| `go run . reverb:start`      | WebSocket server for live updates (port 8080)                                                                              |
+| `go test ./...`              | Go feature tests (needs Postgres; see [Tests](#tests))                                                                     |
+| `npm run dev`                | Vite dev server (hot reload)                                                                                               |
+| `npm run build`              | Build assets into `public/build`                                                                                           |
+| `npm run docker:build`       | Build the production image `gym-tracker` ([Docker](#docker))                                                               |
+| `npm run lint`               | ESLint; fails on any warning                                                                                               |
+| `npm run typecheck`          | `tsc --noEmit`                                                                                                             |
+| `npm run format`             | Format with Prettier (sorts Tailwind classes); `format:check` only checks                                                  |
+| `npm run check:contrast`     | WCAG contrast of the key design-token pairs in both themes                                                                 |
+| `npm run check:colors`       | Fail on raw hex/`rgb()`/`hsl()` colors in `resources/` outside `resources/css/app.css`                                     |
+| `npm run i18n:check`         | Missing keys, empty values and ICU errors in `messages/*.json`                                                             |
+| `npm test`                   | Frontend unit and component tests (Vitest + Testing Library, jsdom)                                                        |
+| `npm run test:coverage`      | The same with a coverage report in `coverage/`                                                                             |
+| `npm run og:images`          | Screenshot the link preview images into `public/og-image-{lt,en}.png` ([Link previews](#link-previews))                    |
+| `npm run e2e`                | End-to-end tests: two members training together, on the full running stack ([tests/README.md](tests/README.md#end-to-end)) |
 
 Before opening a PR run `npm run lint && npm run typecheck && npm run format:check && npm run check:contrast && npm run check:colors && npm run i18n:check && npm test && npm run build && go vet ./... && go test ./...`.
 

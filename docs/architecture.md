@@ -12,9 +12,9 @@
 | Styling | **Tailwind CSS** + CSS variables (design tokens) | See [design-system.md](design-system.md) |
 | UI primitives | **shadcn/ui** (Radix) | |
 | i18n | **use-intl** on the client, the same `messages/*.json` on the server | Locales `lt` (default), `en` |
-| Validation | Laravel Go validation on the server, **zod** for every response the browser reads | |
+| Validation | Laravel Go validation on the server, **zod** (`zod/mini` in the browser) for every response the browser reads | |
 | Testing | `go test` with `laraveltest` (feature tests on Postgres), **Vitest** + Testing Library, **Playwright** end to end | See [tests/README.md](../tests/README.md) |
-| Error tracking | **Sentry** (`@sentry/react` in the browser) | Optional; off without `SENTRY_DSN` |
+| Error tracking | **Sentry** (`@sentry/react` in the browser) | Optional; off without `SENTRY_DSN`; loads after the page (`lib/sentry/error-reporting`) |
 | CI | GitHub Actions | [ci.md](ci.md) |
 | Hosting | **Self-hosted Coolify**, Docker Compose (app, queue, reverb, Postgres) | [deployment.md](deployment.md) |
 
@@ -67,7 +67,7 @@ handlers/<area>/           HTTP handlers → Inertia pages or JSON results
 actions/                   business rules (buddies, exercise catalog, exercise and machine search, gym sessions, session logging, session sync: IsSessionMember, session metrics and progress)
 models/                    User, BuddyConnection, Machine, Exercise, Tag, GymSession, SessionExercise, SessionSet, SessionExerciseNote
 events/ listeners/ jobs/   broadcast events and queue wiring
-database/                  migrations, factories, seeders (catalog.json: the seeded exercise catalog; demo: local training data), schema
+database/                  migrations, factories, seeders (catalog.json: the seeded exercise catalog; demo: local training data; demo-load: ten times that), schema
 services/                  app services and config from env (Reverb client, Sentry, dev pages)
 support/                   localization, pagehead, result, respond
 messages/{lt,en}.json      UI text for client and server; `npm run i18n:check` keeps them in sync
@@ -78,7 +78,7 @@ resources/
   js/layouts/              root and signed-in layouts
   js/components/           ui/ (shadcn), common/ (app shell, preferences, language, theme)
   js/features/<feature>/   components and client logic of a feature
-  js/lib/                  http, i18n, formatting, utilities, tags (auto-tagging rules), metrics (E09-T01 definitions, mirrored in SQL)
+  js/lib/                  http, lazy (chunks loaded on demand), i18n, formatting, utilities, tags (auto-tagging rules), metrics (E09-T01 definitions, mirrored in SQL)
 tests/feature/             Go feature tests
 tests/unit/                Vitest tests of scripts
 tests/e2e/                 Playwright tests: two members' browsers against the whole stack
@@ -91,6 +91,7 @@ tests/e2e/                 Playwright tests: two members' browsers against the w
 - **Dates** are stored in UTC and formatted with `useFormat()` (`resources/js/lib/i18n/format`); the browser writes its time zone to the `TIME_ZONE` cookie so server and client agree.
 - **Schema** changes only through new migrations; they run when the app starts, so keep them backwards compatible with the running version.
 - **Accessibility**: WCAG 2.1 AA; every interactive element is keyboard reachable and labeled; `PageAnnouncer` (root layout) announces each Inertia visit. axe and keyboard, zoom and motion tests run in `npm run e2e` ([accessibility.md](accessibility.md)).
+- **First load**: what a page only needs after a press loads on demand (`resources/js/lib/lazy`); `npm run check:bundle` holds the session page under 200 kB of JavaScript ([performance.md](performance.md)).
 
 ## Environments
 
@@ -105,7 +106,7 @@ Configuration comes from environment variables, documented in `.env.example`.
 
 | Area | Target |
 |---|---|
-| Performance | LCP < 2.5 s on a mid-range phone (4G) |
+| Performance | LCP < 2.5 s on a mid-range phone (4G); what is met and measured: [performance.md](performance.md) |
 | Availability | One server; app containers are stateless, so recovery = redeploy the last good commit. Health checks at `/up` and `/api/health` |
 | Security | Every action authorizes the user; no secrets in the image or the client bundle |
 | Privacy | Users see only their own data and their buddies' public profile; search never shows emails |

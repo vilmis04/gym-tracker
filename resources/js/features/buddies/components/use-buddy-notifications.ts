@@ -5,12 +5,13 @@ import { useLocale, useTranslations } from "use-intl";
 import { getAppPath } from "@/components/common/app-shell/nav-items";
 import { showToast } from "@/components/ui/toast";
 import { reloadInBackground } from "@/lib/inertia/reload-in-background";
-import { getEcho } from "@/lib/realtime/echo";
+import { subscribeToEcho } from "@/lib/realtime/echo";
 import { createThrottle } from "@/lib/utils/create-throttle";
 
 import { getBuddyNotification } from "../buddy-notifications";
 
 import type { BuddyNotification } from "../buddies.types";
+import type Echo from "laravel-echo";
 
 /** At most one page reload per second for bursts of changes. */
 export const REFRESH_THROTTLE_MS = 1000;
@@ -75,10 +76,8 @@ export function useBuddyNotifications(): number {
     };
     window.addEventListener("focus", refreshOnReturn);
     document.addEventListener("visibilitychange", refreshOnReturn);
-    const stopListening = listenToBuddyConnections(
-      getEcho(broadcasting),
-      userId,
-      {
+    const stopListening = subscribeToEcho(broadcasting, (echo) =>
+      listenToBuddyConnections(echo, userId, {
         onChange: (payload) => {
           refreshThrottle.request();
           const notification = getBuddyNotification(payload, userId);
@@ -88,7 +87,7 @@ export function useBuddyNotifications(): number {
           notify(notification);
         },
         onReconnected: () => refreshThrottle.request(),
-      },
+      }),
     );
 
     return () => {
@@ -103,15 +102,13 @@ export function useBuddyNotifications(): number {
 }
 
 const listenToBuddyConnections = (
-  echo: ReturnType<typeof getEcho>,
+  echo: Echo<"reverb">,
   userId: string,
   {
     onChange,
     onReconnected,
   }: { onChange: (payload: unknown) => void; onReconnected: () => void },
 ): (() => void) => {
-  if (echo === null) return () => {};
-
   const channelName = `users.${userId}`;
   echo.private(channelName).listen(BUDDY_CONNECTION_CHANGED_EVENT, onChange);
 

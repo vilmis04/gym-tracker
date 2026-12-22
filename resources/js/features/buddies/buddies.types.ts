@@ -2,7 +2,7 @@ import type { Locale } from "@/lib/i18n/i18n.types";
 
 import type { buddyRelationSchema } from "./schemas";
 import type { ReactNode, RefObject } from "react";
-import type { z } from "zod";
+import type * as z from "zod/mini";
 
 /**
  * How the signed-in user relates to another user:

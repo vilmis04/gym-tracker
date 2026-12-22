@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 
 /**
  * The time zone used when the user's isn't known: statically prerendered
@@ -23,11 +23,11 @@ export const TIME_ZONE_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
  * "UTC"). `Intl.supportedValuesOf("timeZone")` is not used because it leaves
  * out "UTC" and the aliases browsers report.
  */
-export const timeZoneSchema = z
-  .string()
+export const timeZoneSchema = z.string().check(
   // The longest IANA names are about 30 characters; a cookie can be longer.
-  .max(64)
-  .refine((timeZone) => isSupportedTimeZone(timeZone));
+  z.maxLength(64),
+  z.refine((timeZone) => isSupportedTimeZone(timeZone)),
+);
 
 const isSupportedTimeZone = (timeZone: string) => {
   try {

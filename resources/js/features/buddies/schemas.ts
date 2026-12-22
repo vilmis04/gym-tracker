@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 
 // An invite code: 16 base64url characters, e.g. "BH_3QjV5ihkxm2r5" or
 // "Xk-9aQ_0pLmN2bZr"; not "BH_3QjV5ihk" (too short) or "BH+3QjV5ihkxm2r5".
@@ -19,13 +19,13 @@ export const buddyRelationSchema = z.enum([
 ]);
 
 /** Another user's id, as the server sends it. */
-export const userIdSchema = z.string().regex(USER_ID_REGEX);
+export const userIdSchema = z.string().check(z.regex(USER_ID_REGEX));
 
 /** A row of the Add-buddy search (actions.UserResult in Go); never an email. */
 export const userSearchResultSchema = z.object({
   id: userIdSchema,
   displayName: z.string(),
-  avatarUrl: z.string().nullable(),
+  avatarUrl: z.nullable(z.string()),
   relation: buddyRelationSchema,
 });
 
@@ -53,7 +53,7 @@ export const removeBuddyInputSchema = z.strictObject({
 /**
  * The code of a buddy invite link, `/{locale}/buddies/add/{code}`.
  */
-export const inviteCodeSchema = z.string().regex(INVITE_CODE_REGEX);
+export const inviteCodeSchema = z.string().check(z.regex(INVITE_CODE_REGEX));
 
 /**
  * A `BuddyConnectionChanged` broadcast (events/buddies.go), as the browser
@@ -68,5 +68,5 @@ export const buddyConnectionChangeSchema = z.object({
   status: buddyConnectionStatusSchema,
   deleted: z.boolean(),
   createdAt: z.iso.datetime({ offset: true }),
-  respondedAt: z.iso.datetime({ offset: true }).nullable(),
+  respondedAt: z.nullable(z.iso.datetime({ offset: true })),
 });

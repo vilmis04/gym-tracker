@@ -42,6 +42,7 @@ Severity: **serious** blocks or misleads someone, **moderate** slows them down, 
 - Before removing the control that has focus, move the focus: `focusNeighborItem()` for lists.
 - A bar fixed to the bottom needs `data-bottom-bar` or a new `scroll-padding-bottom` rule in `app.css`.
 - A filled control's hover is a token of its own, with a pair in `scripts/contrast/contrast-pairs.mts`; opacity lowers the label's contrast.
+- What loads on demand keeps a real, focusable button meanwhile, `aria-busy` while it loads, and says in a toast when it couldn't. Opened with a key, its first item gets focus as if it had been there (`DropdownMenu`, `useModuleOnceOpened`).
 - A new page goes in `support/key-pages.ts`; a new dialog or menu gets an `expectAccessible()` in `accessibility.e2e.ts`.
 
 ## VoiceOver on iPhone (to do)

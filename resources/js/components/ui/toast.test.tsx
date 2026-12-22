@@ -2,7 +2,8 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { showToast, Toaster, TOAST_DURATION_MS } from "./toast";
+import { showToast, Toaster } from "./toast";
+import { TOAST_DURATION_MS } from "./toast-renderer";
 
 describe("Toast", () => {
   beforeEach(() => {
@@ -36,6 +37,13 @@ describe("Toast", () => {
       await vi.advanceTimersByTimeAsync(1500);
     });
     expect(screen.queryByText("Set saved")).not.toBeInTheDocument();
+  });
+
+  it("shows a toast that came before the Toaster", async () => {
+    showToast("Saved early");
+    render(<Toaster />);
+
+    expect(await screen.findByText("Saved early")).toBeInTheDocument();
   });
 
   it("runs the action from the keyboard", async () => {

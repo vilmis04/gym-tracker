@@ -1,8 +1,7 @@
-import { type z } from "zod";
-
 import { type localeSchema } from "./locales";
 
 import type enMessages from "../../../../messages/en.json";
+import type * as z from "zod/mini";
 
 export type Locale = z.infer<typeof localeSchema>;
 
