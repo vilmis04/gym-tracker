@@ -16,7 +16,7 @@ When the mock-ups and an epic disagree, the epic is the source of truth for beha
 | Create exercise | Name (pre-filled), machine, suggested tags, optional description, **Create and add to session** | — | E06-T04 |
 | New session | When, who's coming (buddy chips), optional title/location, **Start now** / **Plan for later** | — | E07-T02 |
 | Sessions | Upcoming / Invitations / History tabs, + button for a new session | — | E07-T03, E07-T04 |
-| Progress (exercise) | Exercise picker, best value with change in kg and %, chart with PR points, metric buttons | Adds range selector and recent sessions list | E09-T03 |
+| Progress (exercise) | Exercise picker, best value with change in kg and %, chart with PR points, metric buttons | Adds range selector and recent sessions list | E09-T03 (built; deviations in [design-system.md](design-system.md#exercise-progress-e09-t03)) |
 | Buddies | Incoming request card, buddy list, + button to add | — | E05-T02…T04 |
 
 ## Design decisions from the mock-up review

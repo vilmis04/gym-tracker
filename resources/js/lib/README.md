@@ -6,7 +6,7 @@
 - `realtime/` — `getEcho()`: one Laravel Echo client on Reverb from the shared broadcasting props
 - `auth/` — sign-in paths, `signOut()`
 - `profiles/` — `savePreferences()` and its schema
-- `i18n/` — locales, messages, localized URLs, time zone, and `format/` (`useFormat()` presets: weight, date, relative time, duration)
+- `i18n/` — locales, messages, localized URLs, time zone, and `format/` (`useFormat()` presets: weight, signed changes, date, chart dates, relative time, duration)
 - `metrics/` — the metric definitions (E08-T08, E09-T01), mirrored in SQL (`estimated_one_rep_max`, `actions/session_metrics.go`) and checked against the same cases (`tests/fixtures/metrics/`): `estimateOneRepMaxHundredths()` (Epley), `findPersonalBest()` (the bests of `actions.PersonalBest`), `findPersonalRecords()` (which sets of a session are records), `summarizeSets()` (a session's top set, volume, reps, …) and `findSessionRecords()` (which earlier bests a session beat)
 - `navigation/` — `usePathname()` without the locale
 - `sentry/` — Sentry options and PII scrubbing

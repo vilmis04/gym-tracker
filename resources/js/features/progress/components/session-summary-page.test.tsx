@@ -236,6 +236,9 @@ describe("SessionSummaryPage", () => {
         name: "Bench press, Personal record.",
       }),
     ).toBeVisible();
+    expect(
+      within(bench).getByRole("link", { name: /^Bench press/ }),
+    ).toHaveAttribute("href", `/en/progress/exercise/${BENCH.exercise.id}`);
     expect(getValue(bench, "Top set")).toHaveTextContent("62.5 kg × 8");
     expect(
       within(bench).getByText("Up 2.5 kg from last time"),

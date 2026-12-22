@@ -87,7 +87,7 @@
 - **Entry points.** **Complete session** opens the summary in the session page's place in history (Back doesn't reopen a session that looks active). It stays on the page while a set or note isn't saved, because leaving would lose it. History's completed rows, Home's new **Last session** row and **View summary** on a completed session's page open it too; its **Open session** link leads back.
 - **History** rows read "5 exercises · with Jonas" with "2 PR" at the end: `SessionListItem.results {exerciseCount, recordCount}` (`null` in the other lists), the reader's own, from the list's one query (`SessionHistorySQL`: the page first, then the metrics of only its exercises; p95 ≈ 10 ms with two years of data). A cancelled session counts no PRs there. `FindLastCompletedSession` is the same query for Home.
 - **Decisions.** Cancelled, planned and active sessions have a summary too (their status is in the subtitle); without sets it is an empty state. A cancelled session has no duration ("—"). "Last time" links to that session's page, not its summary: the participant shown may have left it. One PR chip per exercise, so the chips add up to the PR total.
-- **Until T03** an exercise's name opens its library page (`getExercisePath`), so there is no dead link.
+- An exercise's name opens the reader's progress at it (since T03; its library page before).
 - **Not verified:** a human design review (Q13: no mock-up); screen readers beyond the accessible names.
 
 **Hand-offs from E09-T02:**
@@ -114,14 +114,34 @@
 **Out of scope:** Buddy comparison (E09-T04).
 
 **Acceptance criteria**
-- [ ] Chart, tiles and table show the same data for the selected range and metric.
-- [ ] Tapping a chart point or table row opens that session's summary.
-- [ ] With fewer than 2 sessions, a friendly empty state replaces the chart ("Log this exercise again to see progress").
-- [ ] Chart is readable in both themes, at 360 px, and has an accessible text alternative (summary label plus the history list).
-- [ ] The change shows both the absolute value and the percent, in both locales.
-- [ ] Changing metric/range doesn't reload the page and can be shared via URL.
+- [x] Chart, tiles and table show the same data for the selected range and metric. — all three render one filtered list (`buildExerciseProgress`, `exercise-progress.test.ts`); headline, chart label and rows checked together in `exercise-progress-page.test.tsx`.
+- [x] Tapping a chart point or table row opens that session's summary. — `exercise-progress-page.test.tsx`, and in the browser by touch and mouse. Not for a session the user left (`canOpenSession`): it would be a 404.
+- [x] With fewer than 2 sessions, a friendly empty state replaces the chart ("Log this exercise again to see progress"). — one session ever; when only the range has too few it says so and offers **Show all time**; for an estimated 1RM without two estimates it says what one needs.
+- [x] Chart is readable in both themes, at 360 px, and has an accessible text alternative (summary label plus the history list). — checked in the browser at 360, 390 and 1280 px, light and dark, EN and LT.
+- [x] The change shows both the absolute value and the percent, in both locales. — "+10 kg · +14% in 3 months" / "+10 kg · +14 % per 3 mėnesius"; only the absolute value when it starts at 0.
+- [x] Changing metric/range doesn't reload the page and can be shared via URL. — `router.replace` sends no request (checked in the browser); a reload opens the same.
 
 **Depends on:** E09-T01
+
+**Done (E09-T03):** the look is in [design-system.md](../design-system.md#exercise-progress-e09-t03).
+- **Page** `ExerciseProgress` at `/{locale}/progress/exercise/{exercise}` (`handlers/progress`, `progress.Exercise`): props `exercise`, `loggedExercises` (`actions.ListLoggedExercises`: the reader's, last done first, without ones only in cancelled sessions; p95 ≈ 4 ms with two years of data) and `attempts` (`ViewExerciseProgress` with reader = user and no period). An unknown exercise is a 404, one never logged an empty state. No migration, no JSON endpoint.
+- **Metric and range live in the URL only:** `?metric=top_weight|estimated_one_rep_max|volume|total_reps|max_reps&range=1m|3m|6m|1y|all`, read and written by `parseProgressSelection()` / `getExerciseProgressPath()` (`features/progress/progress-paths.ts`). Unknown values fall back to the defaults (3 months; the exercise's first metric). Switching replaces the history entry, so Back leaves the page; another exercise is a new entry that keeps both.
+- **Metrics:** Top weight, Est. 1RM, Volume and Total reps; an exercise with only 0 kg sets in its **whole** history has **Most reps** (`maxReps`) and Total reps. One that got a weight later (pull-ups) is a weighted one, its bodyweight sessions at 0 kg.
+- **Definitions** (`buildExerciseProgress`):
+  - *Range:* calendar months back from today in the user's time zone, the first day included (`filterByRange`; May 31 − 3 months = February 28).
+  - *Best:* the highest value in the **range**, not of all time.
+  - *Change:* the range's **last session minus its first**, so it can be negative next to a high best (a deload). The percent is of the first value; left out when that is 0. "No change" at 0; no change line with one session; All time says "since {date of the first}".
+  - *Est. 1RM:* sessions without an estimate are left out of the chart, the best and the change; the history still lists them, with "—".
+- **PR marks** are the server's `records` of the shown metric: `weight` on Top weight, `estimated_one_rep_max` on Est. 1RM, `reps` on Most reps. Volume and Total reps mark none (the mock-up does): a PR is about one set everywhere else in the app.
+- **Chart:** Recharts 3.11 (with `react-is` at React's version, its peer), only in this page's chunk (≈ 120 kB gzip). The y axis fits the values, not 0. Points press-able within 18 px, the closest wins.
+- **History:** the range's sessions, 10 at a time in the browser, each with the metric's value, so it is the chart's table.
+- **Links:** the exercise page's **View my progress** (once there is an attempt), the session summary's exercise names (always the reader's own progress) and each other through the title's Combobox.
+- **Renamed exercises** show their current name; deleting one that has sets is refused by the catalog, so no history is orphaned.
+- **Not verified:** a human design review; a screen reader beyond names and roles; iOS Safari.
+
+**Hand-offs from E09-T03:**
+- **E09-T05:** link rows of "By exercise" with `getExerciseProgressPath(locale, exerciseId)`. `ListLoggedExercises` is that list's order and rule (cancelled left out); extend it or `buildSessionMetricsSQL` for sparklines. Draw sparklines and the heatmap as plain SVG: importing Recharts there would put its 120 kB in Home's and the overview's chunks. `getMetricValue`, `isMetricRecord` and `useMetricFormat` give values and their text; `format.signedWeight` / `signedCount` / `signedPercent` the trend. The page's back arrow leads to `/progress`; until the overview exists that is still the placeholder.
+- **E09-T06:** `loggedExercises` carry their `tags`, but this page has no tag filter.
 
 ### E09-T04 · Compare with buddy — `S`
 

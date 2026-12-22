@@ -47,6 +47,15 @@ export function createFormatPresets({
   return {
     weight: (kilograms) => formatter.number(kilograms, "weight"),
     weightValue: (kilograms) => formatter.number(kilograms, "weightValue"),
+    signedWeight: (kilograms) => formatter.number(kilograms, "signedWeight"),
+    signedCount: (count) => formatter.number(count, "signedCount"),
+    signedPercent: (ratio) =>
+      formatter.number(
+        ratio,
+        Math.abs(ratio) < SMALL_PERCENT_RATIO
+          ? "signedSmallPercent"
+          : "signedPercent",
+      ),
     date: (value) => formatter.dateTime(value, "date"),
     dateTime: (value) => formatter.dateTime(value, "dateTime"),
     weekdayTime: (value) => formatter.dateTime(value, "weekdayTime"),
@@ -54,9 +63,12 @@ export function createFormatPresets({
     shortWeekday: (value) => formatter.dateTime(value, "shortWeekday"),
     dayOfMonth: (value) => formatter.dateTime(value, "dayOfMonth"),
     recentDate: formatRecentDate,
+    shortMonthDay: (value) => formatter.dateTime(value, "shortMonthDay"),
+    shortMonthYear: (value) => formatter.dateTime(value, "shortMonthYear"),
     relative: (value) => formatter.relativeTime(value, now),
     duration: formatDuration,
   };
 }
 
 const MINUTES_PER_HOUR = 60;
+const SMALL_PERCENT_RATIO = 0.01;
