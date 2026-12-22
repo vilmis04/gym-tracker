@@ -35,7 +35,7 @@ jobs:
       - uses: ./.github/actions/setup
       - name: npm packages
         run: npm audit --audit-level=high
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         if: ${{ !cancelled() }}
         with:
           go-version-file: go.mod
