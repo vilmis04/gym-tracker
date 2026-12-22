@@ -7,6 +7,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -18,16 +19,18 @@ import type { SessionActionsMenuProps } from "../sessions.types";
  * mock-up) with the actions the reader may take, in order; destructive ones
  * (Cancel session, Leave session) last, after a divider. Without any action
  * there is no button. The session page's exercise cards use it too, with
- * their own `label` ("Actions for Bench press", E08-T02).
+ * their own `label` ("Actions for Bench press", E08-T02) and `details` (the
+ * exercise's machine and tags, E08-T04) as muted lines above the actions.
  */
 export function SessionActionsMenu({
   items,
   triggerRef,
   label,
+  details = [],
 }: SessionActionsMenuProps) {
   const translate = useTranslations("sessions");
 
-  if (items.length === 0) return null;
+  if (items.length === 0 && details.length === 0) return null;
   const firstDestructiveIndex = items.findIndex(
     ({ isDestructive }) => isDestructive === true,
   );
@@ -44,6 +47,12 @@ export function SessionActionsMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent>
+        {details.map((detail) => (
+          <DropdownMenuLabel key={detail} className="max-w-72 font-normal">
+            {detail}
+          </DropdownMenuLabel>
+        ))}
+        {details.length > 0 && items.length > 0 && <DropdownMenuSeparator />}
         {items.map(
           ({ key, label, icon: Icon, isDestructive, onSelect }, index) => (
             <Fragment key={key}>

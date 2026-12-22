@@ -1,12 +1,14 @@
 import { CalendarClock } from "lucide-react";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { useLocale, useTranslations } from "use-intl";
 
 import { getAppPath } from "@/components/common/app-shell/nav-items";
+import { useCurrentUser } from "@/components/common/auth/account-context";
 import { PageHeader } from "@/components/common/page/page-header";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SessionExerciseList } from "@/features/logging/components/session-exercise-list";
+import { orderLoggingParticipants } from "@/features/logging/logging-participants";
 import { InvitationBanner } from "@/features/sessions/components/invitation-banner";
 import { SessionControls } from "@/features/sessions/components/session-controls";
 import { SessionOverview } from "@/features/sessions/components/session-overview";
@@ -44,6 +46,11 @@ export default function SessionPage({
   const translate = useTranslations("sessions");
   const { getTitle } = useSessionTitles();
   const contentRef = useRef<HTMLDivElement>(null);
+  const currentUserId = useCurrentUser()?.id;
+  const loggingParticipants = useMemo(
+    () => orderLoggingParticipants(session.participants, currentUserId),
+    [session.participants, currentUserId],
+  );
   const title = getTitle(session);
   const time = useSessionTime({ session, isLocked });
   const { pendingAnswer, answer, leave } = useSessionParticipation({
@@ -143,6 +150,7 @@ export default function SessionPage({
           <SessionExerciseList
             sessionId={session.id}
             entries={loggedExercises}
+            participants={loggingParticipants}
             canEdit={canLog}
           />
         )}

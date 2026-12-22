@@ -114,6 +114,11 @@ func actions(route *routing.Router) {
 	sessionExercise := route.Prefix("/session-exercises/{sessionExercise}").Where("sessionExercise", routing.UUID)
 	sessionExercise.Delete("/", sessions.RemoveExercise)
 	sessionExercise.Post("/position", sessions.MoveExercise)
+	sessionExercise.Post("/sets", sessions.LogSet)
+
+	set := route.Prefix("/sets/{set}").Where("set", routing.UUID)
+	set.Patch("/", sessions.UpdateSet)
+	set.Delete("/", sessions.DeleteSet)
 
 	route.Get("/machines/search", machines.Search)
 	route.Get("/machines/suggestions", machines.Suggestions)

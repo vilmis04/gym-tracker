@@ -213,7 +213,7 @@ Migration `2026_12_18_000002_create_session_logging_tables`. Written only throug
 #### `session_sets`
 | Column | Type | Notes |
 |---|---|---|
-| id | uuid PK | |
+| id | uuid PK | may be chosen by the client (E08-T04, `LogSetWithID`): logging the same id again answers the saved set instead of a second one (Retry), and realtime echoes match by it |
 | session_exercise_id | uuid FK → session_exercises, `on delete cascade` | |
 | session_id | uuid FK → gym_sessions, `on delete cascade` | from the session exercise (trigger), for access checks, the session's log and broadcasts; index |
 | exercise_id | uuid, not null | the session exercise's exercise (trigger fills it on insert, can't change: `GS007`), denormalized for the last attempt (E08-T03, migration `2026_12_18_000003_add_session_sets_exercise_id`); no foreign key (the session exercise's restrict reference keeps the exercise) |

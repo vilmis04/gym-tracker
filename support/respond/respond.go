@@ -47,7 +47,8 @@ func Error(err error) *web.Response {
 		errors.Is(err, actions.ErrOwnerCannotLeave),
 		errors.Is(err, actions.ErrExerciseAlreadyInSession),
 		errors.Is(err, actions.ErrParticipantNotMember),
-		errors.Is(err, actions.ErrFormerParticipantSets):
+		errors.Is(err, actions.ErrFormerParticipantSets),
+		errors.Is(err, actions.ErrSetIDTaken):
 		return result.Fail(result.Conflict)
 	case errors.Is(err, actions.ErrSessionLocked):
 		return result.Fail(result.Locked)

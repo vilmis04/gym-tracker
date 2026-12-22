@@ -347,7 +347,10 @@ describe("SessionPage's exercises", () => {
 
     const list = screen.getByRole("region", { name: "Exercises" });
     expect(
-      within(list).getByRole("heading", { level: 2, name: "Squat" }),
+      within(list).getByRole("heading", {
+        level: 2,
+        name: "Squat Not started",
+      }),
     ).toBeVisible();
     expect(
       within(list).getByRole("button", { name: "Add exercise" }),
@@ -385,7 +388,9 @@ describe("SessionPage's exercises", () => {
     });
 
     const list = screen.getByRole("region", { name: "Exercises" });
-    expect(within(list).getByRole("heading", { name: "Squat" })).toBeVisible();
+    expect(
+      within(list).getByRole("heading", { name: "Squat Not started" }),
+    ).toBeVisible();
     expect(
       within(list).queryByRole("button", { name: /Add exercise|Actions for/ }),
     ).not.toBeInTheDocument();

@@ -1,6 +1,6 @@
 import type { FormatPresets } from "@/lib/i18n/format/format.types";
 
-import type { SetValues } from "./logging.types";
+import type { SetSummaryOptions, SetValues } from "./logging.types";
 
 /**
  * Sets as lifters write them, weight × reps in order: "60×8, 60×8, 57,5×7"
@@ -17,3 +17,47 @@ export function formatSetList(
     )
     .join(", ");
 }
+
+/**
+ * The collapsed card's one line about a participant's sets (E08-T04):
+ * "4 × 8 · 82.5 kg" / "4 × 8 · 82,5 kg", "Not started" without sets.
+ *
+ * - Count: every set.
+ * - Reps: the one value when all sets have it, else the range "6–8".
+ * - Weight: the heaviest set's (the result lifters quote); left out when
+ *   every set is 0 kg (bodyweight): "3 × 12".
+ */
+export function formatSetSummary(
+  sets: readonly SetValues[],
+  { format, translate }: SetSummaryOptions,
+): string {
+  if (sets.length === 0) return translate("notStarted");
+  const reps = formatRepRange(sets);
+  const heaviestKg = Math.max(...sets.map(({ weightKg }) => Number(weightKg)));
+  if (heaviestKg === 0) {
+    return translate("setSummaryBodyweight", { count: sets.length, reps });
+  }
+  return translate("setSummary", {
+    count: sets.length,
+    reps,
+    weight: format.weight(heaviestKg),
+  });
+}
+
+/**
+ * The desktop exercise list's short summary (E08-T04): "4 × 8", "3 × 6–8"
+ * (the rules of `formatSetSummary` without the weight); `null` without sets.
+ */
+export function formatSetCount(sets: readonly SetValues[]): string | null {
+  if (sets.length === 0) return null;
+  return `${sets.length} × ${formatRepRange(sets)}`;
+}
+
+const formatRepRange = (sets: readonly SetValues[]) => {
+  const repCounts = sets.map(({ reps }) => reps);
+  const fewestReps = Math.min(...repCounts);
+  const mostReps = Math.max(...repCounts);
+  return fewestReps === mostReps
+    ? String(fewestReps)
+    : `${fewestReps}–${mostReps}`;
+};
