@@ -269,7 +269,8 @@
     "exerciseDeleteFailed": "Nepavyko ištrinti pratimo. Bandykite dar kartą.",
     "lastAttemptTitle": "Mano paskutinis kartas",
     "lastAttemptNone": "Šio pratimo dar nedarėte.",
-    "lastAttemptOn": "Paskutinį kartą darėte {date}"
+    "lastAttemptSummary": "{date} · {sets}",
+    "lastAttemptNote": "Pastaba: {note}"
   },
   "logging": {
     "addSet": "Pridėti seriją",

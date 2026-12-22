@@ -155,7 +155,7 @@ Rules (`actions/catalog.go`, `actions/exercise_search.go`, `actions/exercise_lib
 
 #### `exercise_usage` (view)
 
-When a user used an exercise: `user_id bigint`, `exercise_id uuid`, `used_at timestamp`, one row per logged set (readers take `max(used_at)`). Since E08-T01 (migration `2026_12_18_000002_create_session_logging_tables`) a view over `session_sets` ⋈ `session_exercises` (`used_at` = the set's `created_at`): "used" means the user has a logged set of it (by whoever typed it, in any session, cancelled ones too); an exercise in a session without sets isn't used. Feeds "Recently used" (the picker's suggestions), the search tie-break and the library's "Only exercises I've done" and "My last attempt". The library's up-front "Can't delete: used in sessions" (`isUsed`) reads `session_exercises` instead, as the restrict reference does.
+When a user used an exercise: `user_id bigint`, `exercise_id uuid`, `used_at timestamp`, one row per logged set (readers take `max(used_at)`). Since E08-T01 (migration `2026_12_18_000002_create_session_logging_tables`) a view over `session_sets` ⋈ `session_exercises` (`used_at` = the set's `created_at`): "used" means the user has a logged set of it (by whoever typed it, in any session, cancelled ones too); an exercise in a session without sets isn't used. Feeds "Recently used" (the picker's suggestions), the search tie-break and the library's "Only exercises I've done". The library's "My last attempt" is the last attempt query below since E08-T03 (cancelled sessions don't count there). The library's up-front "Can't delete: used in sessions" (`isUsed`) reads `session_exercises` instead, as the restrict reference does.
 
 ### `gym_sessions`
 Built in E07-T01 (migration `2026_12_18_000000_create_gym_sessions_tables`). Timestamps are UTC `timestamp`, like the other tables.
@@ -216,7 +216,8 @@ Migration `2026_12_18_000002_create_session_logging_tables`. Written only throug
 | id | uuid PK | |
 | session_exercise_id | uuid FK → session_exercises, `on delete cascade` | |
 | session_id | uuid FK → gym_sessions, `on delete cascade` | from the session exercise (trigger), for access checks, the session's log and broadcasts; index |
-| user_id | bigint FK → users, `on delete cascade` | whose set it is; an accepted participant at every write; indexes `(user_id, created_at)`, `(user_id, session_exercise_id)` |
+| exercise_id | uuid, not null | the session exercise's exercise (trigger fills it on insert, can't change: `GS007`), denormalized for the last attempt (E08-T03, migration `2026_12_18_000003_add_session_sets_exercise_id`); no foreign key (the session exercise's restrict reference keeps the exercise) |
+| user_id | bigint FK → users, `on delete cascade` | whose set it is; an accepted participant at every write; indexes `(user_id, created_at)`, `(user_id, session_exercise_id)`, `(user_id, exercise_id, session_id)` (last attempt) |
 | set_number | int ≥ 1 | 1..n per (session_exercise, user): the next on insert, numbered again after a delete (`renumber_session_sets`, per statement); unique, deferrable |
 | weight_kg | numeric(6,2) check ≥ 0 | 0 = bodyweight |
 | reps | int check 1..999 | |
@@ -246,11 +247,11 @@ Migration `2026_12_18_000002_create_session_logging_tables`. Written only throug
 | session_participants | session members + invited users (every row, with name and photo) | owner invites (only buddies, while planned / active) and removes (not once cancelled or locked); invitee accepts / declines; participant (not the owner) leaves (not once locked) |
 | session_exercises, session_sets, session_exercise_notes | session members (only members' sets and notes) | session members, for any member (D2), while the session is not `cancelled` and not locked (D7) |
 
-## Key queries (planned)
+## Key queries
 
 | Query | Purpose |
 |---|---|
-| last attempt | Sets of the user's most recent other session for an exercise (D6) |
+| last attempt | Sets of the user's most recent other session for an exercise (D6). Built (E08-T03): `actions.LastAttemptsSQL`, one query for every (exercise, user) pair: the latest non-cancelled session other than the one being logged (by `coalesce(started_at, scheduled_at)`, then id) among the sessions of the user's sets of that exercise (index `session_sets (user_id, exercise_id, session_id)`), with that session's sets of theirs and their note. Sets of a session the user left still count (their history). |
 | exercise progress | Per session: max weight, best est. 1RM, total volume, total reps |
 | session summary | Per exercise: sets, volume, comparison to last attempt, PR flags |
 

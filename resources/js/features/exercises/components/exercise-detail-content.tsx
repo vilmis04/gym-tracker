@@ -6,6 +6,7 @@ import { useTranslations } from "use-intl";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { showToast } from "@/components/ui/toast";
+import { formatSetList } from "@/features/logging/format-sets";
 import { useFormat } from "@/lib/i18n/format/use-format";
 
 import { ExerciseDetails } from "./exercise-details";
@@ -21,7 +22,8 @@ import type { ExerciseDetailContentProps } from "../library.types";
  * One exercise's page in the library (E06-T07): its details (machine, tags,
  * description, who added it), the user's last attempt, and for its creator
  * **Edit** (the exercise form in a full screen / dialog, as in the picker)
- * and **Delete**. An exercise a session uses can't be deleted: Delete is
+ * and **Delete**. The last attempt is its date and sets ("December 10 ·
+ * 60×8, 60×8, 57,5×7") with the user's note then. An exercise a session uses can't be deleted: Delete is
  * disabled with "Can't delete: used in sessions", which also shows when
  * the server refuses (CONFLICT; a session may have started using it since
  * the page loaded). **Rename** sits by a machine the user created. Every
@@ -128,13 +130,25 @@ export function ExerciseDetailContent({
           >
             {translate("lastAttemptTitle")}
           </h2>
-          <p className="text-base text-muted-foreground">
-            {lastAttempt === null
-              ? translate("lastAttemptNone")
-              : translate("lastAttemptOn", {
-                  date: format.date(new Date(lastAttempt.usedAt)),
+          {lastAttempt === null ? (
+            <p className="text-base text-muted-foreground">
+              {translate("lastAttemptNone")}
+            </p>
+          ) : (
+            <>
+              <p className="text-base text-foreground tabular-nums">
+                {translate("lastAttemptSummary", {
+                  date: format.recentDate(new Date(lastAttempt.sessionDate)),
+                  sets: formatSetList(lastAttempt.sets, format),
                 })}
-          </p>
+              </p>
+              {lastAttempt.note !== null && (
+                <p className="text-sm break-words whitespace-pre-line text-muted-foreground">
+                  {translate("lastAttemptNote", { note: lastAttempt.note })}
+                </p>
+              )}
+            </>
+          )}
         </section>
       </Card>
       {exercise.isOwn && (

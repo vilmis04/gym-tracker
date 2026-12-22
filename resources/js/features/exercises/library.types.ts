@@ -1,3 +1,4 @@
+import type { LastAttempt } from "@/features/logging/logging.types";
 import type { Locale } from "@/lib/i18n/i18n.types";
 
 import type {
@@ -25,11 +26,6 @@ export interface LibraryExercisePage {
   data: ExerciseSummary[];
 }
 
-/** When the user last did an exercise (E08 adds what they lifted). */
-export interface ExerciseAttempt {
-  usedAt: string;
-}
-
 export interface ExerciseLibraryPageProps {
   filters: LibraryFilters;
   tags: TagOption[];
@@ -44,8 +40,8 @@ export interface ExerciseDetailPageProps {
   ownMachine: MachineSummary | null;
   /** A session uses the exercise, so it can't be deleted. */
   isUsed: boolean;
-  /** `null` when the user never did the exercise. */
-  lastAttempt: ExerciseAttempt | null;
+  /** The user's last attempt (D6); `null` when they never did it. */
+  lastAttempt: LastAttempt | null;
 }
 
 export interface BuildLibraryUrlInput {

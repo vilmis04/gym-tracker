@@ -8,6 +8,8 @@ import type { Formats } from "use-intl";
  *
  * - `weight`: kilograms with up to 2 decimals, like `sets.weight_kg
  *   numeric(6,2)` and the NumberStepper weight preset ("57,5 kg" / "57.5 kg").
+ * - `weightValue`: the same number without the unit or grouping, for sets
+ *   written "57,5×7" in a comma-separated list (a "1,250" would split).
  * - `date`: "2026 m. lapkričio 17 d." / "November 17, 2026".
  * - `dateTime`: the date and a 24-hour time, as on the mock-ups ("07:30"):
  *   "2026 m. lapkričio 17 d. 07:30" / "November 17, 2026 at 07:30".
@@ -15,10 +17,14 @@ import type { Formats } from "use-intl";
  *   form's "Now · Tuesday 18:05": "07:30, antradienis" / "Tuesday 07:30".
  * - `time`, `shortWeekday`, `dayOfMonth`: the parts of the Sessions page's
  *   rows ("07:30"; "an" / "Tue"; "17").
+ * - `monthDay`, `year`: `recentDate()`'s "gruodžio 10 d." / "December 10"
+ *   and the year it compares (Lithuanian's short month is numeric, "12-10",
+ *   so the month is long in both).
  */
 export const FORMATS = {
   number: {
     weight: { style: "unit", unit: "kilogram", maximumFractionDigits: 2 },
+    weightValue: { maximumFractionDigits: 2, useGrouping: false },
   },
   dateTime: {
     date: { year: "numeric", month: "long", day: "numeric" },
@@ -39,5 +45,7 @@ export const FORMATS = {
     time: { hour: "2-digit", minute: "2-digit", hourCycle: "h23" },
     shortWeekday: { weekday: "short" },
     dayOfMonth: { day: "numeric" },
+    monthDay: { month: "long", day: "numeric" },
+    year: { year: "numeric" },
   },
 } as const satisfies Formats;

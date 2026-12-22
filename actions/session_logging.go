@@ -259,16 +259,8 @@ func SaveSessionExerciseNote(ctx context.Context, userID int64, sessionExerciseI
 // left out (Q4: they stay in that person's own history only). Like every
 // session read, it never looks at buddy connections.
 func ListSessionLog(ctx context.Context, userID int64, sessionID uuid.UUID) ([]LoggedExercise, error) {
-	statuses, err := db.Select[string](ctx,
-		"select invite_status from session_participants where session_id = ? and user_id = ?", sessionID, userID)
-	if err != nil {
+	if err := ensureSessionReader(ctx, userID, sessionID); err != nil {
 		return nil, err
-	}
-	if len(statuses) == 0 || (statuses[0] != string(models.InviteInvited) && statuses[0] != string(models.InviteAccepted)) {
-		return nil, ErrSessionNotFound
-	}
-	if statuses[0] != string(models.InviteAccepted) {
-		return nil, ErrNotSessionMember
 	}
 
 	var (
@@ -276,7 +268,7 @@ func ListSessionLog(ctx context.Context, userID int64, sessionID uuid.UUID) ([]L
 		sets             []models.SessionSet
 		notes            []models.SessionExerciseNote
 	)
-	err = task.Run(ctx,
+	err := task.Run(ctx,
 		func(ctx context.Context) (err error) {
 			sessionExercises, err = db.Select[models.SessionExercise](ctx,
 				"select * from session_exercises where session_id = ? order by position", sessionID)

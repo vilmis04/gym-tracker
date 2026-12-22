@@ -109,6 +109,7 @@ func actions(route *routing.Router) {
 	session.Post("/participants", sessions.Invite)
 	session.Delete("/participants/{user}", sessions.RemoveParticipant).Where("user", routing.Number)
 	session.Post("/exercises", sessions.AddExercise)
+	session.Get("/last-attempts", sessions.LastAttempts)
 
 	sessionExercise := route.Prefix("/session-exercises/{sessionExercise}").Where("sessionExercise", routing.UUID)
 	sessionExercise.Delete("/", sessions.RemoveExercise)

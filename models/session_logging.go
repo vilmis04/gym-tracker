@@ -21,18 +21,21 @@ type SessionExercise struct {
 
 // SessionSet is one participant's set of a session exercise. The database
 // numbers a participant's sets 1..n (again after a delete), fills session_id
-// and records who typed the values (recorded_by, nil once that user is gone).
+// and exercise_id and records who typed the values (recorded_by, nil once that user is gone).
 type SessionSet struct {
-	ID                uuid.UUID       `json:"id"`
-	SessionExerciseID uuid.UUID       `json:"sessionExerciseId"`
-	SessionID         uuid.UUID       `json:"sessionId"`
-	UserID            int64           `json:"userId"`
-	SetNumber         int             `json:"setNumber"`
-	WeightKg          numeric.Decimal `json:"weightKg"`
-	Reps              int             `json:"reps"`
-	RecordedBy        *int64          `json:"recordedBy"`
-	CreatedAt         time.Time       `json:"createdAt"`
-	UpdatedAt         time.Time       `json:"updatedAt"`
+	ID                uuid.UUID `json:"id"`
+	SessionExerciseID uuid.UUID `json:"sessionExerciseId"`
+	SessionID         uuid.UUID `json:"sessionId"`
+	// ExerciseID is the session exercise's, denormalized (E08-T03) for the
+	// last attempt.
+	ExerciseID uuid.UUID       `json:"exerciseId"`
+	UserID     int64           `json:"userId"`
+	SetNumber  int             `json:"setNumber"`
+	WeightKg   numeric.Decimal `json:"weightKg"`
+	Reps       int             `json:"reps"`
+	RecordedBy *int64          `json:"recordedBy"`
+	CreatedAt  time.Time       `json:"createdAt"`
+	UpdatedAt  time.Time       `json:"updatedAt"`
 }
 
 // SessionExerciseNote is one participant's note on a session exercise; any

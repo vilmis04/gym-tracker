@@ -4,10 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"math"
-	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/pagination"
+	"go.laravel.com/task"
 	"uuid"
 )
 
@@ -38,15 +38,9 @@ type LibraryExercise struct {
 	// null.
 	OwnMachine *MachineSummary `json:"ownMachine"`
 	IsUsed     bool            `json:"isUsed"`
-	// LastAttempt is null when the reader never did the exercise.
-	LastAttempt *ExerciseAttempt `json:"lastAttempt"`
-}
-
-// ExerciseAttempt is when the reader last did an exercise (their latest
-// logged set of it). E08-T03 adds what they lifted then (exercise_usage only
-// has when).
-type ExerciseAttempt struct {
-	UsedAt time.Time `json:"usedAt"`
+	// LastAttempt is the reader's last attempt (D6, from any of their
+	// sessions), null when they never did the exercise.
+	LastAttempt *LastAttempt `json:"lastAttempt"`
 }
 
 // ListLibraryExercises is one page of the exercise library for userID, in
@@ -122,18 +116,28 @@ func ViewLibraryExercise(ctx context.Context, userID int64, locale string, exerc
 		return LibraryExercise{}, err
 	}
 
-	usage, err := db.SelectOne[exerciseUsageSummary](ctx, `
-		select
-			exists (select 1 from session_exercises where exercise_id = ?) as is_used,
-			(select max(used_at) from exercise_usage where exercise_id = ? and user_id = ?) as last_used_at`,
-		exerciseID, exerciseID, userID)
+	var (
+		isUsed   bool
+		attempts map[lastAttemptKey]*LastAttempt
+	)
+	err = task.Run(ctx,
+		func(ctx context.Context) (err error) {
+			isUsed, err = db.SelectOne[bool](ctx, "select exists (select 1 from session_exercises where exercise_id = ?)", exerciseID)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			attempts, err = findLastAttempts(ctx, []uuid.UUID{exerciseID}, []int64{userID}, nil)
+			return err
+		},
+	)
 	if err != nil {
 		return LibraryExercise{}, err
 	}
 
-	page := LibraryExercise{Exercise: view, IsUsed: usage.IsUsed}
-	if usage.LastUsedAt != nil {
-		page.LastAttempt = &ExerciseAttempt{UsedAt: *usage.LastUsedAt}
+	page := LibraryExercise{
+		Exercise:    view,
+		IsUsed:      isUsed,
+		LastAttempt: attempts[lastAttemptKey{exerciseID: exerciseID, userID: userID}],
 	}
 	if view.MachineID != nil {
 		ownMachine, err := findOwnMachineSummary(ctx, userID, locale, *view.MachineID)
@@ -150,11 +154,6 @@ func ViewLibraryExercise(ctx context.Context, userID int64, locale string, exerc
 // query.
 func (f ExerciseLibraryFilter) isNarrowing() bool {
 	return len(f.TagSlugs) > 0 || f.MachineID != nil || f.IsOnlyDone
-}
-
-type exerciseUsageSummary struct {
-	IsUsed     bool       `json:"isUsed"`
-	LastUsedAt *time.Time `json:"lastUsedAt"`
 }
 
 func findOwnMachineSummary(ctx context.Context, userID int64, locale string, machineID uuid.UUID) (*MachineSummary, error) {
