@@ -126,6 +126,7 @@ Coolify builds the image, starts the new containers, and switches traffic once `
 - The exercise catalog (tags, machines, exercises in EN and LT) is [`database/seeders/catalog.json`](../database/seeders/catalog.json). `app` runs `db:seed catalog --force` after migrating, on every start, so a change to the JSON reaches production with the next deploy.
 - The seed is idempotent: seeded rows have fixed ids derived from their keys (tags: their slug) and are inserted or brought in line with the JSON; seeded rows have no creator, so users can't have changed them. Removing an entry from the JSON doesn't delete its row.
 - A seeded name that a user's own machine or exercise already holds is skipped with a warning in the log (exercises then use the user's machine of that name). Renaming a seeded entry to a name a user already holds fails the seed, and with it the deploy: pick another name.
+- Always name the seeder: the others (`database`, `demo`) write sample users for local development. `demo` refuses to run in production, which also fails a `db:seed` without a name.
 
 ### Smoke test after a deploy
 

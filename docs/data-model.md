@@ -255,8 +255,9 @@ Realtime (E08-T07): no table of its own. Each write action dispatches `events.Se
 |---|---|
 | last attempt | Sets of the user's most recent other session for an exercise (D6). Built (E08-T03): `actions.LastAttemptsSQL`, one query for every (exercise, user) pair: the latest non-cancelled session other than the one being logged (by `coalesce(started_at, scheduled_at)`, then id) among the sessions of the user's sets of that exercise (index `session_sets (user_id, exercise_id, session_id)`), with that session's sets of theirs and their note. Sets of a session the user left still count (their history). |
 | previous bests | A participant's best at an exercise before a session (E08-T08, for the PR chip): `actions.PreviousBestsSQL`, one query for every (session exercise, lifter) pair (accepted members and anyone with sets there): their sets of that exercise grouped per session through the `(user_id, exercise_id, session_id)` index, sessions earlier than this one by `(coalesce(started_at, scheduled_at), id)` and not cancelled; the heaviest weight, the best `estimated_one_rep_max(weight_kg, reps)` of a weighted set and the most reps at 0 kg. Answered as `previousBests` on the session page's `loggedExercises`. |
-| exercise progress | Per session: max weight, best est. 1RM, total volume, total reps |
-| session summary | Per exercise: sets, volume, comparison to last attempt, PR flags |
+| session metrics | One row per exercise and session of a user's sets (E09-T01): `actions.buildSessionMetricsSQL`, the start of both queries below. Set count, total and max reps, volume, top set (heaviest, then most reps), best `estimated_one_rep_max` of a weighted set, whether all sets were bodyweight, and which bests of all earlier sessions it beat (window functions over the order of "previous bests", cancelled sessions left out). |
+| exercise progress | `actions.ExerciseProgressSQL` (`ViewExerciseProgress`): a user's session metrics at one exercise in a period, through the `(user_id, exercise_id, session_id)` index; someone else's only for sessions both are accepted participants of (D8). |
+| session summary | `actions.SessionSummarySQL` (`ViewSessionSummary`): a participant's session metrics at each exercise of a session and those of the attempt before it, from which the changes are computed. |
 
 ## Seed data
 
@@ -269,4 +270,6 @@ The `catalog` seeder (`database/seeders/catalog.go`) writes [`catalog.json`](../
 
 It is idempotent (fixed ids, upserts; run it any number of times) and runs on every deploy after the migrations (`./app db:seed catalog --force`, [deployment.md](deployment.md#catalog-seed)).
 
-Local development: `go run . migrate --seed` runs `catalog` and `database` (sample users with buddies); `go run . migrate:fresh --seed` rebuilds and reseeds (the "db:reset"); `go run . db:seed catalog` refreshes only the catalog.
+The `demo` seeder (`database/seeders/demo.go`, what they do in `demo_plan.go`, E09-T01) gives three buddies 26 weeks of training that end last week: `demo@example.com` (Mantas, three times a week), `demo-egle@example.com` (Mondays with Mantas, Thursdays alone) and `demo-tomas@example.com` (once a week). It has weighted, bodyweight and mixed exercises, sets of over 12 reps, weeks away, a cancelled session with a mistyped set, a session Tomas left, an unanswered invitation and a session planned for next week. `go run . db:seed demo` runs any number of times: it writes its own sessions anew (fixed ids, new dates) and leaves everything else. It fails unless `APP_ENV` is `local` or `testing`, and deploys only run `catalog`. The logged values never depend on the date: they are the shared metrics fixture (`tests/fixtures/metrics/demo-progress.csv`).
+
+Local development: `go run . migrate --seed` runs `catalog`, `database` (sample users with buddies) and `demo`; `go run . migrate:fresh --seed` rebuilds and reseeds (the "db:reset"); `go run . db:seed catalog` refreshes only the catalog.
