@@ -37,6 +37,8 @@ const nonTextPair = (
 
 const CHART_TOKENS = ["chart-1", "chart-2", "chart-3", "chart-4", "chart-5"];
 
+const HEATMAP_TOKENS = ["heatmap-1", "heatmap-2", "heatmap-3", "heatmap-4"];
+
 const AVATAR_TOKENS = [
   "avatar-1",
   "avatar-2",
@@ -77,6 +79,10 @@ export const CONTRAST_PAIRS: ContrastPair[] = [
   ...CHART_TOKENS.flatMap((chartToken) => [
     nonTextPair(chartToken, "background", "chart series"),
     nonTextPair(chartToken, "card", "chart series on cards"),
+  ]),
+  ...HEATMAP_TOKENS.flatMap((heatmapToken) => [
+    nonTextPair(heatmapToken, "background", "training day on the heatmap"),
+    nonTextPair(heatmapToken, "surface", "training day next to an empty one"),
   ]),
   ...AVATAR_TOKENS.map((avatarToken) =>
     textPair("avatar-foreground", avatarToken, "avatar initials"),

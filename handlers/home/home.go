@@ -1,19 +1,25 @@
 // Package home serves Home, the first page after signing in (E07-T07): the
-// active session or Start session, Up next, the last session, the pending rows and, for new
-// users, the onboarding steps.
+// active session or Start session, Up next, the last session, the pending rows
+// and, for new users, the onboarding steps; on desktop also the month's
+// numbers, the activity heatmap and the week agenda (E09-T05).
 package home
 
 import (
 	"context"
 
+	"go.laravel.com/date"
 	"go.laravel.com/inertia"
 	"go.laravel.com/task"
 	"go.laravel.com/web"
 
 	"app/actions"
 	"app/models"
+	"app/support/localization"
 	"app/support/pagehead"
 )
+
+// agendaDayCount: the agenda covers today and the 6 days after it.
+const agendaDayCount = 7
 
 // Show loads Home's sections concurrently, one query each (the active and
 // the next session share one), so the page is as slow as its slowest query and
@@ -23,8 +29,12 @@ func Show(r *web.Request) *web.Response {
 	pagehead.Title(r, "nav.home")
 
 	userID := models.CurrentUser(r).ID
+	timeZone := localization.Location(r)
+	today := date.TodayIn(r, timeZone)
 	var sessions actions.HomeSessions
 	var lastSession *actions.SessionListItem
+	var trainingOverview *actions.TrainingOverview
+	var agenda []actions.SessionListItem
 	var onboarding *actions.OnboardingProgress
 	var pendingSessionInvitationCount, pendingBuddyRequestCount int
 	err := task.Run(r,
@@ -34,6 +44,14 @@ func Show(r *web.Request) *web.Response {
 		},
 		func(ctx context.Context) (err error) {
 			lastSession, err = actions.FindLastCompletedSession(ctx, userID)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			trainingOverview, err = actions.ViewTrainingOverview(ctx, userID, timeZone)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			agenda, err = actions.ListAgenda(ctx, userID, today.In(timeZone), today.AddDays(agendaDayCount).In(timeZone))
 			return err
 		},
 		func(ctx context.Context) (err error) {
@@ -57,6 +75,8 @@ func Show(r *web.Request) *web.Response {
 		"activeSession":                 sessions.Active,
 		"upNextSession":                 sessions.UpNext,
 		"lastSession":                   lastSession,
+		"trainingOverview":              trainingOverview,
+		"agenda":                        agenda,
 		"pendingSessionInvitationCount": pendingSessionInvitationCount,
 		"pendingBuddyRequestCount":      pendingBuddyRequestCount,
 		"onboarding":                    onboarding,

@@ -18,6 +18,31 @@ import (
 	"app/support/pagehead"
 )
 
+// Index is the progress overview (E09-T05): the numbers with the activity
+// heatmap, every logged exercise, and the first page of the sessions behind
+// them; <InfiniteScroll> requests the next pages (only the sessions prop,
+// ?cursor=). The browser reads ?tab= and ?sort= itself: both tabs come with
+// the page, one query each, so switching needs no request.
+func Index(r *web.Request) *web.Response {
+	pagehead.Title(r, "nav.progress")
+
+	userID := models.CurrentUser(r).ID
+	locale := localization.Of(r)
+	timeZone := localization.Location(r)
+
+	return inertia.Render("Progress", inertia.Props{
+		"trainingOverview": inertia.Lazy(func(ctx context.Context) (*actions.TrainingOverview, error) {
+			return actions.ViewTrainingOverview(ctx, userID, timeZone)
+		}),
+		"exercises": inertia.Lazy(func(ctx context.Context) ([]actions.ExerciseOverview, error) {
+			return actions.ListExerciseOverviews(ctx, userID, locale)
+		}),
+		"sessions": inertia.Scroll(func(ctx context.Context) (any, error) {
+			return actions.ListTrainingSessions(ctx, userID, r.Page(actions.SessionHistoryPageSize))
+		}),
+	})
+}
+
 // Exercise is how the reader did at {exercise} over time (E09-T03): every
 // session of theirs with it, whatever ?metric= and ?range= say, because the
 // page switches between those without asking again (a year is a few

@@ -3,6 +3,7 @@ import type {
   BuddyInvite,
 } from "@/features/buddies/buddies.types";
 import type { OnboardingProgress } from "@/features/home/home.types";
+import type { TrainingOverview } from "@/features/progress/progress.types";
 import type { SessionListItem } from "@/features/sessions/sessions.types";
 
 export interface HomePageProps {
@@ -12,6 +13,10 @@ export interface HomePageProps {
   upNextSession: SessionListItem | null;
   /** The latest completed session, as History lists it. */
   lastSession: SessionListItem | null;
+  /** Desktop's numbers and heatmap; `null` while no session counts. */
+  trainingOverview: TrainingOverview | null;
+  /** Desktop's planned sessions and invitations, today and 6 days on. */
+  agenda: readonly SessionListItem[];
   /** Unanswered session invitations; the row is hidden at 0. */
   pendingSessionInvitationCount: number;
   /** Incoming pending buddy requests; the row is hidden at 0. */

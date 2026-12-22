@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils/cn";
 
 import { getExerciseProgressPath } from "../progress-paths";
 import { TopSetChange } from "./top-set-change";
+import { useTopSetText } from "./use-top-set-text";
 
 import type { SummaryExerciseProps } from "../progress.types";
 
@@ -39,7 +40,7 @@ export function SummaryExercise({
 }: SummaryExerciseProps) {
   const translate = useTranslations("progress");
   const translateLogging = useTranslations("logging");
-  const translateCount = useTranslations("counts");
+  const getTopSetText = useTopSetText();
   const format = useFormat();
   const locale = useLocale();
 
@@ -76,12 +77,7 @@ export function SummaryExercise({
         <dt className={LABEL_CLASS_NAME}>{translate("topSet")}</dt>
         <dd className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
           <span className="font-medium tabular-nums">
-            {isBodyweight
-              ? translateCount("reps", { count: topSet.reps })
-              : translateLogging("setValues", {
-                  weight: format.weight(Number(topSet.weightKg)),
-                  reps: topSet.reps,
-                })}
+            {getTopSetText(topSet, isBodyweight)}
           </span>
           {change === null ? (
             <span className="text-sm text-muted-foreground italic">

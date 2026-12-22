@@ -31,12 +31,12 @@ type SessionListItem struct {
 	InvitedCount int `json:"invitedCount"`
 	// InvitedBy is the owner on the user's invitations, else null.
 	InvitedBy *BuddyUser `json:"invitedBy"`
-	// Results are on finished sessions (History, Home's last session), else
-	// null.
+	// Results are on History, Home's last session and the progress
+	// overview's sessions, else null.
 	Results *SessionResults `json:"results"`
 }
 
-// SessionResults is what the user did in a finished session (E09-T02), as
+// SessionResults is what the user did in a session (E09-T02), as
 // its summary's totals count it (SessionTotals).
 type SessionResults struct {
 	// ExerciseCount is how many exercises they logged sets of.
@@ -58,6 +58,18 @@ func ListUpcomingSessions(ctx context.Context, userID int64) ([]SessionListItem,
 			case when session.status = 'active' then session.started_at end desc,
 			session.scheduled_at, session.id`,
 		userID)
+}
+
+// ListAgenda is Home's week agenda (E09-T05): userID's planned sessions and
+// unanswered invitations (InvitedBy) scheduled from from and before to,
+// soonest first.
+func ListAgenda(ctx context.Context, userID int64, from, to time.Time) ([]SessionListItem, error) {
+	return selectSessionListItems(ctx, userID, `
+		`+sessionListSelectSQL+`
+		where own.user_id = ? and own.invite_status in ('accepted', 'invited') and session.status = 'planned'
+			and session.scheduled_at >= ? and session.scheduled_at < ?
+		order by session.scheduled_at, session.id`,
+		userID, from.UTC(), to.UTC())
 }
 
 // ListSessionInvitations is the Invitations tab for userID: the invitations
@@ -90,6 +102,18 @@ func CountPendingSessionInvitations(ctx context.Context, userID int64) (int, err
 // pages: the cursor holds the last row's time and id, so sessions finished
 // while the user scrolls never push a row onto the next page twice.
 func ListSessionHistory(ctx context.Context, userID int64, page pagination.Page) (*pagination.CursorPaginator[SessionListItem], error) {
+	return listSessionPage(ctx, SessionHistorySQL, userID, page)
+}
+
+// ListTrainingSessions is one page of the progress overview's sessions
+// (E09-T05): those ViewTrainingOverview counts, so without cancelled ones and
+// with the active one, in History's order and with its results.
+func ListTrainingSessions(ctx context.Context, userID int64, page pagination.Page) (*pagination.CursorPaginator[SessionListItem], error) {
+	return listSessionPage(ctx, trainingSessionPageSQL, userID, page)
+}
+
+// listSessionPage runs a query of buildSessionPageSQL.
+func listSessionPage(ctx context.Context, query string, userID int64, page pagination.Page) (*pagination.CursorPaginator[SessionListItem], error) {
 	after, hasAfter := readHistoryCursor(page.Cursor)
 	var afterTime *time.Time
 	var afterID *uuid.UUID
@@ -97,7 +121,7 @@ func ListSessionHistory(ctx context.Context, userID int64, page pagination.Page)
 		afterTime, afterID = &after.sortedAt, &after.id
 	}
 
-	items, err := selectSessionListItems(ctx, userID, SessionHistorySQL,
+	items, err := selectSessionListItems(ctx, userID, query,
 		userID, afterTime, afterTime, afterID, page.Size+1, userID, userID, userID)
 	if err != nil {
 		return nil, err
@@ -129,47 +153,55 @@ func FindLastCompletedSession(ctx context.Context, userID int64) (*SessionListIt
 // times, the cursor's time twice and id, the limit, the user three times.
 // Exported only for the load test's EXPLAIN
 // (TestProgressIsFastWithTwoYearsOfData).
-var SessionHistorySQL = buildFinishedSessionsSQL(`
-	session.status in ('completed', 'cancelled')
+var SessionHistorySQL = buildSessionPageSQL("session.status in ('completed', 'cancelled')")
+
+// Bindings: as SessionHistorySQL's.
+var trainingSessionPageSQL = buildSessionPageSQL(startedSessionSQL)
+
+// buildSessionPageSQL reads the page after a cursor of the sessions statusFilter
+// keeps.
+func buildSessionPageSQL(statusFilter string) string {
+	return buildSessionResultsSQL(statusFilter+`
 	and (?::timestamp is null or (coalesce(session.started_at, session.scheduled_at), session.id) < (?::timestamp, ?::uuid))`,
-	"?")
+		"?")
+}
 
-var lastCompletedSessionSQL = buildFinishedSessionsSQL("session.status = 'completed'", "1")
+var lastCompletedSessionSQL = buildSessionResultsSQL("session.status = 'completed'", "1")
 
-// buildFinishedSessionsSQL reads the user's newest finished sessions that
+// buildSessionResultsSQL reads the user's newest sessions that
 // filter keeps (over gym_sessions as session), at most limit, with their
 // SessionResults. The page is picked first; then the metrics are computed
 // once for all of it, over the user's whole history of the exercises in it,
 // as records need. Bindings: the user three times, filter's and limit's, the
 // user three times.
-func buildFinishedSessionsSQL(filter, limit string) string {
+func buildSessionResultsSQL(filter, limit string) string {
 	return `
-	with finished as materialized (
+	with listed as materialized (
 		` + sessionListSelectSQL + `
 		where own.user_id = ? and own.invite_status = 'accepted' and ` + filter + `
 		order by coalesce(session.started_at, session.scheduled_at) desc, session.id desc
 		limit ` + limit + `
 	)
-	select finished.*,
+	select listed.*,
 		(
 			select count(distinct own_set.exercise_id)
 			from session_sets as own_set
-			where own_set.session_id = finished.id and own_set.user_id = ?
+			where own_set.session_id = listed.id and own_set.user_id = ?
 		) as exercise_count,
 		coalesce(record_counts.record_count, 0) as record_count
-	from finished
+	from listed
 	left join (` +
 		buildSessionMetricsSQL(`logged.user_id = ? and logged.exercise_id in (
 			select own_set.exercise_id
-			from finished
-			join session_sets as own_set on own_set.session_id = finished.id and own_set.user_id = ?
+			from listed
+			join session_sets as own_set on own_set.session_id = listed.id and own_set.user_id = ?
 		)`, "session.status <> 'cancelled'") + `
 		select session_id, count(*) as record_count
 		from session_metrics
-		where is_weight_record or is_estimated_one_rep_max_record or is_reps_record
+		where ` + hasRecordSQL + `
 		group by session_id
-	) as record_counts on record_counts.session_id = finished.id
-	order by coalesce(finished.started_at, finished.scheduled_at) desc, finished.id desc`
+	) as record_counts on record_counts.session_id = listed.id
+	order by coalesce(listed.started_at, listed.scheduled_at) desc, listed.id desc`
 }
 
 // sortedAt is the time History orders a session by.
@@ -229,7 +261,7 @@ type sessionListRow struct {
 	OwnerID        int64                `db:"owner_id"`
 	OwnerName      string               `db:"owner_name"`
 	OwnerAvatarURL *string              `db:"owner_avatar_url"`
-	// Only finished sessions' queries select these.
+	// Only buildSessionResultsSQL selects these.
 	ExerciseCount *int `db:"exercise_count"`
 	RecordCount   *int `db:"record_count"`
 }

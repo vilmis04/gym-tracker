@@ -380,12 +380,34 @@ func TestProgressIsFastWithTwoYearsOfData(t *testing.T) {
 		}
 	})
 
+	assertFast(t, "training overview", func(int) {
+		if overview := viewTrainingOverview(t, client, jonas, time.UTC); overview.WeeklyStreak < 100 {
+			t.Fatalf("the streak is %d weeks, want about 104", overview.WeeklyStreak)
+		}
+	})
+	assertFast(t, "exercise overviews", func(int) {
+		exercises, err := actions.ListExerciseOverviews(client.Context(), jonas.ID, "lt")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(exercises) != 12 || len(exercises[0].RecentTopSets.V) != actions.RecentSessionCount {
+			t.Fatalf("%d exercises have an overview, want 12", len(exercises))
+		}
+	})
+	// The epic wants the page in under 1 s with 300 sessions; Jonas has 312.
+	assertFast(t, "the progress overview page", func(int) {
+		client.ActingAs(&jonas).Get("/lt/progress").AssertOK()
+	})
+	assertFast(t, "Home", func(int) { homePage(client, jonas) })
+
 	for _, explained := range []struct {
 		sql      string
 		bindings []any
 	}{
 		{actions.ExerciseProgressSQL, []any{jonas.ID, exerciseIDs[0], jonas.ID, yearAgo, yearAgo, nil, nil, jonas.ID, jonas.ID, jonas.ID}},
 		{actions.SessionSummarySQL, []any{jonas.ID, latest.ID, latest.ID, jonas.ID, latest.ID, latest.ID}},
+		{actions.TrainingSessionsSQL, []any{jonas.ID, jonas.ID}},
+		{actions.ExerciseOverviewsSQL, []any{jonas.ID, actions.RecentSessionCount, "lt"}},
 		{actions.SessionHistorySQL, []any{jonas.ID, jonas.ID, jonas.ID, nil, nil, nil, actions.SessionHistoryPageSize + 1, jonas.ID, jonas.ID, jonas.ID}},
 	} {
 		plan, err := db.Select[string](client.Context(),

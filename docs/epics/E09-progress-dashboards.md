@@ -182,13 +182,31 @@
 **Out of scope:** Body weight / body measurements tracking.
 
 **Acceptance criteria**
-- [ ] Tiles, sparklines and calendar match the underlying data (fixture test).
-- [ ] Page loads in under 1 second for a user with 300 sessions.
-- [ ] Every list item and calendar day with a session navigates to the correct detail view.
-- [ ] Empty state for new users with a link to start a session.
-- [ ] Calendar colors pass contrast against the background in both themes.
+- [x] Tiles, sparklines and calendar match the underlying data (fixture test). — `TestTheOverviewMatchesTheDemoSeed`: half a year of three lifters, against each session's summary (days, volumes, records) and each exercise's progress (top sets), which T01 and T02 check against the logged sets. Months, weeks and streaks with a fixed clock in `training_overview_test.go`.
+- [x] Page loads in under 1 second for a user with 300 sessions. — the whole request for 312 sessions: p95 ≈ 37 ms (`TestProgressIsFastWithTwoYearsOfData`, limit 150 ms). In a local browser with 355 sessions the list showed after 0.11–0.15 s, 0.4 s with an empty cache; no real network or phone was measured.
+- [x] Every list item and calendar day with a session navigates to the correct detail view. — `progress-overview-page.test.tsx`; in the browser every one-session day of the demo user's heatmap answered 200. A day with several sessions lists them.
+- [x] Empty state for new users with a link to start a session. — the same test, and in the browser.
+- [x] Calendar colors pass contrast against the background in both themes. — `npm run check:contrast`: every step ≥ 3:1 on the background and on the empty square (lowest 3.04:1). The empty square itself is quiet on purpose; it says nothing a training day's name or the count doesn't.
 
 **Depends on:** E09-T02, E09-T03
+
+**Done (E09-T05):** the look is in [design-system.md](../design-system.md#progress-overview-e09-t05).
+- **Page** `Progress` at `/{locale}/progress` (`progress.Index`), three queries at once: `trainingOverview` (`ViewTrainingOverview`: the numbers and the heatmap), `exercises` (`ListExerciseOverviews`) and `sessions` (`ListTrainingSessions`, 20 per page). Actions, not RPCs (T01). Both tabs come with the page; `?tab=sessions` and `?sort=most_improved|name` only rewrite the URL. No migration, no JSON endpoint.
+- **Which sessions count:** started ones (active or completed) the user is an accepted participant of, with or without sets. Not planned, cancelled, unanswered or left ones.
+- **Days, weeks, months** are the reader's time zone (its cookie); a session belongs to the day it started. Weeks begin on Monday.
+- **Weekly streak:** weeks in a row up to this one; this week without a session yet doesn't break it.
+- **Records this month** adds up the `recordCount` of this month's sessions, so it equals the "2 PR" on their rows: exercises with a record per session, not sets. Records compare with the whole history, sessions left included.
+- **Heatmap:** this week and the 52 before. A day's step is its volume in quarters of the busiest day shown, so it is the reader's own scale; a day of bodyweight sets, or none, has the lightest step.
+- **Sparkline and trend:** the last 8 sessions' **top weight**, or most reps for an exercise only ever done at 0 kg, as its own page opens on (not e1RM, which sets over 12 reps don't have). The trend is the last of them minus the first. **Most improved** sorts by its percent; one that began at 0 kg has none and comes after those that grew, before those that didn't; a single session is last.
+- **Exercises** are `ListLoggedExercises`' (cancelled sessions left out), so sets of a session the user left still count there, as on the exercise's page.
+- **Desktop Home** has the same numbers and heatmap and the agenda of the next 7 days (`ListAgenda`: planned sessions and invitations). Phones are unchanged. **Last session stays** on every size: it is the only row that says what the last session was. **Up next** hides while the agenda has it.
+- **Browse exercises** is beside the order and in the empty state.
+- **Not verified:** a human design review (Q12: no mock-up); a screen reader beyond names and roles; iOS Safari; load time over a real network.
+
+**Hand-offs from E09-T05:**
+- **E09-T06, list:** every item of `exercises` carries its `tags`, so the filter is client-side like the order: add `tags` to `ProgressOverviewSelection`, `getProgressOverviewPath()` and `parseProgressOverviewSelection()`, and filter before `ExerciseOverviewList`.
+- **E09-T06, calendar:** the volume per day comes from the server without its exercises. Filter by tag in the `results` part of `TrainingSessionsSQL` (after `session_metrics`; the records need every set) through a parameter of `ViewTrainingOverview`; Home passes none. Reading `?tags=` on the server means a changed filter must reload `trainingOverview` (`only`), not just rewrite the URL. Decide whether days without a matching exercise stay marked: today a day without volume has the lightest step.
+- **E09-T06, volume:** there is no volume number (dropped from the headline), so T06 adds one. Sessions, streak and records are not about an exercise: leave them unfiltered and say so.
 
 ### E09-T06 · Filters by tag / muscle group — `S`
 **Why:** Users want to see progress for a muscle group (e.g. legs), not only one exercise at a time.

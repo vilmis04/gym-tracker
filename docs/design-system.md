@@ -59,6 +59,7 @@ The table below is the source the tokens were derived from; the **final values**
 | `--destructive` | Terracotta 400 | Terracotta 400 (softened) |
 | `--ring` | Moss 600 | Sage 300 |
 | `--chart-1..5` | Sage 500, Dusty Blue 300, Mauve 300, Ochre 300, Clay 400 | lighter variants of the same |
+| `--heatmap-1..4` | Sage to Moss, darker with volume (E09-T05) | the same hues, lighter with volume |
 
 ### Final token values (E02-T01)
 
@@ -91,6 +92,10 @@ Defined once in [`resources/css/app.css`](../resources/css/app.css) as complete 
 | `--chart-3` | `hsl(345.7 15.1% 55%)` `#9E7B83` Mauve *adjusted* | `hsl(345.7 15.1% 72.7%)` `#C4AFB4` Mauve 300 | |
 | `--chart-4` | `hsl(40.7 52.5% 42%)` `#A37F33` Ochre *adjusted* | `hsl(40.7 52.5% 68.6%)` `#D9BE85` Ochre 300 | |
 | `--chart-5` | `hsl(30 34.9% 48%)` `#A57A50` Clay *adjusted* | `hsl(30 34.9% 66.3%)` `#C7A98B` Clay 400 | |
+| `--heatmap-1` | `hsl(91 13% 49%)` `#7C8D6D` | `hsl(100.8 12.2% 42%)` `#66785E` | **new** (E09-T05): the activity heatmap, volume in quarters of the busiest day; the empty square is `--surface`. ≥ 3:1 on the background and on `--surface` |
+| `--heatmap-2` | `hsl(93 14% 39.5%)` `#637357` | `hsl(95.6 12.7% 54%)` `#87997B` |  |
+| `--heatmap-3` | `hsl(96.8 15.9% 29.5%)` `#49573F` | `hsl(90 17% 68%)` `#ADBBA0` |  |
+| `--heatmap-4` | `hsl(96.8 18% 18.5%)` `#2D3827` | `hsl(87.9 30% 84%)` `#D7E2CA` | the most volume: darkest in light, lightest in dark |
 | `--qr-background` / `--qr-foreground` (`bg-qr-background`, `fill-qr-foreground`) | Sand 50 / Bark 900 | same as light | **new** (E05-T05): the invite QR code's tile and modules, declared on `:root` only (like `--avatar-*`), so the code stays dark-on-light in the dark theme: many scanners can't read inverted codes. Checked at ≥ 4.5:1 (13.3:1) |
 
 Decisions behind the values:
@@ -484,8 +489,9 @@ From the canvas's "Home" (`Main.dc.html`) and "Home · desktop" (`DesktopHome.dc
 - **Onboarding** (`OnboardingSteps`, until the user has completed a session): a `Card` "Get started" / "Pradėkite" with "Three steps to your first workout together.", then three 52 px link rows: a 32 px numbered circle (`border-border`; a check on `bg-primary-soft` once done, with ", done" / ", atlikta" for screen readers), the step, a muted chevron. "Add a gym buddy" → Buddies with the Add-buddy sheet open (`?add=1`; closing the sheet drops the parameter), "Start your first session" and "Log your first set" → the active session, else the new session form.
 - **Up next** (`UpNextSection`): a muted 14 px medium `h2` "Up next" / "Kita treniruotė" over one Sessions row (`SessionRow`, day column, title, "07:30 · with Rūta"), linking to the session's page.
 - **Last session** / **Paskutinė treniruotė** (`LastSessionSection`, E09-T02): the same heading over the last completed session as History shows it ("5 exercises · with Jonas", "2 PR"), opening its summary.
+- **Desktop only** (from 1024 px, E09-T05; phones are unchanged), between the active card and Up next, once a session has started: the month's **numbers** and the **activity heatmap** (both from the [progress overview](#progress-overview-e09-t05)), and the agenda **Next 7 days** / **Artimiausios 7 dienos** (`WeekAgendaSection`): today and the 6 days after it as Sessions rows, invitations among them ("18:30 · Jonas invited you"); empty: "Nothing planned." with **Plan a session**. The agenda is 280 px wide beside the heatmap from 1280 px, below it at 1024 px. Up next is hidden while the agenda has that session. **Last session** stays: the heatmap leads to its summary too, but doesn't say what was done.
 - **Pending rows** (`PendingLink`, grouped at the bottom, 12 px apart): "2 session invitations" / "2 kvietimai į treniruotę" → Sessions › Invitations, "1 buddy request" → Buddies; each hidden at 0.
-- **Deviations:** the header stays `PageHeader` "Home" (the mock-up's date line and "Hi, Lukas" aren't built); Up next reuses the Sessions row instead of the mock-up's `bg-surface` day tile and opens the session rather than Sessions; one pending row per kind. Desktop month stats, heatmap and week agenda come with E09-T05 (between the active card and Up next).
+- **Deviations:** the header stays `PageHeader` "Home" (the mock-up's date line and "Hi, Lukas" aren't built); Up next reuses the Sessions row instead of the mock-up's `bg-surface` day tile and opens the session rather than Sessions; one pending row per kind.
 - Checked at 390 px (EN light: active, Up next, pending rows; a new user), 360 px (LT dark: the same; a new user) and 1280 px (EN light, LT dark; a new user in EN dark); the onboarding link opened the Add-buddy sheet, Continue the session; no horizontal scroll, no console errors.
 
 ### Session exercises (E08-T02)
@@ -586,6 +592,24 @@ From the canvas's `Progress.dc.html` (phone) and `DesktopProgress.dc.html`. Page
 - **Empty** (`EmptyState`, `ChartLine`), in the chart's place: "Log this exercise again to see progress."; "No sessions with this exercise in this time range." / "Only one session …" with **Show all time**; "Est. 1RM needs a weighted set of 12 reps or fewer in at least two sessions." Never logged: "You haven’t logged this exercise yet. …" with **View exercise**, and no metrics or range.
 - **Deviations:** the title is the detail pages' 18 / 24 px with a back arrow and the avatar menu, not the mock-up's bare 26 / 30 px name. The mock-up has no axis text, no range control on phones, round ochre dots for records, records on Volume and Total reps, and the key under the metrics. The desktop pills are 44 px, not 40.
 - Checked at 360 px (LT light, EN dark), 390 px (EN light, LT dark) and 1280 px (EN light, LT dark): weighted, bodyweight and mixed exercises, every range, the tooltip and presses by touch and mouse, the switcher, Show more by keyboard, Back, reload; no horizontal scroll, no console errors.
+
+### Progress overview (E09-T05)
+
+Not on the canvas (Q12): built from desktop Home's numbers and heatmap (`DesktopHome.dc.html`), the Sessions rows and the exercise progress page's pills. Page `Progress` at `/{locale}/progress`; components in `features/progress/components/`.
+
+- **Numbers** (`TrainingNumbers`, also on desktop Home): Sessions this month, Weekly streak / Be pertraukos ("6 weeks" / "6 savaitės") and Records this month: 14 px muted labels over semibold proportional figures, 24 px in three columns on phones (the word "weeks" 14 px), 30 px in a row from 1024 px. No cards.
+- **Tabs** By exercise / Pagal pratimą and By session / Pagal treniruotę, in the URL (`?tab=sessions`) as on Sessions.
+- **By exercise:** a row with the order as a pill menu (`ExerciseSortMenu`: Last done, Most improved, Name; `?sort=`; three segments don't fit 360 px in Lithuanian) and the pill link **Browse exercises** at its end. Then a plain list with dividers (`ExerciseOverviewList`), each row one link to the exercise's progress: name and machine, "82.5 kg × 8 December 18", the sparkline and the trend; four columns from 1024 px.
+- **Sparkline:** 72 × 32 px SVG, a 2 px `--chart-1` line ending in an 8 px dot, evenly spaced sessions, the lowest and highest value at the edges. Hidden from screen readers.
+- **Trend** (`ExerciseTrend`): 16 px arrow and percent, "↑ +14%" `text-primary`, "↓ -3%" `text-destructive`, "= Same" muted; "Up +14% over the last 8 sessions" for screen readers. Nothing after one session.
+- **By session:** the heatmap, then the sessions as on History (20 at a time).
+- **Activity heatmap** (`ActivityHeatmap`, also on desktop Home): a column per week from Monday, 53 weeks, the current one ending today. A square's radius is a quarter of its side. Empty days are `bg-surface`; training days `--heatmap-1..4`. Month names above the week with the 1st, weekday names every other row. Below: "71 training days" and the key "No session ▢ Less volume ▪▪▪▪ More".
+  - Phones and tablets: 20 px squares, 4 px apart, each taking the gap too, so 24 px to tap; the weeks scroll sideways inside the heatmap, starting at today, and the weekday names stay. From 1024 px the weeks share the width.
+  - **Pressing** a training day opens its session's summary (the session page while it is active). A day with several opens a popover with their titles and times.
+  - **Never color alone:** each training day is named "December 17, 2026, 1 session, 4,250 kg volume"; the same shows in a tooltip for the mouse (empty days too) and the keyboard's focus.
+  - **Keyboard:** one Tab stop, first the latest training day; ← ↑ the previous training day, → ↓ the next, Home and End the first and last.
+- **Empty** (`EmptyState`, `ChartLine`), without numbers or tabs: "Your progress will appear here once you start training." with **Start session** and **Browse exercises**. With sessions but no sets, By exercise says "Log sets in a session to see each exercise’s progress here."
+- Checked at 360 px (LT light, EN dark), 390 px (EN light, LT dark), 1024 px (LT light) and 1280 px (EN light, LT dark): both tabs, the orders, tooltip, popover, keyboard, Back, a new user; no horizontal scroll, no console errors.
 
 ## Iconography
 

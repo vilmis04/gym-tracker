@@ -226,11 +226,7 @@ func sessionTitle(r *web.Request, session models.GymSession) string {
 		return *session.Title
 	}
 
-	location, err := time.LoadLocation(localization.TimeZone(r))
-	if err != nil {
-		location = time.UTC
-	}
-	weekday := session.ScheduledAt.In(location).Weekday().String()
+	weekday := session.ScheduledAt.In(localization.Location(r)).Weekday().String()
 
 	return localization.Translate(r, "sessions.defaultTitle"+weekday)
 }

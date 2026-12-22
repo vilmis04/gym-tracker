@@ -1,5 +1,10 @@
 import type { ExerciseSummary } from "@/features/exercises/exercises.types";
-import type { SessionDetails } from "@/features/sessions/sessions.types";
+import type {
+  ActiveSession,
+  SessionDetails,
+  SessionHistoryPage,
+  SessionStatus,
+} from "@/features/sessions/sessions.types";
 import type {
   MetricSet,
   PersonalRecordKind,
@@ -122,15 +127,19 @@ export interface ProgressPoint {
   isRecord: boolean;
 }
 
-export interface ProgressChange {
+/** How a value changed from an earlier one. */
+export interface ValueChange {
+  /** Signed. */
+  difference: number;
+  /** `difference` as a share of the earlier value; `null` when that is 0. */
+  ratio: number | null;
+}
+
+export interface ProgressChange extends ValueChange {
   from: number;
   to: number;
   /** When the first of the points was, in epoch milliseconds. */
   since: number;
-  /** Signed. */
-  difference: number;
-  /** `difference` as a share of `from`; `null` when that is 0. */
-  ratio: number | null;
 }
 
 export interface ExerciseProgress {
@@ -205,4 +214,137 @@ export interface ProgressHistoryProps {
 export interface ProgressHistoryRowProps {
   attempt: ExerciseAttempt;
   metric: ProgressMetric;
+}
+
+/** Training at a glance (actions.TrainingOverview in Go, E09-T05). */
+export interface TrainingOverview {
+  sessionsThisMonth: number;
+  /** Weeks in a row with a session. */
+  weeklyStreak: number;
+  recordsThisMonth: number;
+  calendar: ActivityCalendar;
+}
+
+/** The last 12 months in whole weeks. Days are "2026-12-17". */
+export interface ActivityCalendar {
+  /** A Monday. */
+  firstDay: string;
+  today: string;
+  /** Only those with a session, oldest first. */
+  days: readonly ActivityDay[];
+}
+
+export interface ActivityDay {
+  date: string;
+  volumeKg: string;
+  /** At least one. */
+  sessions: readonly ActivitySession[];
+}
+
+export interface ActivitySession extends ActiveSession {
+  status: SessionStatus;
+  startedAt: string | null;
+}
+
+/** How much a day's volume is: 0 = no session, 4 = the most. */
+export type ActivityLevel = 0 | 1 | 2 | 3 | 4;
+
+/** A square of the heatmap. */
+export interface HeatmapDay {
+  date: string;
+  /** `null` without a session. */
+  activity: ActivityDay | null;
+  level: ActivityLevel;
+}
+
+/** A column of the heatmap, from Monday; the current week ends today. */
+export interface HeatmapWeek {
+  /** Its Monday. */
+  date: string;
+  /** Whether the month's name stands above it. */
+  isMonthStart: boolean;
+  days: readonly HeatmapDay[];
+}
+
+export interface TrainingNumbersProps {
+  overview: TrainingOverview;
+}
+
+export interface ActivityHeatmapProps {
+  calendar: ActivityCalendar;
+}
+
+export interface HeatmapWeeksProps {
+  weeks: readonly HeatmapWeek[];
+  /** The training day the Tab key stops at. */
+  tabStop: string | undefined;
+}
+
+export interface HeatmapDayMarkProps {
+  day: HeatmapDay;
+  isTabStop: boolean;
+}
+
+/** The square the tooltip describes. */
+export interface HeatmapTooltip {
+  day: HeatmapDay;
+  /** Where the square's top center is in the heatmap, in pixels. */
+  left: number;
+  top: number;
+}
+
+/** A logged exercise on the overview (actions.ExerciseOverview in Go). */
+export interface ExerciseOverview extends ExerciseSummary {
+  lastDoneAt: string;
+  /** Only ever done at 0 kg: measured in reps. */
+  isBodyweight: boolean;
+  /** Of the last 8 sessions at most, oldest first; at least one. */
+  recentTopSets: readonly MetricSet[];
+}
+
+export type ProgressOverviewTab = "exercises" | "sessions";
+
+export type ExerciseSort = "last_done" | "most_improved" | "name";
+
+/** What the overview's URL says. */
+export interface ProgressOverviewSelection {
+  tab: ProgressOverviewTab;
+  sort: ExerciseSort;
+}
+
+export interface ProgressOverviewPageProps {
+  /** `null` while no session counts. */
+  trainingOverview: TrainingOverview | null;
+  /** Every exercise the reader has logged, the last done first. */
+  exercises: readonly ExerciseOverview[];
+  /** The sessions the overview counts, newest first, 20 per page. */
+  sessions: SessionHistoryPage;
+}
+
+export interface ExerciseSortMenuProps {
+  sort: ExerciseSort;
+  onSelect: (sort: ExerciseSort) => void;
+}
+
+export interface ExerciseOverviewListProps {
+  exercises: readonly ExerciseOverview[];
+  sort: ExerciseSort;
+}
+
+export interface ExerciseOverviewRowProps {
+  exercise: ExerciseOverview;
+}
+
+export interface ExerciseTrendProps {
+  /** `null` after a single session. */
+  trend: ValueChange | null;
+  /** How many sessions it covers. */
+  sessionCount: number;
+  isBodyweight: boolean;
+}
+
+export interface SparklineProps {
+  /** Evenly spaced, oldest first; at least one. */
+  values: readonly number[];
+  className?: string;
 }

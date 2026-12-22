@@ -17,8 +17,14 @@ import type { SessionHistoryListProps } from "../sessions.types";
  * <InfiniteScroll>), and **Load more** does the same for keyboard and
  * screen reader users. Pages are keyset pages (?cursor=), so a session
  * finished meanwhile never repeats a row; the URL keeps only the tab.
+ *
+ * The progress overview lists its sessions with it too (E09-T05): `pageProp`
+ * names the page prop the sessions come in.
  */
-export function SessionHistoryList({ sessions }: SessionHistoryListProps) {
+export function SessionHistoryList({
+  sessions,
+  pageProp = "history",
+}: SessionHistoryListProps) {
   const translate = useTranslations("sessions");
   const locale = useLocale();
 
@@ -41,7 +47,7 @@ export function SessionHistoryList({ sessions }: SessionHistoryListProps) {
         />
       )}
       <InfiniteScroll
-        data="history"
+        data={pageProp}
         as="ul"
         buffer={NEXT_PAGE_BUFFER_PX}
         preserveUrl
