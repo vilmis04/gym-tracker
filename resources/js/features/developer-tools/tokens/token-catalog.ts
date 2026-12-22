@@ -51,6 +51,11 @@ export const COLOR_GROUPS: ColorGroup[] = [
         usage: "Main action, active nav item",
       },
       {
+        token: "primary-hover",
+        className: "bg-primary-hover text-primary-foreground",
+        usage: "Primary button under the pointer",
+      },
+      {
         token: "primary-soft",
         className: "bg-primary-soft text-primary",
         usage: "Active session card, selected chips",
@@ -84,6 +89,11 @@ export const COLOR_GROUPS: ColorGroup[] = [
         token: "destructive",
         className: "bg-destructive text-destructive-foreground",
         usage: "Delete, errors",
+      },
+      {
+        token: "destructive-hover",
+        className: "bg-destructive-hover text-destructive-foreground",
+        usage: "Delete button under the pointer",
       },
     ],
   },

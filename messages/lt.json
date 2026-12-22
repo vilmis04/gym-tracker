@@ -518,8 +518,7 @@
     "inviteInvalidTitle": "Nuoroda nebegalioja",
     "inviteInvalidDescription": "Ši kvietimo nuoroda pakeista arba neegzistuoja. Paprašykite draugo naujos arba raskite jį pagal el. paštą ar vardą.",
     "inviteOwnTitle": "Tai jūsų nuoroda",
-    "inviteOwnDescription": "Pasidalinkite ja su draugais: atidarę ją, jie galės pakviesti jus tapti treniruočių draugais.",
-    "startSessionWith": "Pradėti treniruotę: {name}"
+    "inviteOwnDescription": "Pasidalinkite ja su draugais: atidarę ją, jie galės pakviesti jus tapti treniruočių draugais."
   },
   "settings": {
     "accountTitle": "Paskyra",

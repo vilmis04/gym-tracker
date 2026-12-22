@@ -177,7 +177,10 @@ export function PopoverDemo() {
           Filter
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="flex flex-col gap-3">
+      <PopoverContent
+        aria-label="Filter sessions"
+        className="flex flex-col gap-3"
+      >
         <p className="text-sm font-medium">Filter sessions</p>
         <FormField label="Exercise" help="Only sessions with this exercise.">
           <Input placeholder="e.g. Squat" />

@@ -258,7 +258,10 @@ export function SessionExerciseList({
         {announcement}
       </p>
       {canEdit && !isDesktop && (
-        <div className="fixed inset-x-0 bottom-(--bottom-nav-inset) z-30 border-t border-border bg-background pt-3 pr-[max(1.25rem,env(safe-area-inset-right,0px))] pb-4.5 pl-[max(1.25rem,env(safe-area-inset-left,0px))]">
+        <div
+          data-bottom-bar=""
+          className="fixed inset-x-0 bottom-(--bottom-nav-inset) z-30 border-t border-border bg-background pt-3 pr-[max(1.25rem,env(safe-area-inset-right,0px))] pb-4.5 pl-[max(1.25rem,env(safe-area-inset-left,0px))]"
+        >
           {addExerciseControl}
         </div>
       )}

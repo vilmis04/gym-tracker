@@ -250,9 +250,9 @@ const searchInPicker = async (page: Page, query: string) => {
 
 const addExercise = async (page: Page, exerciseName: string) => {
   await searchInPicker(page, exerciseName);
-  // The machine follows the name: "Lat pulldown , Lat pulldown machine".
+  // The machine follows the name: "Lat pulldown, Lat pulldown machine".
   await page
-    .getByRole("option", { name: new RegExp(`^${exerciseName} *(,|$)`) })
+    .getByRole("option", { name: new RegExp(`^${exerciseName}(,|$)`) })
     .click();
   await expect(getExerciseButton(page, exerciseName)).toBeVisible();
 };

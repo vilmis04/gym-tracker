@@ -233,7 +233,7 @@ describe("SessionSummaryPage", () => {
 
     expect(
       within(bench).getByRole("heading", {
-        name: "Bench press, Personal record.",
+        name: /^Bench press, ?Personal record\.$/,
       }),
     ).toBeVisible();
     expect(
@@ -249,7 +249,7 @@ describe("SessionSummaryPage", () => {
     expect(getValue(bench, "Note")).toHaveTextContent("Seat 4");
     expect(
       within(bench).getByRole("link", {
-        name: "December 8, Open that session",
+        name: /^December 8, ?Open that session$/,
       }),
     ).toHaveAttribute("href", `/en/sessions/${PREVIOUS.sessionId}`);
   });

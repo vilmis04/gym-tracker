@@ -8,6 +8,10 @@ import type { AvatarProps, AvatarSize } from "./avatar.types";
  * Round avatar (E02-T03): the profile picture, or the initials on one of the
  * five pastel fills (`--avatar-1..5`, the same in both themes), picked from
  * the name so a person keeps their color everywhere.
+ *
+ * The initials are drawn by CSS: they stand in for a picture and aren't
+ * text, so they never count as a control's visible label (WCAG 2.5.3) and a
+ * page translator leaves them alone.
  */
 export function Avatar({
   name,
@@ -35,13 +39,12 @@ export function Avatar({
         />
       )}
       <AvatarPrimitive.Fallback
+        data-initials={getInitials(name)}
         className={cn(
-          "flex size-full items-center justify-center font-semibold text-avatar-foreground",
+          "flex size-full items-center justify-center font-semibold text-avatar-foreground before:content-[attr(data-initials)]",
           getAvatarFillClassName(name),
         )}
-      >
-        {getInitials(name)}
-      </AvatarPrimitive.Fallback>
+      />
     </AvatarPrimitive.Root>
   );
 }

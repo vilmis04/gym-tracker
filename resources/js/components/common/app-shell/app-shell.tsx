@@ -5,6 +5,7 @@ import { FOCUS_RING_CLASS_NAME } from "@/components/ui/focus-ring";
 import { cn } from "@/lib/utils/cn";
 
 import { BottomNav, SidebarNav } from "./main-nav";
+import { MAIN_CONTENT_ID } from "../page/main-content-id";
 
 /**
  * The signed-in app's frame (E02-T06). Below 1024 px: the page and a fixed
@@ -46,5 +47,3 @@ export function AppShell({ children }: { children: ReactNode }) {
     </div>
   );
 }
-
-const MAIN_CONTENT_ID = "main-content";

@@ -4,6 +4,7 @@ import { useTranslations } from "use-intl";
 
 import { Combobox } from "@/components/ui/combobox/combobox";
 import { FOCUS_RING_CLASS_NAME } from "@/components/ui/focus-ring";
+import { SpokenComma } from "@/components/ui/spoken-comma";
 import type { ExerciseSummary } from "@/features/exercises/exercises.types";
 import { cn } from "@/lib/utils/cn";
 import { normalizeSearchText } from "@/lib/utils/normalize-search-text";
@@ -43,12 +44,12 @@ export function ExerciseSwitcher({
       getLabel={getExerciseName}
       renderItem={({ machineName }, { highlightedLabel }) => (
         <div className="flex min-w-0 flex-col gap-0.5 break-words">
-          {highlightedLabel}
+          <span>
+            {highlightedLabel}
+            {machineName !== null && <SpokenComma />}
+          </span>
           {machineName !== null && (
-            <span className="text-sm text-muted-foreground">
-              <span className="sr-only">, </span>
-              {machineName}
-            </span>
+            <span className="text-sm text-muted-foreground">{machineName}</span>
           )}
         </div>
       )}
@@ -68,8 +69,11 @@ export function ExerciseSwitcher({
             FOCUS_RING_CLASS_NAME,
           )}
         >
-          <span className="min-w-0 break-words">{exercise.displayName}</span>
-          <span className="sr-only">{`, ${translate("changeExercise")}`}</span>
+          <span className="min-w-0 break-words">
+            {exercise.displayName}
+            <SpokenComma />
+          </span>
+          <span className="sr-only">{translate("changeExercise")}</span>
           <ChevronDown
             aria-hidden="true"
             size={20}

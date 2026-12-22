@@ -41,9 +41,13 @@ describe("Avatar", () => {
   it("is an image named after the person, showing the initials", () => {
     renderWithIntl(<Avatar name="Rūta Žemaitė" />, { locale: "en" });
 
-    expect(screen.getByRole("img", { name: "Rūta Žemaitė" })).toHaveTextContent(
+    // Drawn by CSS: a picture, not text.
+    const avatar = screen.getByRole("img", { name: "Rūta Žemaitė" });
+    expect(avatar.querySelector("[data-initials]")).toHaveAttribute(
+      "data-initials",
       "RŽ",
     );
+    expect(avatar).toHaveTextContent("");
   });
 
   it("is hidden from screen readers when decorative", () => {

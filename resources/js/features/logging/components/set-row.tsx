@@ -41,7 +41,7 @@ export function SetRow({
   const [editDraft, setEditDraft] = useState<SetDraft | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const valuesButtonRef = useRef<HTMLButtonElement>(null);
-  // Where focus goes once the edit closes: back to the values.
+  // Once the edit closes, or Retry goes away, focus goes to the values.
   const shouldFocusValuesRef = useRef(false);
   const isEditing = editDraft !== null;
 
@@ -59,9 +59,6 @@ export function SetRow({
       form.addEventListener("keydown", cancelOnEscape);
       return () => form.removeEventListener("keydown", cancelOnEscape);
     }
-    if (!shouldFocusValuesRef.current) return;
-    shouldFocusValuesRef.current = false;
-    valuesButtonRef.current?.focus();
   }, [isEditing]);
 
   const values = translate("setValues", {
@@ -72,6 +69,11 @@ export function SetRow({
   const isSaving =
     set.status === "saving" || (set.isNew && set.status === "saved");
   const isFailed = set.status === "failed";
+  useEffect(() => {
+    if (isEditing || isFailed || !shouldFocusValuesRef.current) return;
+    shouldFocusValuesRef.current = false;
+    valuesButtonRef.current?.focus();
+  }, [isEditing, isFailed]);
   const isPersonalRecord = set.personalRecord !== null;
   // A new set that failed was never logged: Retry or discard it. One being
   // saved waits (its button stays, so focus isn't lost).
@@ -98,7 +100,7 @@ export function SetRow({
           ref={formRef}
           onSubmit={save}
           aria-label={translate("editSet", { number: set.setNumber, values })}
-          className="flex scroll-mb-[calc(var(--bottom-nav-inset)+6rem)] flex-col gap-3 lg:scroll-mb-6"
+          className="flex flex-col gap-3"
         >
           <SetStepperFields
             draft={editDraft}
@@ -187,7 +189,10 @@ export function SetRow({
               size="sm"
               className="-my-1 px-2 text-foreground"
               aria-label={translate("retrySet", { number: set.setNumber })}
-              onClick={onRetry}
+              onClick={() => {
+                shouldFocusValuesRef.current = true;
+                onRetry();
+              }}
             >
               {translate("retry")}
             </Button>

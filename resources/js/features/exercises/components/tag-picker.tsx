@@ -4,6 +4,7 @@ import { useTranslations } from "use-intl";
 
 import { Combobox } from "@/components/ui/combobox/combobox";
 import { FOCUS_RING_CLASS_NAME } from "@/components/ui/focus-ring";
+import { SpokenComma } from "@/components/ui/spoken-comma";
 import { isKnownTagSlug } from "@/lib/tags/tag-slug";
 import { cn } from "@/lib/utils/cn";
 import { normalizeSearchText } from "@/lib/utils/normalize-search-text";
@@ -57,9 +58,11 @@ export function TagPicker({ options, selectedSlugs, onAdd }: TagPickerProps) {
       getLabel={getTagLabel}
       renderItem={(option, { highlightedLabel }) => (
         <div className="flex flex-col gap-0.5">
-          {highlightedLabel}
+          <span>
+            {highlightedLabel}
+            <SpokenComma />
+          </span>
           <span className="text-sm text-muted-foreground">
-            <span className="sr-only">, </span>
             {translate(TAG_CATEGORY_MESSAGE_KEYS[option.category])}
           </span>
         </div>

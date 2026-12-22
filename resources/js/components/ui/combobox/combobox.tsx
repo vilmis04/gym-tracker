@@ -3,6 +3,7 @@ import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 
 import { cn } from "@/lib/utils/cn";
+import { focusNeighborItem } from "@/lib/utils/focus-neighbor-item";
 import { normalizeSearchText } from "@/lib/utils/normalize-search-text";
 
 import { Chip } from "../chip";
@@ -132,16 +133,11 @@ export function Combobox<T>({
 
   const removeItem = (index: number) => {
     if (!multiple) return;
-    // The removed chip's button unmounts: move focus to the next chip, else
-    // the previous one, else the trigger, before it goes.
-    const removeButtons = Array.from(
-      chipListRef.current?.querySelectorAll("button") ?? [],
-    );
-    const nextFocus =
-      removeButtons[index + 1] ??
-      removeButtons[index - 1] ??
-      triggerRef.current;
-    nextFocus?.focus();
+    focusNeighborItem({
+      list: chipListRef.current,
+      index,
+      fallback: triggerRef.current,
+    });
     onChange(value.filter((_selectedItem, i) => i !== index));
   };
 
@@ -251,6 +247,7 @@ export function Combobox<T>({
       <Popover open={isOpen} onOpenChange={changeOpen}>
         {multiple ? <PopoverAnchor asChild>{field}</PopoverAnchor> : field}
         <PopoverContent
+          aria-label={label}
           align="start"
           onCloseAutoFocus={onCloseAutoFocus}
           className={cn(

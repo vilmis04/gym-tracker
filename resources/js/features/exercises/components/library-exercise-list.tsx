@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "use-intl";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FOCUS_RING_CLASS_NAME } from "@/components/ui/focus-ring";
+import { SpokenComma } from "@/components/ui/spoken-comma";
 import { cn } from "@/lib/utils/cn";
 
 import { getExercisePath } from "../library-url";
@@ -104,16 +105,18 @@ const LibraryExerciseRow = ({ exercise }: LibraryExerciseRowProps) => {
         <span className="flex min-w-0 flex-1 flex-col gap-0.5 break-words">
           <span className="text-base font-medium text-foreground">
             {exercise.displayName}
+            {(exercise.machineName !== null || exercise.tags.length > 0) && (
+              <SpokenComma />
+            )}
           </span>
           {exercise.machineName !== null && (
             <span className="text-sm text-muted-foreground">
-              <span className="sr-only">, </span>
               {exercise.machineName}
+              {exercise.tags.length > 0 && <SpokenComma />}
             </span>
           )}
           {exercise.tags.length > 0 && (
             <span className="truncate text-sm text-muted-foreground">
-              <span className="sr-only">, </span>
               {exercise.tags.map(({ label }) => label).join(" · ")}
             </span>
           )}

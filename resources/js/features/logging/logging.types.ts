@@ -473,6 +473,8 @@ export interface ParticipantNoteProps {
   noteLog: NoteLog;
   /** `column`: on a desktop column's `bg-surface`. */
   layout: "card" | "column";
+  /** The field closed and left no note that could take its focus. */
+  onClosedWithoutNote: () => void;
 }
 
 export interface NoteEditorProps {

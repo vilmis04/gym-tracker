@@ -197,6 +197,19 @@ describe("Notes", () => {
     expect(field).toHaveAccessibleDescription("Saved");
   });
 
+  it("moves focus to the note, or to Add set without one, when the field closes", async () => {
+    const { user } = renderNotes();
+    const emptyField = await openNoteField(user);
+    await waitFor(() => expect(emptyField).toHaveFocus());
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: /^Add set/ })).toHaveFocus();
+
+    const field = await openNoteField(user);
+    await user.type(field, "Seat 4");
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: /Seat 4/ })).toHaveFocus();
+  });
+
   it("saves at once when the field loses focus, and once only", async () => {
     const { user } = renderNotes();
     const field = await openNoteField(user);

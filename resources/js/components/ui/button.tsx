@@ -80,13 +80,13 @@ const BASE_CLASS_NAME = cn(
 
 const VARIANT_CLASS_NAMES: Record<ButtonVariant, string> = {
   primary:
-    "bg-primary font-semibold text-primary-foreground hover:bg-primary/90",
+    "bg-primary font-semibold text-primary-foreground hover:bg-primary-hover",
   // The border is the only boundary of the control, so it uses `--input` (3:1).
   secondary:
     "border border-input bg-transparent font-medium text-foreground hover:bg-secondary",
   ghost: "bg-transparent font-medium text-foreground hover:bg-accent",
   destructive:
-    "bg-destructive font-semibold text-destructive-foreground hover:bg-destructive/90",
+    "bg-destructive font-semibold text-destructive-foreground hover:bg-destructive-hover",
 };
 
 const SIZE_CLASS_NAMES: Record<ButtonSize, string> = {

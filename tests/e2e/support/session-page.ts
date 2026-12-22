@@ -34,6 +34,12 @@ export const showParticipant = async (page: Page, participantName: string) => {
   if (await chip.isVisible()) await chip.click();
 };
 
+/** Picks an item of the header's ⋯ menu. */
+export const openSessionAction = async (page: Page, action: string) => {
+  await page.getByRole("button", { name: "Session actions" }).click();
+  await page.getByRole("menuitem", { name: action }).click();
+};
+
 export const getAddSetForm = (page: Page, participantName: string): Locator =>
   page.getByRole("form", { name: `Add set for ${participantName}` });
 

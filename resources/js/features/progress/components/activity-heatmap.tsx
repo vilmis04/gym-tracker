@@ -120,8 +120,9 @@ export function ActivityHeatmap({
           ref={scrollToToday}
           onScroll={hideTooltip}
           // The padding leaves room for the focus ring, which the scroll
-          // container would cut off.
-          className="-m-1 overflow-x-auto p-1 lg:overflow-visible"
+          // container would cut off, and a focused day scrolls clear of the
+          // weekday names.
+          className="-m-1 scroll-pl-10 overflow-x-auto p-1 lg:overflow-visible"
         >
           <div
             role="toolbar"
