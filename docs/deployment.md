@@ -155,6 +155,12 @@ The containers are stateless; the database is not rolled back.
 2. Or from a machine with the token: `DEPLOY_SHA=<good sha> COOLIFY_URL=… COOLIFY_API_TOKEN=… COOLIFY_APP_UUID=… sh scripts/coolify-deploy.sh`.
 3. Check `/api/health` shows the old SHA, then fix forward in a PR.
 
+## Service worker
+
+Browsers keep `/service-worker.js` installed between visits. A deploy or a rollback needs no extra step: each build registers its own worker. If a CDN is ever put in front of the app, it must respect `no-cache` on `/service-worker.js` and `*.webmanifest`.
+
+To retire the worker, don't just delete the file: remove `registerServiceWorker` from `RootLayout` and deploy a `/service-worker.js` that deletes its caches and calls `self.registration.unregister()`. Keep it for some months.
+
 ## Database backups
 
 Coolify → resource → service `db` is a plain container, so back it up from the server:

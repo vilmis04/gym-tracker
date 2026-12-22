@@ -42,6 +42,7 @@ tests/
                        account_deletion_test.go (E10-T05: no row of any table mentions a deleted user; sessions passed on; others' history unchanged; sign-out; retention),
                        account_export_test.go (what the download holds, and nothing of others),
                        privacy_test.go (the policy in both languages, its contact from the environment),
+                       web_app_test.go (E10-T06: manifest per language, the worker's headers, when the install hint is due, claimed once),
                        access_control_test.go (E10-T04: every route needs sign-in unless listed as public; every endpoint with an id tried with someone else's),
                        rate_limits_test.go (routes/throttles.go: the minute and daily limits, per user, sign-in per address),
                        security_headers_test.go (Content-Security-Policy and the other headers on pages, errors, files and redirects),
@@ -52,6 +53,7 @@ tests/
                        shared-workout.e2e.ts (two members through the UI: buddies, a session, logging for each other, summary, a second session with a PR, progress),
                        session-sync.e2e.ts (live sync between two phones, flight mode, an outsider refused; E08-T07),
                        account.e2e.ts (the export's download, then an account deleted while a buddy has the session open; E10-T05),
+                       web-app.e2e.ts (manifest and icons, browser color, what the service worker keeps, a deploy, the install hint; E10-T06),
                        pages-smoke.e2e.ts (every key page in lt + dark and en + light),
                        support/ (the `signInMember` fixture, actions to arrange data, the session page's controls, the list of key pages)
   helpers/             Vitest helpers: renderWithIntl(), stubInertiaPage() / createPage(), createTestUser(), createFakeEcho(), createExerciseAttempt()
@@ -123,6 +125,7 @@ Writing one:
 - Wrap each part in a `test.step` that says what a user does: it is what a failure shows.
 - No retries and no fixed waits: wait for something the user sees. Two members' pages are in sync only once both show the other one under "Here now" (`expectHereNow`); a change made before that is missed.
 - Phones and desktop differ on the session page: `support/session-page.ts` hides that (`openExercise`, `showParticipant`, `addSet`).
+- Service workers are blocked (`playwright.config.ts`), because Playwright's request routing doesn't see what a worker answers. Only `web-app.e2e.ts` allows them.
 - A new page goes in `support/key-pages.ts`, so the smoke test opens it in both languages and themes and axe scans it. A new dialog, menu or picker gets an `expectAccessible(page, "what is open")` in `accessibility.e2e.ts`; what axe can't see (keyboard, zoom, motion) is in `accessibility-use.e2e.ts` ([docs/accessibility.md](../docs/accessibility.md)).
 
 ## Writing tests

@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"net/http"
 	"net/url"
 	"strings"
 	"time"
@@ -48,7 +49,7 @@ func Options() laravel.Options {
 			// Coolify's proxy (Traefik) terminates TLS in front of the app.
 			m.Proxies = []string{"*"}
 			m.Global.Prepend(security.Headers{})
-			m.Global.Append(builtAssets{})
+			m.Global.Append(publicFiles{})
 			// The browser writes its time zone for server-rendered dates.
 			m.Replace(middleware.EncryptCookies{Except: []string{localization.TimeZoneCookieName}})
 
@@ -123,17 +124,31 @@ func renderTooManyRequests(r *web.Request, err error) *web.Response {
 	return result.Fail(result.TooManyRequests)
 }
 
-// builtAssets lets browsers keep Vite's files for good: their names carry a
-// hash of their content, so a new version has a new name. The framework
-// serves public/ without cache headers.
-type builtAssets struct{}
+// publicFiles adds the headers the framework's serving of public/ leaves out.
+//
+// Vite's files are kept for good: their names carry a hash of their content,
+// so a new version has a new name. The service worker and the manifests keep
+// their names, so browsers must ask every time: a worker kept after a deploy
+// would hold on to the old version.
+type publicFiles struct{}
 
-func (builtAssets) Handle(r *web.Request, next web.Next) *web.Response {
-	if !strings.HasPrefix(r.URL.Path, "/build/assets/") {
-		return next(r)
+func (publicFiles) Handle(r *web.Request, next web.Next) *web.Response {
+	path := r.URL.Path
+	if strings.HasPrefix(path, "/build/assets/") {
+		return middleware.CacheHeaders{Public: true, MaxAge: 365 * 24 * time.Hour, Immutable: true}.Handle(r, next)
 	}
 
-	return middleware.CacheHeaders{Public: true, MaxAge: 365 * 24 * time.Hour, Immutable: true}.Handle(r, next)
+	response := next(r)
+	isManifest := strings.HasSuffix(path, ".webmanifest")
+	if response.Status == http.StatusOK && (isManifest || path == "/service-worker.js") {
+		response.Header.Set("Cache-Control", "no-cache")
+		if isManifest {
+			// Not among the types Go knows, nor in the image's.
+			response.Header.Set("Content-Type", "application/manifest+json")
+		}
+	}
+
+	return response
 }
 
 // documentLanguage sets <html lang> of the full page loads; Inertia visits
@@ -158,7 +173,10 @@ type sharedUser struct {
 
 func share(r *web.Request) (inertia.Props, error) {
 	locale := localization.Of(r)
-	head.Merge(r, head.Head{Description: localization.Translate(r, "common.metaDescription")})
+	head.Merge(r, head.Head{
+		Description: localization.Translate(r, "common.metaDescription"),
+		Manifest:    "/app-" + locale + ".webmanifest",
+	})
 
 	app := services.From(r)
 	var user *sharedUser

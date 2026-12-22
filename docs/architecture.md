@@ -54,6 +54,14 @@
 
 6. **Deleting the account** (E10-T05, `DeleteAccount`): one transaction that locks the user's sessions, then the user, so nothing can be added meanwhile. Owned sessions go to the participant who joined first; the triggers accept a new owner only while `app.deleting_user_id` names the old one. It signs out every browser. The rules: [privacy.md](privacy.md#deleting-an-account).
 
+## Installed app
+
+The app can be installed on a phone's home screen (E10-T06). It needs a connection: nothing is logged offline.
+
+- **Manifest**: `public/app-{lt,en}.webmanifest`, linked by the page head in the page's language (`share` in `bootstrap/app.go`). Both have the same `id`, so they are one app. Icons, splash screens and manifests are written by `npm run web-app:images` from the design tokens and messages; a unit test fails when the committed files are out of date.
+- **Service worker** (`public/service-worker.js`, registered by `RootLayout`): answers only `/build/assets/…` from its cache. Those files have their content's hash in the name, so a kept one is never outdated. Pages, Inertia responses and `/actions/…` hold personal data and never go through it; keep it so. The build's version is in the worker's address: a deploy installs a new worker, which takes over when the app's old pages are closed and deletes the old cache.
+- **Hint** (`features/install-hint`): `isInstallHintDue` is true on Home from the second completed session until `users.install_hint_shown_at` is set. The browser claims it (`POST /actions/install-hint/claim`) when the card is on the screen, and only the first claim shows it. Computers, browsers that can't install the app and the installed app don't claim it.
+
 ## Realtime
 
 Buddy connection changes dispatch an event (`events/buddies.go`) that is broadcast **through the queue** to the private channels `users.{id}` of both users. `routes/channels.go` authorizes a channel only for its own user (`POST /broadcasting/auth`). In the browser `BuddyNotifications` (mounted by the signed-in layout) listens with Echo, reloads the page's props (throttled, and again when the tab returns or the socket reconnects, since missed events are not replayed), and shows a toast for a new request or an accepted one.
@@ -68,7 +76,7 @@ A gym session is synced live between its accepted members (E08-T07). Every write
 main.go, bootstrap/        app setup (providers, middleware)
 routes/                    web.go (pages, actions, dev pages), throttles.go (rate limits), api.go (/api/health), channels.go
 handlers/<area>/           HTTP handlers → Inertia pages or JSON results
-actions/                   business rules (buddies, exercise catalog, exercise and machine search, gym sessions, session logging, session sync: IsSessionMember, session metrics and progress, account export and deletion, retention)
+actions/                   business rules (buddies, exercise catalog, exercise and machine search, gym sessions, session logging, session sync: IsSessionMember, session metrics and progress, account export and deletion, retention, install hint)
 models/                    User, BuddyConnection, Machine, Exercise, Tag, GymSession, SessionExercise, SessionSet, SessionExerciseNote
 events/ listeners/ jobs/   broadcast events and queue wiring
 database/                  migrations, factories, seeders (catalog.json: the seeded exercise catalog; demo: local training data; demo-load: ten times that), schema
@@ -82,7 +90,7 @@ resources/
   js/layouts/              root and signed-in layouts
   js/components/           ui/ (shadcn), common/ (app shell, preferences, language, theme)
   js/features/<feature>/   components and client logic of a feature
-  js/lib/                  http, lazy (chunks loaded on demand), i18n, formatting, utilities, tags (auto-tagging rules), metrics (E09-T01 definitions, mirrored in SQL)
+  js/lib/                  http, web-app (service worker, install prompt), lazy (chunks loaded on demand), i18n, formatting, utilities, tags (auto-tagging rules), metrics (E09-T01 definitions, mirrored in SQL)
 tests/feature/             Go feature tests
 tests/unit/                Vitest tests of scripts
 tests/e2e/                 Playwright tests: two members' browsers against the whole stack

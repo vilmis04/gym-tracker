@@ -218,12 +218,34 @@
 **Out of scope:** Offline logging, push notifications.
 
 **Acceptance criteria**
-- [ ] Installable on Android Chrome (install prompt) and iOS Safari (Add to Home Screen).
-- [ ] Opens full-screen with the correct icon and theme color.
-- [ ] Lighthouse PWA "installable" check passes.
-- [ ] The hint appears at most once and can be dismissed.
+- [ ] Installable on Android Chrome (install prompt) and iOS Safari (Add to Home Screen). (Desktop Chromium 159 on Linux, emulating a phone, reports no installability errors and makes its install offer; without the icons it does neither. **Open:** both real phones, by the maintainer, list below.)
+- [ ] Opens full-screen with the correct icon and theme color. (The manifest, every icon's size and the color in light and dark are tested in `web-app.e2e.ts` and `web-app-files.test.ts`. **Open:** seen on a real home screen, by the maintainer.)
+- [x] Lighthouse PWA "installable" check passes. (Lighthouse 11.7.1, run by hand on the local server: `installable-manifest` and the whole PWA category pass. Lighthouse 12 removed the category, so it isn't in CI.)
+- [x] The hint appears at most once and can be dismissed. (`web_app_test.go`; `install-hint.test.tsx`; `web-app.e2e.ts` closes it and reloads. Ten claims at once: one succeeded.)
 
 **Depends on:** E02-T06
+
+**Done (E10-T06):**
+- **Built as.** Manifests, icons, splash screens and `service-worker.js` in `public/`; `features/install-hint` and `lib/web-app`; `POST /actions/install-hint/claim`; migration `2026_12_18_000006_add_install_hint_shown_at`; `npm run web-app:images`. How it works: [architecture.md](../architecture.md#installed-app), how it looks: [design-system.md](../design-system.md#installed-app-e10-t06).
+- **Decisions.**
+  - **The worker keeps only `/build/assets/…`**, never a page or an answer with personal data. There is no offline page: without a connection the browser shows its own.
+  - **The hint is remembered on the server**, so a second phone doesn't show it again, and claimed when it comes on the screen: rather never than twice. Not closing it counts as shown.
+  - **Only phones and tablets that can install the app use it up.** Everyone with two completed sessions already sees it on their next visit to Home.
+  - **Chrome's own install banner is held back** (`preventDefault`), so that the app asks once, at its own time. Chrome's menu still installs it.
+  - **One manifest per language with the same `id`**, so switching the language doesn't make a second app.
+  - **The favicon is now the app's icon**; it was the framework's logo.
+- **Deviations:** splash screens are for iPhones in portrait only, not iPads, and follow the phone's theme rather than the one chosen in the app.
+- **Not verified:** anything on a real phone, and the real server.
+- **To do by the maintainer, on an iPhone (Safari) and an Android phone (Chrome), over HTTPS:**
+  - [ ] Add the app to the home screen, on Android with the hint's **Install**; the icon and the name are right.
+  - [ ] It opens without the browser's bars; the splash screen (iPhone) and the status bar's color are right in light and dark.
+  - [ ] Signing in with Google returns to the installed app, and it is still signed in after it was closed.
+  - [ ] The bottom navigation and the session's bottom bar are clear of the home indicator.
+  - [ ] Settings → **Export data** gives the file, and there is a way back to the app.
+
+**Hand-offs from E10-T06:**
+- **T07 (launch):** go through the phone list above on the production domain and tick the two open criteria.
+- **Found, not fixed (older than this task):** after switching the language, the tab's title and the other head tags, the manifest link too, stay in the old language until the next page. Inertia updates them on its `navigate` event, which visits with `replace: true` (`useLocaleSwitch`) don't fire.
 
 ### E10-T07 · Launch checklist — `S`
 **Why:** A short, explicit checklist prevents forgotten production settings on launch day.

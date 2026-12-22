@@ -13,3 +13,4 @@
 - `sentry/` — `reportError()`, `reportMessage()`, early errors kept until Sentry has loaded; its options and PII scrubbing
 - `tags/` — `autoTag()` and its rule dictionary `rules.ts`, the `TagSlug` / `TagSource` enums, `tagSlugSchema`, and the form helpers `applyTagSuggestions()` / `addTag()` / `removeTag()`
 - `utils/` — `cn()`, `createThrottle()`, `normalizeSearchText()`, `triggerHapticFeedback()` (a short `navigator.vibrate` where supported)
+- `web-app/` — the installed app (E10-T06): `registerServiceWorker()`, and `watchForInstallPrompt()`, which keeps Chromium's install offer until the install hint uses it

@@ -6,7 +6,19 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <link rel="icon" href="/favicon.ico" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link
+      rel="icon"
+      href="/icons/icon-192.png"
+      sizes="192x192"
+      type="image/png"
+    />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <!-- iOS shows the splash screens only with these; the manifest does the rest. -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Gym Tracker" />
+    {{template "splash-screens" .}}
     <!-- Sets the theme class before the first paint (the same storage key and values as next-themes). -->
     <script nonce="{{cspNonce}}">
       (function () {
@@ -28,6 +40,15 @@
     "resources/js/lib/i18n/messages/" .Data.locale ".ts")}} {{.Head}}
   </head>
   <body class="flex min-h-full flex-col">
+    <!-- The browser UI's color before the first paint: a script waits for the stylesheets before it. ThemeColorSync follows later changes. -->
+    <script nonce="{{cspNonce}}">
+      (function () {
+        var meta = document.createElement("meta");
+        meta.name = "theme-color";
+        meta.content = getComputedStyle(document.body).backgroundColor;
+        document.head.appendChild(meta);
+      })();
+    </script>
     {{.Body}}
   </body>
 </html>

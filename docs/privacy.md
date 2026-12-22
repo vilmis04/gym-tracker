@@ -9,6 +9,7 @@ What the app does with personal data, for whoever changes or runs it (E10-T05). 
 | Data | Where | Kept until | Deleted by |
 |---|---|---|---|
 | Name, email, photo address, Google account id, language, theme | `users` | the account is deleted | `actions.DeleteAccount` |
+| When the hint to install the app was shown | `users.install_hint_shown_at` | the account is deleted | `actions.DeleteAccount` |
 | Buddies and requests, declined ones too | `buddy_connections` | removed, cancelled, or either account is deleted | its actions; the account's deletion |
 | Sessions, participation, sets, notes | `gym_sessions`, `session_*` | deleted in the app, or the account is deleted | its actions; the account's deletion |
 | Exercises and machines someone created | `exercises`, `machines` | stay; the creator is cleared with the account | |
@@ -17,7 +18,8 @@ What the app does with personal data, for whoever changes or runs it (E10-T05). 
 | Broadcasts on their way | `jobs` | sent, normally within a second | the queue worker |
 | Rate limit counters (a user id or an address in the key) | `cache` | their window ends: a minute or a day | the framework |
 | Browser errors, without personal data | Sentry, when configured | Sentry's setting | |
-| Everything above | database backups | the backup is deleted | the maintainer ([deployment.md → Database backups](deployment.md#database-backups)) |
+| The app's own scripts, styles and fonts, nothing personal | the browser's cache storage (`public/service-worker.js`) | the next version is in use | the service worker |
+| Everything in the database | database backups | the backup is deleted | the maintainer ([deployment.md → Database backups](deployment.md#database-backups)) |
 
 `prune-personal-data` (`actions.PrunePersonalData`, scheduled in `bootstrap/app.go`) runs every hour in the `queue` service.
 

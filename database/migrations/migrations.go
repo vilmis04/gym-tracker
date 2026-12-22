@@ -23,6 +23,7 @@ var All = []db.Migration{
 	{Name: "2026_12_18_000003_add_session_sets_exercise_id", Run: addSessionSetsExerciseID},
 	{Name: "2026_12_18_000004_add_estimated_one_rep_max", Run: addEstimatedOneRepMax},
 	{Name: "2026_12_18_000005_allow_account_deletion", Run: allowAccountDeletion},
+	{Name: "2026_12_18_000006_add_install_hint_shown_at", Run: addInstallHintShownAt},
 }
 
 func createTableIfMissing(ctx context.Context, name string, define func(*schema.Blueprint)) error {

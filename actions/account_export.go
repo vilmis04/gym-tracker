@@ -35,6 +35,8 @@ type ExportedProfile struct {
 	Language  string    `json:"language"`
 	Theme     string    `json:"theme"`
 	CreatedAt time.Time `json:"createdAt"`
+	// InstallHintShownAt is when Home suggested adding the app to the home screen.
+	InstallHintShownAt *time.Time `json:"installHintShownAt"`
 }
 
 type ExportedBuddy struct {
@@ -93,6 +95,7 @@ func ExportAccount(ctx context.Context, user models.User, locale string) (Accoun
 		Profile: ExportedProfile{
 			Name: user.Name, Email: user.Email, AvatarURL: user.AvatarURL,
 			Language: user.Locale, Theme: user.Theme, CreatedAt: user.CreatedAt,
+			InstallHintShownAt: user.InstallHintShownAt,
 		},
 	}
 

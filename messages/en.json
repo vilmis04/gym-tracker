@@ -62,7 +62,12 @@
     "lastSession": "Last session",
     "agenda": "Next 7 days",
     "agendaEmpty": "Nothing planned.",
-    "agendaPlan": "Plan a session"
+    "agendaPlan": "Plan a session",
+    "installTitle": "Open it like an app",
+    "installDescription": "With Gym Tracker on your home screen it’s one tap away and fills the whole screen.",
+    "installAction": "Install",
+    "installShareStep": "Tap Share in your browser’s bar or menu.",
+    "installAddStep": "Choose “Add to Home Screen”."
   },
   "sessions": {
     "newSession": "New session",
@@ -560,7 +565,7 @@
     "storedGoogle": "From Google when you sign in: your name, email address, profile picture’s address and Google account ID. We never get your password.",
     "storedTraining": "What you add: sessions with their title, place and time, sets, notes, and the exercises and machines you create.",
     "storedPeople": "Your buddies and buddy requests, including declined ones, and which sessions you were invited to, joined or left.",
-    "storedTechnical": "Your language and theme, and, while you are signed in, your IP address and browser type.",
+    "storedTechnical": "Your language and theme, when we suggested adding the app to your home screen, and, while you are signed in, your IP address and browser type.",
     "purposeTitle": "Why",
     "purpose": "We use this only to run the app you signed up for, and to keep it secure and working (GDPR Article 6(1)(b) and (f)). There are no ads, and we don’t sell your data.",
     "visibleTitle": "Who can see it",
@@ -582,8 +587,8 @@
     "deletionOwn": "Your profile, buddies, sets, notes and participation are deleted at once, and you are signed out everywhere.",
     "deletionShared": "Sessions you shared stay for the others, with “Deleted user” in your place, and so do sets you typed for them. A session you own goes to another participant with its title and place.",
     "deletionCatalog": "Exercises and machines you created stay in the catalog without your name.",
-    "cookiesTitle": "Cookies",
-    "cookies": "We use only the cookies the app needs: to keep you signed in, protect forms, and remember your language and time zone. Your theme is kept in the browser. Nothing tracks you across sites.",
+    "cookiesTitle": "Cookies and browser storage",
+    "cookies": "We use only the cookies the app needs: to keep you signed in, protect forms, and remember your language and time zone. Your browser also keeps your theme and the app’s own files, without your data, so that it opens faster. Nothing tracks you across sites.",
     "rightsTitle": "Your rights",
     "rightsSettings": "In Settings you can download your data and delete your account. Your name, email and photo follow your Google account: change them there, then sign in again.",
     "rightsComplaint": "You can also ask to see, correct, restrict or object to the use of your data, and complain to your data protection authority, in Lithuania the State Data Protection Inspectorate (VDAI)."

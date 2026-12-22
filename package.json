@@ -20,6 +20,7 @@
     "test:coverage": "vitest run --coverage",
     "e2e": "playwright test",
     "og:images": "node scripts/generate-og-images.mts",
+    "web-app:images": "node scripts/generate-web-app-images.mts",
     "docker:build": "sh scripts/docker-build.sh"
   },
   "dependencies": {
