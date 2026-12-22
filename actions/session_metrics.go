@@ -128,6 +128,10 @@ func buildSessionMetricsSQL(setsFilter, sessionsFilter string) string {
 	)`
 }
 
+// hasRecordSQL keeps the rows of session_metrics with a personal record,
+// which RecordCount counts.
+const hasRecordSQL = "(is_weight_record or is_estimated_one_rep_max_record or is_reps_record)"
+
 // sessionMetricsRow is a row of session_metrics, with whether the reader may
 // open its session.
 type sessionMetricsRow struct {

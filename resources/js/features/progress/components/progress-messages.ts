@@ -1,4 +1,8 @@
-import type { ProgressMetric, ProgressRange } from "../progress.types";
+import type {
+  ExerciseSort,
+  ProgressMetric,
+  ProgressRange,
+} from "../progress.types";
 
 /** `progress.*` message keys of the metrics: "Top weight", "Volume", … */
 export const METRIC_MESSAGE_KEYS = {
@@ -17,3 +21,10 @@ export const RANGE_MESSAGE_KEYS = {
   "1y": "range1y",
   all: "rangeAll",
 } as const satisfies Record<ProgressRange, `range${string}`>;
+
+/** `progress.*` message keys of the overview's orders: "Last done", … */
+export const SORT_MESSAGE_KEYS = {
+  last_done: "sortLastDone",
+  most_improved: "sortMostImproved",
+  name: "sortName",
+} as const satisfies Record<ExerciseSort, `sort${string}`>;

@@ -47,6 +47,11 @@
   --chart-3: hsl(345.7 15.1% 55%);
   --chart-4: hsl(40.7 52.5% 42%);
   --chart-5: hsl(30 34.9% 48%);
+  /* The activity heatmap's steps, least to most volume (E09-T05). */
+  --heatmap-1: hsl(91 13% 49%);
+  --heatmap-2: hsl(93 14% 39.5%);
+  --heatmap-3: hsl(96.8 15.9% 29.5%);
+  --heatmap-4: hsl(96.8 18% 18.5%);
   --overlay-shadow: 0 12px 32px -12px hsl(33.3 10.8% 16.3% / 0.24);
 
   /*
@@ -101,6 +106,10 @@
   --chart-3: hsl(345.7 15.1% 72.7%);
   --chart-4: hsl(40.7 52.5% 68.6%);
   --chart-5: hsl(30 34.9% 66.3%);
+  --heatmap-1: hsl(100.8 12.2% 42%);
+  --heatmap-2: hsl(95.6 12.7% 54%);
+  --heatmap-3: hsl(90 17% 68%);
+  --heatmap-4: hsl(87.9 30% 84%);
   /* Darker and wider: dark popovers are told apart mainly by surface + border. */
   --overlay-shadow: 0 16px 40px -12px hsl(0 0% 0% / 0.5);
 }
@@ -158,6 +167,10 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-heatmap-1: var(--heatmap-1);
+  --color-heatmap-2: var(--heatmap-2);
+  --color-heatmap-3: var(--heatmap-3);
+  --color-heatmap-4: var(--heatmap-4);
   --color-avatar-1: var(--avatar-1);
   --color-avatar-2: var(--avatar-2);
   --color-avatar-3: var(--avatar-3);

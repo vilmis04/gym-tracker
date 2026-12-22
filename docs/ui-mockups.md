@@ -32,4 +32,4 @@ These came out of review and are reflected in the epics:
 
 ## Not designed yet
 
-See [open-questions.md](open-questions.md) Q12–Q15: progress overview page, session summary, Add-buddy sheet with outgoing requests and invite QR, and the empty/onboarding states.
+See [open-questions.md](open-questions.md) Q12–Q15: progress overview page (built without a mock-up in E09-T05, see [design-system.md](design-system.md#progress-overview-e09-t05)), session summary, Add-buddy sheet with outgoing requests and invite QR, and the empty/onboarding states.

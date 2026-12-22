@@ -4,7 +4,7 @@ import { useLocale } from "use-intl";
 import { FOCUS_RING_CLASS_NAME } from "@/components/ui/focus-ring";
 import { cn } from "@/lib/utils/cn";
 
-import { getSessionPath, getSessionSummaryPath } from "../session-paths";
+import { getListedSessionPath } from "../session-paths";
 import { useSessionRowText } from "./use-session-row-text";
 
 import type { SessionRowProps } from "../sessions.types";
@@ -31,11 +31,7 @@ export function SessionRow({ session, tab, children }: SessionRowProps) {
   return (
     <li className="border-b border-border [contain-intrinsic-size:auto_4.5rem] [content-visibility:auto] last:border-b-0">
       <Link
-        href={
-          session.status === "completed"
-            ? getSessionSummaryPath(locale, session.id)
-            : getSessionPath(locale, session.id)
-        }
+        href={getListedSessionPath(locale, session)}
         className={cn(
           "flex min-h-18 items-center gap-4 rounded-sm py-3 hover:bg-surface/60",
           FOCUS_RING_CLASS_NAME,

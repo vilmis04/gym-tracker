@@ -57,7 +57,10 @@
     "onboardingStartSession": "Start your first session",
     "onboardingLogSet": "Log your first set",
     "onboardingStepDone": "done",
-    "lastSession": "Last session"
+    "lastSession": "Last session",
+    "agenda": "Next 7 days",
+    "agendaEmpty": "Nothing planned.",
+    "agendaPlan": "Plan a session"
   },
   "sessions": {
     "newSession": "New session",
@@ -351,7 +354,6 @@
     "setsCopied": "{count, plural, one {# set} other {# sets}} copied from last time."
   },
   "progress": {
-    "emptyState": "Your progress in each exercise will appear here.",
     "libraryLink": "Browse exercises",
     "summary": "Summary",
     "openSession": "Open session",
@@ -405,7 +407,31 @@
     "emptyExercise": "You haven’t logged this exercise yet. Your progress will appear here once you do.",
     "viewExercise": "View exercise",
     "emptyRangeNone": "No sessions with this exercise in this time range.",
-    "emptyRangeOne": "Only one session with this exercise in this time range."
+    "emptyRangeOne": "Only one session with this exercise in this time range.",
+    "sessionsThisMonth": "Sessions this month",
+    "weeklyStreak": "Weekly streak",
+    "streakWeeks": "{count, plural, one {# <unit>week</unit>} other {# <unit>weeks</unit>}}",
+    "recordsThisMonth": "Records this month",
+    "trainingNumbers": "Your training",
+    "overviewTabs": "Progress views",
+    "tabExercises": "By exercise",
+    "tabSessions": "By session",
+    "emptyOverview": "Your progress will appear here once you start training.",
+    "emptyExercises": "Log sets in a session to see each exercise’s progress here.",
+    "sortLabel": "Sort by",
+    "sortLastDone": "Last done",
+    "sortMostImproved": "Most improved",
+    "sortName": "Name",
+    "trendUp": "Up {change} over the last {count, plural, one {# session} other {# sessions}}",
+    "trendDown": "Down {change} over the last {count, plural, one {# session} other {# sessions}}",
+    "trendSame": "Same over the last {count, plural, one {# session} other {# sessions}}",
+    "activityHeading": "Last 12 months",
+    "activityMarks": "Training days. The arrow keys move between them.",
+    "trainingDays": "{count, plural, one {# training day} other {# training days}}",
+    "activityNone": "No session",
+    "activityLess": "Less volume",
+    "activityMore": "More",
+    "activityVolume": "{weight} volume"
   },
   "buddies": {
     "emptyState": "Your gym buddies and buddy requests will appear here.",

@@ -140,14 +140,14 @@ describe("createFormatPresets", () => {
       weights: ["+2,5 kg", "−2,5 kg", "0 kg"],
       counts: ["+4", "−4", "0"],
       percents: ["+14 %", "−3 %", "+0,3 %", "0 %"],
-      dates: ["11-17", "2026-11"],
+      dates: ["11-17", "2026-11", "11"],
     },
     {
       locale: "en",
       weights: ["+2.5 kg", "-2.5 kg", "0 kg"],
       counts: ["+4", "-4", "0"],
       percents: ["+14%", "-3%", "+0.3%", "0%"],
-      dates: ["Nov 17", "Nov 2026"],
+      dates: ["Nov 17", "Nov 2026", "Nov"],
     },
   ] as const)(
     "writes changes with their sign and a chart's short dates in $locale",
@@ -165,6 +165,7 @@ describe("createFormatPresets", () => {
       expect([
         format.shortMonthDay(SESSION_START),
         format.shortMonthYear(SESSION_START),
+        format.shortMonth(SESSION_START),
       ]).toEqual(dates);
     },
   );

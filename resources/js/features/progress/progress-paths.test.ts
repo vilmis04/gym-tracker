@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   getExerciseProgressPath,
+  getProgressOverviewPath,
+  parseProgressOverviewSelection,
   parseProgressSelection,
 } from "./progress-paths";
 
@@ -55,5 +57,31 @@ describe("parseProgressSelection", () => {
       metric: null,
       range: "1m",
     });
+  });
+});
+
+describe("the overview's URL", () => {
+  it.each([
+    {
+      path: "/lt/progress",
+      selection: { tab: "exercises", sort: "last_done" },
+    },
+    {
+      path: "/lt/progress?tab=sessions&sort=most_improved",
+      selection: { tab: "sessions", sort: "most_improved" },
+    },
+    {
+      path: "/lt/progress?sort=name",
+      selection: { tab: "exercises", sort: "name" },
+    },
+  ] as const)("writes and reads $path", ({ path, selection }) => {
+    expect(getProgressOverviewPath("lt", selection)).toBe(path);
+    expect(parseProgressOverviewSelection(path)).toEqual(selection);
+  });
+
+  it("falls back to the defaults on unknown values", () => {
+    expect(
+      parseProgressOverviewSelection("/lt/progress?tab=map&sort=weight"),
+    ).toEqual({ tab: "exercises", sort: "last_done" });
   });
 });

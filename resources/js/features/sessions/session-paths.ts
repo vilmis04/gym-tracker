@@ -1,7 +1,7 @@
 import { getAppPath } from "@/components/common/app-shell/nav-items";
 import type { Locale } from "@/lib/i18n/i18n.types";
 
-import type { SessionsTab } from "./sessions.types";
+import type { SessionStatus, SessionsTab } from "./sessions.types";
 
 /** A session's page, `/{locale}/sessions/{id}`. */
 export function getSessionPath(locale: Locale, sessionId: string): string {
@@ -22,6 +22,19 @@ export function getSessionSummaryPath(
   return participantId === undefined
     ? path
     : `${path}?${new URLSearchParams({ participant: participantId })}`;
+}
+
+/**
+ * Where a listed session opens: the reader's summary once it is completed,
+ * else its page.
+ */
+export function getListedSessionPath(
+  locale: Locale,
+  { id, status }: { id: string; status: SessionStatus },
+): string {
+  return status === "completed"
+    ? getSessionSummaryPath(locale, id)
+    : getSessionPath(locale, id);
 }
 
 /**

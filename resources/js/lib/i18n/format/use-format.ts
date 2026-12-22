@@ -4,7 +4,7 @@ import { useLocale, useNow, useTranslations } from "use-intl";
 import { createFormatPresets } from "./create-format-presets";
 import { useDisplayTimeZone } from "./use-display-time-zone";
 
-import type { FormatPresets } from "./format.types";
+import type { FormatPresets, UseFormatOptions } from "./format.types";
 
 /**
  * Formatting presets for client components (E03-T03): `weight`,
@@ -22,10 +22,16 @@ import type { FormatPresets } from "./format.types";
  * server shares from the time zone cookie. `relative()` counts from the
  * provider's `now` if it has one, else from when the component mounted
  * (use-intl's `useNow()`).
+ *
+ * A calendar day that isn't a moment ("2026-12-17") must not shift with the
+ * reader's zone: parse it as UTC and pass `fixedTimeZone: "UTC"`.
  */
-export function useFormat(): FormatPresets {
+export function useFormat({
+  fixedTimeZone,
+}: UseFormatOptions = {}): FormatPresets {
   const locale = useLocale();
-  const timeZone = useDisplayTimeZone();
+  const displayTimeZone = useDisplayTimeZone();
+  const timeZone = fixedTimeZone ?? displayTimeZone;
   const now = useNow();
   const translate = useTranslations("format");
 

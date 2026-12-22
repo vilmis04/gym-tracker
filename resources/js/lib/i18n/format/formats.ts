@@ -23,6 +23,7 @@ import type { Formats } from "use-intl";
  * - `monthDay`, `year`: `recentDate()`'s "gruodžio 10 d." / "December 10"
  *   and the year it compares (Lithuanian's short month is numeric, "12-10",
  *   so the month is long in both).
+ * - `shortMonth`: the activity heatmap's months, "12" / "Dec".
  * - `shortMonthDay`, `shortMonthYear`: a chart's dates, where room is tight:
  *   "12-10", "2026-12" / "Dec 10", "Dec 2026".
  */
@@ -69,6 +70,7 @@ export const FORMATS = {
     dayOfMonth: { day: "numeric" },
     monthDay: { month: "long", day: "numeric" },
     year: { year: "numeric" },
+    shortMonth: { month: "short" },
     shortMonthDay: { month: "short", day: "numeric" },
     shortMonthYear: { year: "numeric", month: "short" },
   },

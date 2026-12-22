@@ -63,6 +63,7 @@ export function createFormatPresets({
     shortWeekday: (value) => formatter.dateTime(value, "shortWeekday"),
     dayOfMonth: (value) => formatter.dateTime(value, "dayOfMonth"),
     recentDate: formatRecentDate,
+    shortMonth: (value) => formatter.dateTime(value, "shortMonth"),
     shortMonthDay: (value) => formatter.dateTime(value, "shortMonthDay"),
     shortMonthYear: (value) => formatter.dateTime(value, "shortMonthYear"),
     relative: (value) => formatter.relativeTime(value, now),

@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils/cn";
 
 import { getMetricValue, isMetricRecord } from "../exercise-progress";
 import { useMetricFormat } from "./use-metric-format";
+import { useTopSetText } from "./use-top-set-text";
 
 import type {
   ProgressHistoryProps,
@@ -72,19 +73,14 @@ const PAGE_SIZE = 10;
 const ProgressHistoryRow = ({ attempt, metric }: ProgressHistoryRowProps) => {
   const translate = useTranslations("progress");
   const translateLogging = useTranslations("logging");
-  const translateCount = useTranslations("counts");
+  const getTopSetText = useTopSetText();
   const format = useFormat();
   const { formatValue } = useMetricFormat(metric);
   const locale = useLocale();
   const { sessionId, sessionDate, sets, topSet, isBodyweight, canOpenSession } =
     attempt;
   const value = getMetricValue(attempt, metric);
-  const topSetText = isBodyweight
-    ? translateCount("reps", { count: topSet.reps })
-    : translateLogging("setValues", {
-        weight: format.weight(Number(topSet.weightKg)),
-        reps: topSet.reps,
-      });
+  const topSetText = getTopSetText(topSet, isBodyweight);
   const isTopSetTheValue = metric === "top_weight" || metric === "max_reps";
 
   const content = (

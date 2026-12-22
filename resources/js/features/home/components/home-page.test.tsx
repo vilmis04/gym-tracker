@@ -1,4 +1,4 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, cleanup, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { SessionListItem } from "@/features/sessions/sessions.types";
@@ -45,6 +45,8 @@ const renderHome = ({
       activeSession={null}
       upNextSession={null}
       lastSession={null}
+      trainingOverview={null}
+      agenda={[]}
       pendingSessionInvitationCount={0}
       pendingBuddyRequestCount={0}
       onboarding={null}
@@ -57,6 +59,7 @@ const renderHome = ({
 describe("HomePage", () => {
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it("puts the active session first, with Continue opening its page", () => {
@@ -116,6 +119,58 @@ describe("HomePage", () => {
       expect(link).toHaveTextContent(details);
     },
   );
+
+  it("adds the numbers, the heatmap and the week's agenda on desktop only", () => {
+    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+    const invitation: SessionListItem = {
+      ...UP_NEXT,
+      id: "invitation",
+      title: "Upper body",
+      scheduledAt: "2026-12-25T18:30:00Z",
+      invitedBy: { id: "2", displayName: "Jonas", avatarUrl: null },
+    };
+    const props: Partial<HomePageProps> = {
+      upNextSession: UP_NEXT,
+      agenda: [UP_NEXT, invitation],
+      trainingOverview: {
+        sessionsThisMonth: 9,
+        weeklyStreak: 6,
+        recordsThisMonth: 4,
+        calendar: { firstDay: "2025-12-22", today: "2026-12-22", days: [] },
+      },
+    };
+    renderHome(props);
+    expect(
+      screen.queryByRole("region", { name: "Next 7 days" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Weekly streak")).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Up next" })).toBeVisible();
+    cleanup();
+
+    const { matchMedia } = window;
+    vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
+      ...matchMedia(query),
+      matches: query === "(min-width: 1024px)",
+    }));
+    renderHome(props);
+    expect(screen.getByText("Weekly streak")).toBeVisible();
+    expect(
+      screen.getByRole("region", { name: "Last 12 months" }),
+    ).toBeVisible();
+    const agenda = screen.getByRole("region", { name: "Next 7 days" });
+    const [first, second] = within(agenda).getAllByRole("link");
+    expect(first).toHaveTextContent("Leg day");
+    expect(second).toHaveTextContent("Jonas invited you");
+    // The agenda has it already.
+    expect(
+      screen.queryByRole("region", { name: "Up next" }),
+    ).not.toBeInTheDocument();
+    cleanup();
+
+    renderHome({ ...props, agenda: [] });
+    expect(screen.getByRole("link", { name: "Plan a session" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Up next" })).toBeVisible();
+  });
 
   it("links the last session to its summary, as History shows it", () => {
     renderHome({

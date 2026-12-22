@@ -198,11 +198,11 @@ export interface SessionListItem extends TitledSession {
   invitedCount: number;
   /** Who invited the user, on the Invitations tab only. */
   invitedBy: BuddyUser | null;
-  /** On finished sessions (History, Home's last session) only. */
+  /** On History, Home's last session and the progress overview only. */
   results: SessionResults | null;
 }
 
-/** What the user did in a finished session (actions.SessionResults). */
+/** What the user did in a session (actions.SessionResults). */
 export interface SessionResults {
   /** Exercises they logged sets of. */
   exerciseCount: number;
@@ -254,6 +254,13 @@ export interface SessionListProps {
 }
 
 export interface SessionHistoryListProps {
+  sessions: readonly SessionListItem[];
+  /** The scroll prop they come in, which the next pages reload. */
+  pageProp?: "history" | "sessions";
+}
+
+export interface WeekAgendaSectionProps {
+  /** Planned sessions and invitations of today and the next 6 days. */
   sessions: readonly SessionListItem[];
 }
 

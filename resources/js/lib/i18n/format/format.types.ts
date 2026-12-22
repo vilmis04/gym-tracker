@@ -36,6 +36,8 @@ export type FormatPresets = {
    * 10"), the whole date in another (as `date`).
    */
   recentDate: (value: Date | number) => string;
+  /** For the activity heatmap: "11" / "Nov". */
+  shortMonth: (value: Date | number) => string;
   /** For a chart's axis: "11-17" / "Nov 17". */
   shortMonthDay: (value: Date | number) => string;
   /** For a chart's axis: "2026-11" / "Nov 2026". */
@@ -52,6 +54,11 @@ export type FormatPresetsOptions = {
   /** The reference time of `relative()`. */
   now: Date;
   translate: FormatTranslator;
+};
+
+export type UseFormatOptions = {
+  /** Instead of the reader's. */
+  fixedTimeZone?: string;
 };
 
 /** The `format` namespace's translator, from `useTranslations` or `getTranslations`. */

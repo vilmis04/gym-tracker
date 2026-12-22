@@ -126,3 +126,13 @@ func TimeZone(r *web.Request) string {
 
 	return zone
 }
+
+// Location is TimeZone's location, for the reader's days.
+func Location(r *web.Request) *time.Location {
+	location, err := time.LoadLocation(TimeZone(r))
+	if err != nil {
+		return time.UTC
+	}
+
+	return location
+}

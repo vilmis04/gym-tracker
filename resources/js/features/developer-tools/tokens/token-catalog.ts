@@ -195,6 +195,26 @@ export const COLOR_GROUPS: ColorGroup[] = [
         className: "bg-chart-5 text-background",
         usage: "Series 5 (clay)",
       },
+      {
+        token: "heatmap-1",
+        className: "bg-heatmap-1 text-background",
+        usage: "Activity heatmap, step 1 of 4",
+      },
+      {
+        token: "heatmap-2",
+        className: "bg-heatmap-2 text-background",
+        usage: "Activity heatmap, step 2 of 4",
+      },
+      {
+        token: "heatmap-3",
+        className: "bg-heatmap-3 text-background",
+        usage: "Activity heatmap, step 3 of 4",
+      },
+      {
+        token: "heatmap-4",
+        className: "bg-heatmap-4 text-background",
+        usage: "Activity heatmap, step 4 of 4",
+      },
     ],
   },
 ];

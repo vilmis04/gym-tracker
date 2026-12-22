@@ -57,7 +57,10 @@
     "onboardingStartSession": "Pradėkite pirmąją treniruotę",
     "onboardingLogSet": "Užregistruokite pirmąją seriją",
     "onboardingStepDone": "atlikta",
-    "lastSession": "Paskutinė treniruotė"
+    "lastSession": "Paskutinė treniruotė",
+    "agenda": "Artimiausios 7 dienos",
+    "agendaEmpty": "Nieko nesuplanuota.",
+    "agendaPlan": "Suplanuoti treniruotę"
   },
   "sessions": {
     "newSession": "Nauja treniruotė",
@@ -351,7 +354,6 @@
     "setsCopied": "{count, plural, one {Nukopijuota # serija} few {Nukopijuotos # serijos} many {Nukopijuota # serijos} other {Nukopijuota # serijų}} iš praėjusio karto."
   },
   "progress": {
-    "emptyState": "Čia matysite kiekvieno pratimo pažangą.",
     "libraryLink": "Peržiūrėti pratimus",
     "summary": "Santrauka",
     "openSession": "Atidaryti treniruotę",
@@ -405,7 +407,31 @@
     "emptyExercise": "Šio pratimo dar neužregistravote. Kai tai padarysite, čia matysite pažangą.",
     "viewExercise": "Peržiūrėti pratimą",
     "emptyRangeNone": "Šiuo laikotarpiu treniruočių su šiuo pratimu nėra.",
-    "emptyRangeOne": "Šiuo laikotarpiu yra tik viena treniruotė su šiuo pratimu."
+    "emptyRangeOne": "Šiuo laikotarpiu yra tik viena treniruotė su šiuo pratimu.",
+    "sessionsThisMonth": "Treniruotės šį mėnesį",
+    "weeklyStreak": "Be pertraukos",
+    "streakWeeks": "{count, plural, one {# <unit>savaitė</unit>} few {# <unit>savaitės</unit>} many {# <unit>savaitės</unit>} other {# <unit>savaičių</unit>}}",
+    "recordsThisMonth": "Rekordai šį mėnesį",
+    "trainingNumbers": "Jūsų treniruotės",
+    "overviewTabs": "Pažangos rodiniai",
+    "tabExercises": "Pagal pratimą",
+    "tabSessions": "Pagal treniruotę",
+    "emptyOverview": "Pradėkite treniruotis ir čia matysite savo pažangą.",
+    "emptyExercises": "Registruokite serijas treniruotėje ir čia matysite kiekvieno pratimo pažangą.",
+    "sortLabel": "Rikiuoti pagal",
+    "sortLastDone": "Naujausi",
+    "sortMostImproved": "Pažanga",
+    "sortName": "Pavadinimas",
+    "trendUp": "Daugiau per {count, plural, one {pastarąją # treniruotę} few {pastarąsias # treniruotes} many {pastarosios # treniruotės} other {pastarųjų # treniruočių}}: {change}",
+    "trendDown": "Mažiau per {count, plural, one {pastarąją # treniruotę} few {pastarąsias # treniruotes} many {pastarosios # treniruotės} other {pastarųjų # treniruočių}}: {change}",
+    "trendSame": "Tiek pat per {count, plural, one {pastarąją # treniruotę} few {pastarąsias # treniruotes} many {pastarosios # treniruotės} other {pastarųjų # treniruočių}}",
+    "activityHeading": "Pastarieji 12 mėnesių",
+    "activityMarks": "Treniruočių dienos. Tarp jų pereisite rodyklių klavišais.",
+    "trainingDays": "{count, plural, one {# treniruočių diena} few {# treniruočių dienos} many {# treniruočių dienos} other {# treniruočių dienų}}",
+    "activityNone": "Be treniruotės",
+    "activityLess": "Mažesnė apimtis",
+    "activityMore": "Didesnė",
+    "activityVolume": "apimtis {weight}"
   },
   "buddies": {
     "emptyState": "Čia matysite savo treniruočių draugus ir draugystės kvietimus.",

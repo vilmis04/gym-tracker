@@ -8,6 +8,7 @@ import type {
   ExerciseProgress,
   ProgressMetric,
   ProgressPoint,
+  ValueChange,
 } from "./progress.types";
 
 /**
@@ -105,6 +106,12 @@ export function isMetricRecord(
   return recordKind !== null && records.includes(recordKind);
 }
 
+/** How far `to` is from `from`; no `ratio` when that is 0. */
+export function compareValues(from: number, to: number): ValueChange {
+  const difference = to - from;
+  return { difference, ratio: from === 0 ? null : difference / from };
+}
+
 const WEIGHTED_METRICS = [
   "top_weight",
   "estimated_one_rep_max",
@@ -132,12 +139,10 @@ const getChange = (points: readonly ProgressPoint[]) => {
   if (first === undefined || last === undefined || points.length < 2) {
     return null;
   }
-  const difference = last.value - first.value;
   return {
     from: first.value,
     to: last.value,
     since: first.time,
-    difference,
-    ratio: first.value === 0 ? null : difference / first.value,
+    ...compareValues(first.value, last.value),
   };
 };

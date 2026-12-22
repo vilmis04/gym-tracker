@@ -5,7 +5,10 @@ import type { Locale } from "@/lib/i18n/i18n.types";
 
 import { PROGRESS_RANGES } from "./filter-by-range";
 
-import type { ProgressSelection } from "./progress.types";
+import type {
+  ProgressOverviewSelection,
+  ProgressSelection,
+} from "./progress.types";
 
 /** What the page shows when its URL doesn't say (or says something unknown). */
 export const DEFAULT_PROGRESS_RANGE = "3m";
@@ -40,6 +43,47 @@ export function parseProgressSelection(url: string): ProgressSelection {
     range: searchParams.get("range"),
   });
 }
+
+/**
+ * The progress overview (E09-T05), `/{locale}/progress?tab=sessions` or
+ * `?sort=name`; the defaults are left out.
+ */
+export function getProgressOverviewPath(
+  locale: Locale,
+  { tab, sort }: ProgressOverviewSelection,
+): string {
+  const parameters = new URLSearchParams();
+  if (tab !== DEFAULT_OVERVIEW_TAB) parameters.set("tab", tab);
+  if (sort !== DEFAULT_EXERCISE_SORT) parameters.set("sort", sort);
+
+  const path = getAppPath(locale, "progress");
+  return parameters.size === 0 ? path : `${path}?${parameters}`;
+}
+
+/** The tab and order an overview URL asks for; unknown ones as not asked. */
+export function parseProgressOverviewSelection(
+  url: string,
+): ProgressOverviewSelection {
+  const { searchParams } = new URL(url, "http://localhost");
+  return overviewSelectionSchema.parse({
+    tab: searchParams.get("tab"),
+    sort: searchParams.get("sort"),
+  });
+}
+
+/** The orders of the exercises, as they are offered. */
+export const EXERCISE_SORTS = ["last_done", "most_improved", "name"] as const;
+
+/** Radix hands the tab back as a string. */
+export const progressOverviewTabSchema = z.enum(["exercises", "sessions"]);
+
+const DEFAULT_OVERVIEW_TAB = "exercises";
+const DEFAULT_EXERCISE_SORT = "last_done";
+
+const overviewSelectionSchema = z.object({
+  tab: progressOverviewTabSchema.catch(DEFAULT_OVERVIEW_TAB),
+  sort: z.enum(EXERCISE_SORTS).catch(DEFAULT_EXERCISE_SORT),
+});
 
 const NO_SELECTION: ProgressSelection = {
   metric: null,
