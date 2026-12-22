@@ -143,7 +143,6 @@ func TestTheLibrarySearchesWithinTheMachine(t *testing.T) {
 func TestTheLibraryKeepsOnlyExercisesTheUserHasDone(t *testing.T) {
 	client := tests.New(t).Seed("catalog")
 	ruta, jonas := createUser(client, "Rūta"), createUser(client, "Jonas")
-	standInExerciseUsage(t, client)
 	recordExerciseUse(t, client, ruta, seededExerciseID(t, client, "Squat", "Barbell"), time.Now())
 	recordExerciseUse(t, client, ruta, seededExerciseID(t, client, "Bench press", "Barbell"), time.Now())
 
@@ -196,7 +195,6 @@ func TestTheExercisePageShowsTheExerciseAndTheLastAttempt(t *testing.T) {
 		AssertProp("isUsed", false).
 		AssertProp("lastAttempt", nil)
 
-	standInExerciseUsage(t, client)
 	lastTime := time.Date(2026, 12, 10, 18, 30, 0, 0, time.UTC)
 	recordExerciseUse(t, client, ruta, squat, lastTime.Add(-7*24*time.Hour))
 	recordExerciseUse(t, client, ruta, squat, lastTime)
@@ -243,17 +241,10 @@ func TestDeletingAnExerciseASessionUsesConflicts(t *testing.T) {
 	client := tests.New(t)
 	ruta := createUser(client, "Rūta")
 	exercise := createExercise(t, client, ruta, "Belt squat", nil)
-	// session_exercises arrives with E08-T01 (ON DELETE RESTRICT); a table
-	// stands in for it in the test's transaction.
-	statements := []string{
-		"create table session_exercises_stand_in (exercise_id uuid not null references exercises on delete restrict)",
-		"insert into session_exercises_stand_in (exercise_id) values ('" + exercise.ID.String() + "')",
-	}
-	for _, statement := range statements {
-		if _, err := db.Exec(client.Context(), statement); err != nil {
-			t.Fatal(err)
-		}
-	}
+	// Up front the page disables Delete (isUsed); a delete sent anyway is
+	// refused by the restrict reference.
+	addSessionExercise(t, client, ruta, createSession(t, client, ruta, models.SessionActive), exercise.ID)
+	client.ActingAs(&ruta).Get("/en/exercises/"+exercise.ID.String()).AssertProp("isUsed", true).AssertProp("lastAttempt", nil)
 
 	client.ActingAs(&ruta).DeleteJSON("/actions/exercises/"+exercise.ID.String()).
 		AssertStatus(409).AssertJSONPath("error", "CONFLICT")

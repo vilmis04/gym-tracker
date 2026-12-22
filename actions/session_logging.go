@@ -1,0 +1,407 @@
+package actions
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"go.laravel.com/db"
+	"go.laravel.com/numeric"
+	"go.laravel.com/task"
+	"uuid"
+
+	"app/models"
+)
+
+// Logging in a gym session (E08-T01): its exercises, each participant's sets
+// and notes. Any member logs for any member (D2); nobody else, and nothing
+// once the session is cancelled or locked (D7). Each write locks the session
+// row first (as every session change does), checks the edit lock, and runs as
+// the acting user, so the database triggers of the session logging migration
+// hold the same rules and fill added_by / recorded_by / updated_by from it.
+
+var (
+	ErrSessionExerciseNotFound  = errors.New("session exercise not found")
+	ErrSetNotFound              = errors.New("set not found")
+	ErrExerciseAlreadyInSession = errors.New("the exercise is already in the session")
+	// ErrParticipantNotMember is a set or note for someone who isn't an
+	// accepted participant (any more): invitees haven't joined, and the sets
+	// of someone who left or was removed stay as they were (Q4).
+	ErrParticipantNotMember = errors.New("sets and notes are logged only for the session's accepted participants")
+	// ErrFormerParticipantSets keeps a session exercise holding sets or notes
+	// of someone who left or was removed: deleting it would take them out of
+	// that person's history (Q4).
+	ErrFormerParticipantSets = errors.New("a former participant logged in this exercise")
+	ErrInvalidSetValues      = errors.New("a set's weight is 0 to 9999.99 kg with at most 2 decimals and its reps 1 to 999")
+	ErrNoteTooLong           = errors.New("a note is at most 1000 characters")
+)
+
+// SetValues are what a participant lifted in a set.
+type SetValues struct {
+	WeightKg numeric.Decimal
+	Reps     int
+}
+
+// LoggedExercise is a session exercise with the sets (by participant, then
+// set number) and notes of the session's members.
+type LoggedExercise struct {
+	models.SessionExercise
+	Sets  []models.SessionSet          `json:"sets"`
+	Notes []models.SessionExerciseNote `json:"notes"`
+}
+
+const maxNoteLength = 1000
+
+// SQLSTATEs of the session logging triggers (database/migrations, session
+// logging). GS006 (no acting user) and GS007 (an unchangeable column) are
+// programming errors the actions never cause, so they stay unmapped.
+const (
+	sessionNotEditableState = "GS004"
+	notLoggingMemberState   = "GS005"
+	numericOverflowState    = "22003"
+)
+
+// AddSessionExercise appends an exercise to a session userID is a member of.
+// An exercise already in the session is ErrExerciseAlreadyInSession, an
+// unknown one ErrExerciseNotFound.
+func AddSessionExercise(ctx context.Context, userID int64, sessionID, exerciseID uuid.UUID) (models.SessionExercise, error) {
+	return db.TransactionValue(ctx, func(ctx context.Context) (models.SessionExercise, error) {
+		if _, err := lockLoggingSession(ctx, userID, sessionID); err != nil {
+			return models.SessionExercise{}, err
+		}
+
+		sessionExercise, err := db.SelectOne[models.SessionExercise](ctx,
+			"insert into session_exercises (id, session_id, exercise_id) values (?, ?, ?) returning *",
+			uuid.New(), sessionID, exerciseID)
+		switch {
+		case db.IsUniqueViolation(err):
+			return models.SessionExercise{}, ErrExerciseAlreadyInSession
+		case db.FailureOf(err) == db.ForeignKeyViolation:
+			return models.SessionExercise{}, ErrExerciseNotFound
+		case err != nil:
+			return models.SessionExercise{}, loggingWriteError(err)
+		}
+
+		return sessionExercise, nil
+	})
+}
+
+// RemoveSessionExercise takes an exercise out of a session with its sets and
+// notes, for everyone. One holding sets or notes of a former participant
+// stays (ErrFormerParticipantSets).
+func RemoveSessionExercise(ctx context.Context, userID int64, sessionExerciseID uuid.UUID) error {
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		sessionExercise, err := lockSessionExerciseForLogging(ctx, userID, sessionExerciseID)
+		if err != nil {
+			return err
+		}
+
+		hasFormerParticipantSets, err := db.SelectOne[bool](ctx, `
+			select exists (
+				select 1 from session_sets
+				where session_exercise_id = ? and not is_session_member(session_id, user_id)
+			) or exists (
+				select 1 from session_exercise_notes
+				where session_exercise_id = ? and not is_session_member(session_id, user_id)
+			)`,
+			sessionExercise.ID, sessionExercise.ID)
+		if err != nil {
+			return err
+		}
+		if hasFormerParticipantSets {
+			return ErrFormerParticipantSets
+		}
+
+		_, err = db.Exec(ctx, "delete from session_exercises where id = ?", sessionExercise.ID)
+
+		return loggingWriteError(err)
+	})
+}
+
+// LogSet adds participantID's next set of a session exercise; userID, who
+// types it, may be anyone in the session (D2). The database numbers the set
+// and records userID as recorded_by.
+func LogSet(ctx context.Context, userID int64, sessionExerciseID uuid.UUID, participantID int64, values SetValues) (models.SessionSet, error) {
+	if err := validateSetValues(values); err != nil {
+		return models.SessionSet{}, err
+	}
+
+	return db.TransactionValue(ctx, func(ctx context.Context) (models.SessionSet, error) {
+		sessionExercise, err := lockSessionExerciseForLogging(ctx, userID, sessionExerciseID)
+		if err != nil {
+			return models.SessionSet{}, err
+		}
+		if err := ensureLoggingParticipant(ctx, sessionExercise.SessionID, participantID); err != nil {
+			return models.SessionSet{}, err
+		}
+
+		set, err := db.SelectOne[models.SessionSet](ctx, `
+			insert into session_sets (id, session_exercise_id, user_id, weight_kg, reps)
+			values (?, ?, ?, ?, ?)
+			returning *`,
+			uuid.New(), sessionExercise.ID, participantID, values.WeightKg, values.Reps)
+
+		return set, loggingWriteError(err)
+	})
+}
+
+// UpdateSet changes a set's weight and reps; userID becomes its recorded_by.
+func UpdateSet(ctx context.Context, userID int64, setID uuid.UUID, values SetValues) (models.SessionSet, error) {
+	if err := validateSetValues(values); err != nil {
+		return models.SessionSet{}, err
+	}
+
+	return db.TransactionValue(ctx, func(ctx context.Context) (models.SessionSet, error) {
+		if _, err := lockSetForLogging(ctx, userID, setID); err != nil {
+			return models.SessionSet{}, err
+		}
+
+		set, err := db.SelectOne[models.SessionSet](ctx,
+			"update session_sets set weight_kg = ?, reps = ? where id = ? returning *",
+			values.WeightKg, values.Reps, setID)
+
+		return set, loggingWriteError(err)
+	})
+}
+
+// DeleteSet deletes a set; the participant's later sets of that exercise move
+// up a number (the database renumbers them).
+func DeleteSet(ctx context.Context, userID int64, setID uuid.UUID) error {
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		if _, err := lockSetForLogging(ctx, userID, setID); err != nil {
+			return err
+		}
+
+		_, err := db.Exec(ctx, "delete from session_sets where id = ?", setID)
+
+		return loggingWriteError(err)
+	})
+}
+
+// SaveSessionExerciseNote sets participantID's note on a session exercise;
+// any member may (D2), and userID becomes its updated_by. The note is
+// trimmed; a blank one deletes the note and answers nil.
+func SaveSessionExerciseNote(ctx context.Context, userID int64, sessionExerciseID uuid.UUID, participantID int64, note string) (*models.SessionExerciseNote, error) {
+	note = strings.TrimSpace(note)
+	if utf8.RuneCountInString(note) > maxNoteLength {
+		return nil, ErrNoteTooLong
+	}
+
+	return db.TransactionValue(ctx, func(ctx context.Context) (*models.SessionExerciseNote, error) {
+		sessionExercise, err := lockSessionExerciseForLogging(ctx, userID, sessionExerciseID)
+		if err != nil {
+			return nil, err
+		}
+		if err := ensureLoggingParticipant(ctx, sessionExercise.SessionID, participantID); err != nil {
+			return nil, err
+		}
+
+		if note == "" {
+			_, err := db.Exec(ctx, "delete from session_exercise_notes where session_exercise_id = ? and user_id = ?",
+				sessionExercise.ID, participantID)
+			return nil, loggingWriteError(err)
+		}
+
+		saved, err := db.SelectOne[models.SessionExerciseNote](ctx, `
+			insert into session_exercise_notes (session_exercise_id, user_id, note)
+			values (?, ?, ?)
+			on conflict (session_exercise_id, user_id) do update set note = excluded.note
+			returning *`,
+			sessionExercise.ID, participantID, note)
+		if err != nil {
+			return nil, loggingWriteError(err)
+		}
+
+		return &saved, nil
+	})
+}
+
+// ListSessionLog reads what was logged in a session, in the session's order,
+// for one of its members: an invitee gets ErrNotSessionMember, anyone else
+// ErrSessionNotFound. Sets and notes of someone who left or was removed are
+// left out (Q4: they stay in that person's own history only). Like every
+// session read, it never looks at buddy connections.
+func ListSessionLog(ctx context.Context, userID int64, sessionID uuid.UUID) ([]LoggedExercise, error) {
+	statuses, err := db.Select[string](ctx,
+		"select invite_status from session_participants where session_id = ? and user_id = ?", sessionID, userID)
+	if err != nil {
+		return nil, err
+	}
+	if len(statuses) == 0 || (statuses[0] != string(models.InviteInvited) && statuses[0] != string(models.InviteAccepted)) {
+		return nil, ErrSessionNotFound
+	}
+	if statuses[0] != string(models.InviteAccepted) {
+		return nil, ErrNotSessionMember
+	}
+
+	var (
+		sessionExercises []models.SessionExercise
+		sets             []models.SessionSet
+		notes            []models.SessionExerciseNote
+	)
+	err = task.Run(ctx,
+		func(ctx context.Context) (err error) {
+			sessionExercises, err = db.Select[models.SessionExercise](ctx,
+				"select * from session_exercises where session_id = ? order by position", sessionID)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			sets, err = db.Select[models.SessionSet](ctx, `
+				select logged.* from session_sets as logged
+				join session_participants as member
+					on member.session_id = logged.session_id and member.user_id = logged.user_id and member.invite_status = 'accepted'
+				where logged.session_id = ?
+				order by logged.user_id, logged.set_number`, sessionID)
+			return err
+		},
+		func(ctx context.Context) (err error) {
+			notes, err = db.Select[models.SessionExerciseNote](ctx, `
+				select noted.* from session_exercise_notes as noted
+				join session_participants as member
+					on member.session_id = noted.session_id and member.user_id = noted.user_id and member.invite_status = 'accepted'
+				where noted.session_id = ?
+				order by noted.user_id`, sessionID)
+			return err
+		},
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	logged := make([]LoggedExercise, len(sessionExercises))
+	indexByID := make(map[uuid.UUID]int, len(sessionExercises))
+	for index, sessionExercise := range sessionExercises {
+		logged[index] = LoggedExercise{SessionExercise: sessionExercise, Sets: []models.SessionSet{}, Notes: []models.SessionExerciseNote{}}
+		indexByID[sessionExercise.ID] = index
+	}
+	// The three reads aren't one snapshot: a set of an exercise removed in
+	// between has no exercise to go with, so it is skipped.
+	for _, set := range sets {
+		if index, isKnown := indexByID[set.SessionExerciseID]; isKnown {
+			logged[index].Sets = append(logged[index].Sets, set)
+		}
+	}
+	for _, note := range notes {
+		if index, isKnown := indexByID[note.SessionExerciseID]; isKnown {
+			logged[index].Notes = append(logged[index].Notes, note)
+		}
+	}
+
+	return logged, nil
+}
+
+// lockLoggingSession locks a session userID is a member of for a logging
+// write: it must be editable (ErrSessionClosed, ErrSessionLocked), and the
+// rest of the transaction runs as userID for the triggers.
+func lockLoggingSession(ctx context.Context, userID int64, sessionID uuid.UUID) (models.GymSession, error) {
+	session, err := lockMemberSession(ctx, userID, sessionID)
+	if err != nil {
+		return models.GymSession{}, err
+	}
+	if err := ensureSessionEditable(ctx, session); err != nil {
+		return models.GymSession{}, err
+	}
+
+	return session, setActingUser(ctx, userID)
+}
+
+// lockSessionExerciseForLogging locks the session of a session exercise (see
+// lockLoggingSession) and reads the session exercise again under that lock,
+// as it may have been removed meanwhile.
+func lockSessionExerciseForLogging(ctx context.Context, userID int64, sessionExerciseID uuid.UUID) (models.SessionExercise, error) {
+	sessionID, err := db.SelectOne[uuid.UUID](ctx, "select session_id from session_exercises where id = ?", sessionExerciseID)
+	if db.IsNotFound(err) {
+		return models.SessionExercise{}, ErrSessionExerciseNotFound
+	}
+	if err != nil {
+		return models.SessionExercise{}, err
+	}
+	if _, err := lockLoggingSession(ctx, userID, sessionID); err != nil {
+		return models.SessionExercise{}, err
+	}
+
+	sessionExercise, err := db.SelectOne[models.SessionExercise](ctx, "select * from session_exercises where id = ?", sessionExerciseID)
+	if db.IsNotFound(err) {
+		return models.SessionExercise{}, ErrSessionExerciseNotFound
+	}
+
+	return sessionExercise, err
+}
+
+// lockSetForLogging locks the session of a set (see lockLoggingSession) and
+// reads the set again under that lock. Only a member's set changes: what a
+// former participant logged stays as it was (ErrParticipantNotMember).
+func lockSetForLogging(ctx context.Context, userID int64, setID uuid.UUID) (models.SessionSet, error) {
+	sessionID, err := db.SelectOne[uuid.UUID](ctx, "select session_id from session_sets where id = ?", setID)
+	if db.IsNotFound(err) {
+		return models.SessionSet{}, ErrSetNotFound
+	}
+	if err != nil {
+		return models.SessionSet{}, err
+	}
+	if _, err := lockLoggingSession(ctx, userID, sessionID); err != nil {
+		return models.SessionSet{}, err
+	}
+
+	set, err := db.SelectOne[models.SessionSet](ctx, "select * from session_sets where id = ?", setID)
+	if db.IsNotFound(err) {
+		return models.SessionSet{}, ErrSetNotFound
+	}
+	if err != nil {
+		return models.SessionSet{}, err
+	}
+
+	return set, ensureLoggingParticipant(ctx, sessionID, set.UserID)
+}
+
+// ensureLoggingParticipant checks that sets and notes are for a member. It
+// reads is_session_member, like the triggers, never buddy_connections.
+func ensureLoggingParticipant(ctx context.Context, sessionID uuid.UUID, participantID int64) error {
+	isMember, err := db.SelectOne[bool](ctx, "select is_session_member(?, ?)", sessionID, participantID)
+	if err != nil {
+		return err
+	}
+	if !isMember {
+		return ErrParticipantNotMember
+	}
+
+	return nil
+}
+
+// setActingUser makes the rest of the transaction write as userID: the
+// triggers read it with acting_user_id() (the epic's uid()). Local to the
+// transaction, so a pooled connection never carries it over.
+func setActingUser(ctx context.Context, userID int64) error {
+	_, err := db.Exec(ctx, "select set_config('app.acting_user_id', ?, true)", strconv.FormatInt(userID, 10))
+
+	return err
+}
+
+// validateSetValues refuses weights with more than 2 decimals, which
+// numeric(6,2) would round silently; the ranges are the table's checks.
+func validateSetValues(values SetValues) error {
+	if !values.WeightKg.Round(2).Equal(values.WeightKg) {
+		return ErrInvalidSetValues
+	}
+
+	return nil
+}
+
+// loggingWriteError maps what the database refuses to the actions' errors.
+// The trigger codes only appear if a check here missed a case.
+func loggingWriteError(err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case db.FailureOf(err) == db.CheckViolation, sqlState(err) == numericOverflowState:
+		return ErrInvalidSetValues
+	case sqlState(err) == sessionNotEditableState:
+		return ErrSessionLocked
+	case sqlState(err) == notLoggingMemberState:
+		return ErrNotSessionMember
+	default:
+		return err
+	}
+}

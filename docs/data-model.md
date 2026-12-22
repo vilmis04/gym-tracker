@@ -11,7 +11,7 @@ users ─┬─< buddy_connections >─┬─ users
        │        │
        │        ├─< session_participants >── users
        │        │
-       │        └─< session_exercises >── exercises ──> machines      planned (E08)
+       │        └─< session_exercises >── exercises ──> machines
        │                  │                   │
        │                  ├─< session_sets    └─< exercise_tags >── tags
        │                  └─< session_exercise_notes
@@ -151,11 +151,11 @@ Rules (`actions/catalog.go`, `actions/exercise_search.go`, `actions/exercise_lib
 - **Recent** (`RecentExercises`, `GET /actions/exercises/recent`): the exercises the caller used, newest first, each once (default 8), from `exercise_usage`.
 - **Suggestions** (`SuggestExercises`, `GET /actions/exercises/suggestions`, E06-T03): what the exercise picker shows before typing, `{source, exercises}`: the caller's recent exercises (`source: "recent"`), or, while they have none, the seeded exercises with a `popular_rank` in that order (`source: "popular"`); default 8.
 - **Library** (`ListLibraryExercises`, page `GET /{locale}/exercises`, E06-T07): pages of 30 (offset; one extra row says whether more follow) of every exercise, filtered by `?q=` (ranked like the search, ties by display name; shorter than 2 characters ignored), `?tags=a,b` (an exercise has **every** tag, any `source`; unknown slugs are dropped), `?machine=<id>` and `?done=1` (rows in `exercise_usage` for the caller); without `q` alphabetically by display name in the locale, then machine. `ListLibraryMachines`: the machines exercises use, for the machine filter. **Exercise page** (`ViewLibraryExercise`, `GET /{locale}/exercises/{id}`): `ExerciseView` plus `ownMachine` (the machine when the caller created it, for Rename), `isUsed` (any user's row in `exercise_usage`) and `lastAttempt` (`{usedAt}`, the caller's latest `used_at`, or `null`). **Delete** (`DELETE /actions/exercises/{id}`): the creator only (`FORBIDDEN`), `CONFLICT` when `ErrExerciseInUse`.
-- **In use:** a machine that exercises use can't be deleted (`ErrMachineInUse`, FK `restrict`); an exercise used in a session can only be edited (`ErrExerciseInUse`) — `session_exercises.exercise_id` (E08-T01) must reference `exercises` with `on delete restrict`.
+- **In use:** a machine that exercises use can't be deleted (`ErrMachineInUse`, FK `restrict`); an exercise in a session can only be edited (`ErrExerciseInUse`): `session_exercises.exercise_id` references `exercises` with `on delete restrict`.
 
 #### `exercise_usage` (view)
 
-When a user used an exercise: `user_id bigint`, `exercise_id uuid`, `used_at timestamp`, any number of rows per pair (readers take `max(used_at)`). Empty for now (migration `2026_12_16_000001_add_exercise_search`); E08-T01 replaces it with a view over `session_sets` ⋈ `session_exercises`. Feeds "Recently used" (the picker's suggestions), the search tie-break and the library's "Only exercises I've done", "My last attempt" and up-front "Can't delete: used in sessions" (E06-T07).
+When a user used an exercise: `user_id bigint`, `exercise_id uuid`, `used_at timestamp`, one row per logged set (readers take `max(used_at)`). Since E08-T01 (migration `2026_12_18_000002_create_session_logging_tables`) a view over `session_sets` ⋈ `session_exercises` (`used_at` = the set's `created_at`): "used" means the user has a logged set of it (by whoever typed it, in any session, cancelled ones too); an exercise in a session without sets isn't used. Feeds "Recently used" (the picker's suggestions), the search tie-break and the library's "Only exercises I've done" and "My last attempt". The library's up-front "Can't delete: used in sessions" (`isUsed`) reads `session_exercises` instead, as the restrict reference does.
 
 ### `gym_sessions`
 Built in E07-T01 (migration `2026_12_18_000000_create_gym_sessions_tables`). Timestamps are UTC `timestamp`, like the other tables.
@@ -196,38 +196,44 @@ Helpers (SQL, `stable`): `is_session_member(target_session_id uuid, target_user_
 
 Edit lock (D7, E07-T06): a completed session is **locked** once `is_session_editable` is false. Every write to a session's details, participants (remove, leave) and, from E08, its exercises, sets and notes goes through `actions.ensureSessionEditable` after locking the session row: a cancelled session → `ErrSessionClosed` (`CONFLICT`), a locked one → `ErrSessionLocked` (`LOCKED`). Reopening checks the same window in the status trigger (`GS002`). Declining an invitation and inviting (only planned / active sessions) aren't affected.
 
-### `session_exercises`
-| Column | Type | Notes |
-|---|---|---|
-| id | uuid PK | |
-| session_id | uuid FK | |
-| exercise_id | uuid FK → exercises, `on delete restrict` | an exercise used in a session can't be deleted (E06-T01 relies on it) |
-| position | int | order within session |
-| added_by | bigint FK | |
-| created_at | timestamptz | |
+### Logged data (E08-T01)
 
-### `session_sets`
+Migration `2026_12_18_000002_create_session_logging_tables`. Written only through `actions/session_logging.go`, which runs each write as the **acting user** (`set_config('app.acting_user_id', id, true)` in its transaction, read by `acting_user_id()`; `GS006` without one). Triggers check every direct insert, update and delete with `ensure_can_log(session, user)`: the session `is_session_editable` (`GS004`), the acting user and the row's user (sets, notes) `is_session_member` (`GS005`); columns that identify a row never change (`GS007`). Writes made by a cascade or another trigger (`pg_trigger_depth() > 1`) skip the checks. Timestamps are UTC `timestamp`, set by the triggers.
+
+#### `session_exercises`
 | Column | Type | Notes |
 |---|---|---|
 | id | uuid PK | |
-| session_exercise_id | uuid FK | |
-| session_id | uuid FK | denormalized for access checks and broadcasts |
-| user_id | bigint FK | whose set it is |
-| set_number | int | 1..n per (session_exercise, user) |
-| weight_kg | numeric(6,2) check ≥ 0 | |
+| session_id | uuid FK → gym_sessions, `on delete cascade` | |
+| exercise_id | uuid FK → exercises, `on delete restrict` | an exercise in a session can't be deleted (E06-T01); unique `(session_id, exercise_id)`; index `(exercise_id, session_id)` |
+| position | int ≥ 1 | order within the session; a new one is appended by the trigger; unique `(session_id, position)` **deferrable** (reorders swap in one statement) |
+| added_by | bigint FK → users, nullable, `on delete set null` | the acting user (trigger) |
+| created_at / updated_at | timestamp | |
+
+#### `session_sets`
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| session_exercise_id | uuid FK → session_exercises, `on delete cascade` | |
+| session_id | uuid FK → gym_sessions, `on delete cascade` | from the session exercise (trigger), for access checks, the session's log and broadcasts; index |
+| user_id | bigint FK → users, `on delete cascade` | whose set it is; an accepted participant at every write; indexes `(user_id, created_at)`, `(user_id, session_exercise_id)` |
+| set_number | int ≥ 1 | 1..n per (session_exercise, user): the next on insert, numbered again after a delete (`renumber_session_sets`, per statement); unique, deferrable |
+| weight_kg | numeric(6,2) check ≥ 0 | 0 = bodyweight |
 | reps | int check 1..999 | |
-| recorded_by | bigint FK | who typed it |
-| created_at / updated_at | timestamptz | |
+| recorded_by | bigint FK → users, nullable, `on delete set null` | who typed the current values: the acting user on insert and update (trigger) |
+| created_at / updated_at | timestamp | |
 
-### `session_exercise_notes`
+#### `session_exercise_notes`
 | Column | Type | Notes |
 |---|---|---|
-| session_exercise_id | uuid FK | PK (session_exercise_id, user_id) |
-| session_id | uuid FK | denormalized |
-| user_id | bigint FK | |
-| note | text (≤ 1000 chars) | |
-| updated_by | bigint FK | |
-| updated_at | timestamptz | |
+| session_exercise_id | uuid FK → session_exercises, `on delete cascade` | PK (session_exercise_id, user_id) |
+| session_id | uuid FK → gym_sessions, `on delete cascade` | from the session exercise (trigger); index |
+| user_id | bigint FK → users, `on delete cascade` | whose note it is; an accepted participant |
+| note | text, 1..1000 characters | trimmed; a blank note is deleted instead |
+| updated_by | bigint FK → users, nullable, `on delete set null` | the acting user (trigger) |
+| created_at / updated_at | timestamp | |
+
+- **Former participants (Q4):** sets and notes of someone who left or was removed stay (their history reads them by `user_id`), but nobody writes them, the session's log (`ListSessionLog`) leaves them out, and an exercise holding them can't be removed (`ErrFormerParticipantSets`).
 
 ## Access summary
 
@@ -238,7 +244,7 @@ Edit lock (D7, E07-T06): a completed session is **locked** once `is_session_edit
 | machines, exercises, tags, exercise_tags, translations | any signed-in user | create; change own entries only (tags and translations: seed only) |
 | gym_sessions | session members + invited users | owner creates, edits details (not once cancelled or locked), cancels; any member starts, completes, reopens (inside the edit window) |
 | session_participants | session members + invited users (every row, with name and photo) | owner invites (only buddies, while planned / active) and removes (not once cancelled or locked); invitee accepts / declines; participant (not the owner) leaves (not once locked) |
-| session_exercises, session_sets, session_exercise_notes | session members | session members, while the session is not `cancelled` and not locked (D7) |
+| session_exercises, session_sets, session_exercise_notes | session members (only members' sets and notes) | session members, for any member (D2), while the session is not `cancelled` and not locked (D7) |
 
 ## Key queries (planned)
 

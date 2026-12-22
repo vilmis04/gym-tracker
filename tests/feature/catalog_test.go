@@ -306,17 +306,9 @@ func TestAnExerciseUsedInASessionCannotBeDeleted(t *testing.T) {
 	client := tests.New(t)
 	ruta := createUser(client, "Rūta")
 	exercise := createExercise(t, client, ruta, "Belt squat", nil)
-	// session_exercises arrives with E08-T01; until then a table stands in for
-	// session_exercises with the same ON DELETE RESTRICT reference. The test's
-	// transaction rolls it back with everything else...
-	_, err := db.Exec(client.Context(),
-		"create table session_exercises_stand_in (exercise_id uuid not null references exercises on delete restrict)")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.Exec(client.Context(), "insert into session_exercises_stand_in (exercise_id) values (?)", exercise.ID); err != nil {
-		t.Fatal(err)
-	}
+	// Being in a session is enough, even without sets: session_exercises
+	// refers to the exercise ON DELETE RESTRICT.
+	addSessionExercise(t, client, ruta, createSession(t, client, ruta, models.SessionActive), exercise.ID)
 
 	assertError(t, actions.DeleteExercise(client.Context(), ruta.ID, exercise.ID), actions.ErrExerciseInUse)
 	client.AssertDatabaseHas("exercises", db.Values{"id": exercise.ID})

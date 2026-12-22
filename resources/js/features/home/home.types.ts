@@ -2,6 +2,7 @@
 export interface OnboardingProgress {
   hasBuddy: boolean;
   hasStartedSession: boolean;
+  hasLoggedSet: boolean;
 }
 
 export interface OnboardingStepsProps {

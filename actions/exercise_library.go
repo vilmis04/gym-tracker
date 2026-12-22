@@ -42,8 +42,9 @@ type LibraryExercise struct {
 	LastAttempt *ExerciseAttempt `json:"lastAttempt"`
 }
 
-// ExerciseAttempt is when the reader last did an exercise. E08 adds what
-// they lifted then (exercise_usage only has when).
+// ExerciseAttempt is when the reader last did an exercise (their latest
+// logged set of it). E08-T03 adds what they lifted then (exercise_usage only
+// has when).
 type ExerciseAttempt struct {
 	UsedAt time.Time `json:"usedAt"`
 }
@@ -111,10 +112,10 @@ func ListLibraryMachines(ctx context.Context, locale string) ([]MachineSummary, 
 // ViewLibraryExercise reads an exercise for its library page (any exercise:
 // the catalog is shared), for userID in the locale.
 //
-// IsUsed reads exercise_usage, any user's: an exercise someone logged can't
-// be deleted. The database has the last word (DeleteExercise answers
-// ErrExerciseInUse for any session_exercises row), so the page also handles
-// a refused delete.
+// IsUsed is whether any session has the exercise (session_exercises, logged
+// sets or not): exactly what makes DeleteExercise answer ErrExerciseInUse
+// (the restrict reference), so Delete is disabled up front. The page still
+// handles a refused delete, for a session that adds it meanwhile.
 func ViewLibraryExercise(ctx context.Context, userID int64, locale string, exerciseID uuid.UUID) (LibraryExercise, error) {
 	view, err := ViewExercise(ctx, userID, locale, exerciseID)
 	if err != nil {
@@ -123,7 +124,7 @@ func ViewLibraryExercise(ctx context.Context, userID int64, locale string, exerc
 
 	usage, err := db.SelectOne[exerciseUsageSummary](ctx, `
 		select
-			exists (select 1 from exercise_usage where exercise_id = ?) as is_used,
+			exists (select 1 from session_exercises where exercise_id = ?) as is_used,
 			(select max(used_at) from exercise_usage where exercise_id = ? and user_id = ?) as last_used_at`,
 		exerciseID, exerciseID, userID)
 	if err != nil {

@@ -5,10 +5,12 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 	"uuid"
 
+	"app/actions"
 	"app/models"
 	"app/tests"
 )
@@ -122,6 +124,9 @@ func TestLeavingASessionTakesItAwayFromTheParticipant(t *testing.T) {
 	joinSession(t, client, session, ruta)
 	invite(t, client, session, ona)
 
+	squat := addSessionExercise(t, client, ruta, session, createExercise(t, client, ruta, "Belt squat", nil).ID)
+	rutasSet := logSet(t, client, ruta, squat, ruta, "60", 8)
+
 	// Someone only invited declines instead.
 	changeParticipation(client, ona, session, "leave").AssertStatus(403).AssertJSONPath("error", "FORBIDDEN")
 
@@ -131,9 +136,22 @@ func TestLeavingASessionTakesItAwayFromTheParticipant(t *testing.T) {
 	if got := sessionRowIDs(sessionsPage(client, ruta, nil).Prop[[]sessionRow]("upcoming")); slices.Contains(got, session.ID.String()) {
 		t.Errorf("upcoming = %q, still has the session left", got)
 	}
-	// Not a member any more: E08 refuses new sets (its logged sets stay hers).
+	// Not a member any more: nobody logs for her, and her logged sets stay
+	// hers as they were (her history reads them by user), out of the
+	// session's log for the others.
 	if isSessionMember(t, client, session, ruta) {
 		t.Error("ruta is still a member after leaving")
+	}
+	_, err := actions.LogSet(client.Context(), jonas.ID, squat.ID, ruta.ID, setValues("60", 8))
+	assertError(t, err, actions.ErrParticipantNotMember)
+	_, err = actions.UpdateSet(client.Context(), jonas.ID, rutasSet.ID, setValues("20", 8))
+	assertError(t, err, actions.ErrParticipantNotMember)
+	_, err = actions.ListSessionLog(client.Context(), ruta.ID, session.ID)
+	assertError(t, err, actions.ErrSessionNotFound)
+	client.AssertDatabaseHas("session_sets", db.Values{"id": rutasSet.ID, "user_id": ruta.ID, "weight_kg": 60})
+	client.AssertDatabaseHas("exercise_usage", db.Values{"user_id": ruta.ID, "exercise_id": squat.ExerciseID})
+	if sets := loggedSets(t, client, jonas, session); len(sets) != 0 {
+		t.Errorf("jonas sees %q, want none of hers", sets)
 	}
 	sessionPage(client, jonas, session).AssertProp("session.participants.1.inviteStatus", "left")
 	changeParticipation(client, ruta, session, "leave").AssertJSONPath("error", "NOT_FOUND")

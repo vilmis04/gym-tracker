@@ -177,7 +177,11 @@ describe("HomePage", () => {
     ({ locale, title, steps }) => {
       renderHome({
         locale,
-        onboarding: { hasBuddy: false, hasStartedSession: false },
+        onboarding: {
+          hasBuddy: false,
+          hasStartedSession: false,
+          hasLoggedSet: false,
+        },
       });
 
       const card = screen.getByRole("region", { name: title });
@@ -199,7 +203,11 @@ describe("HomePage", () => {
   it("marks done steps and sends the session steps to the active session", () => {
     renderHome({
       activeSession: ACTIVE,
-      onboarding: { hasBuddy: true, hasStartedSession: true },
+      onboarding: {
+        hasBuddy: true,
+        hasStartedSession: true,
+        hasLoggedSet: false,
+      },
     });
 
     const card = screen.getByRole("region", { name: "Get started" });
@@ -213,6 +221,22 @@ describe("HomePage", () => {
     ).toHaveAttribute("href", `/en/sessions/${ACTIVE.id}`);
     expect(
       within(card).getByRole("link", { name: "Log your first set" }),
+    ).toHaveAttribute("href", `/en/sessions/${ACTIVE.id}`);
+  });
+
+  it("marks the set step done once the user has a logged set", () => {
+    renderHome({
+      activeSession: ACTIVE,
+      onboarding: {
+        hasBuddy: true,
+        hasStartedSession: true,
+        hasLoggedSet: true,
+      },
+    });
+
+    const card = screen.getByRole("region", { name: "Get started" });
+    expect(
+      within(card).getByRole("link", { name: "Log your first set, done" }),
     ).toHaveAttribute("href", `/en/sessions/${ACTIVE.id}`);
   });
 });

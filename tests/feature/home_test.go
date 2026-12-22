@@ -126,6 +126,11 @@ func TestANewUserSeesOnboardingUntilTheyCompleteASession(t *testing.T) {
 	session := createSession(t, client, ruta, models.SessionActive)
 	assertOnboarding(&actions.OnboardingProgress{HasBuddy: true, HasStartedSession: true})
 
+	// Her first logged set marks the step; onboarding ends with a completed session.
+	squat := addSessionExercise(t, client, ruta, session, createExercise(t, client, ruta, "Belt squat", nil).ID)
+	logSet(t, client, ruta, squat, ruta, "60", 8)
+	assertOnboarding(&actions.OnboardingProgress{HasBuddy: true, HasStartedSession: true, HasLoggedSet: true})
+
 	changeStatus(t, client, ruta, session, models.SessionCompleted)
 	assertOnboarding(nil)
 }

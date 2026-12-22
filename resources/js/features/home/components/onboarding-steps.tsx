@@ -27,9 +27,9 @@ import type {
  * Home's new-user steps (E07-T07), shown until the user has completed a
  * session: a card with "Add a gym buddy" (the Buddies page with the
  * Add-buddy sheet open), "Start your first session" and "Log your first
- * set" (the active session if there is one, else the new session form;
- * logging sets comes with E08). A done step gets a check instead of its
- * number and stays a link, so it can be revisited.
+ * set" (the active session if there is one, else the new session form).
+ * A done step gets a check instead of its number and stays a link, so it
+ * can be revisited.
  */
 export function OnboardingSteps({
   progress,
@@ -55,7 +55,7 @@ export function OnboardingSteps({
         href: sessionHref,
         isDone: progress.hasStartedSession,
       },
-      { key: "logSet", href: sessionHref, isDone: false },
+      { key: "logSet", href: sessionHref, isDone: progress.hasLoggedSet },
     ];
   }, [locale, activeSessionId, progress]);
 
