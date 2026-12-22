@@ -206,7 +206,7 @@ Migration `2026_12_18_000002_create_session_logging_tables`. Written only throug
 | id | uuid PK | |
 | session_id | uuid FK → gym_sessions, `on delete cascade` | |
 | exercise_id | uuid FK → exercises, `on delete restrict` | an exercise in a session can't be deleted (E06-T01); unique `(session_id, exercise_id)`; index `(exercise_id, session_id)` |
-| position | int ≥ 1 | order within the session; a new one is appended by the trigger; unique `(session_id, position)` **deferrable** (reorders swap in one statement) |
+| position | int ≥ 1 | order within the session; a new one is appended by the trigger; unique `(session_id, position)` **deferrable** (reorders swap in one statement). May have gaps after a removal; `MoveSessionExercise` (E08-T02) renumbers the session's exercises 1..n in one `update … from (values …)` |
 | added_by | bigint FK → users, nullable, `on delete set null` | the acting user (trigger) |
 | created_at / updated_at | timestamp | |
 

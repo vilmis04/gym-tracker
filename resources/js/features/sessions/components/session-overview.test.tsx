@@ -55,6 +55,7 @@ describe("SessionPage", () => {
           inviteStatus="invited"
           canReopen={false}
           isLocked={false}
+          loggedExercises={[]}
         />,
         { locale },
       );
@@ -78,6 +79,7 @@ describe("SessionPage", () => {
         inviteStatus="accepted"
         canReopen={false}
         isLocked={false}
+        loggedExercises={[]}
       />,
       { locale: "en" },
     );
