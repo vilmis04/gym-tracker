@@ -11,6 +11,7 @@ const createSet = (weightKg: string, reps: number): DisplayedSet => ({
   reps,
   status: "saved",
   isNew: false,
+  recordedBy: null,
 });
 
 // Last time: 60×8 · 60×8 · 57,5×7.

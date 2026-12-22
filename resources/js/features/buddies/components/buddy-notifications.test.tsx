@@ -5,6 +5,7 @@ import { showToast } from "@/components/ui/toast";
 import type { Locale } from "@/lib/i18n/i18n.types";
 import type { SharedUser } from "@/lib/inertia/shared-props.types";
 import { getEcho } from "@/lib/realtime/echo";
+import { createFakeEcho } from "@tests/helpers/fake-echo";
 import { stubInertiaPage } from "@tests/helpers/inertia-page";
 import { renderWithIntl } from "@tests/helpers/render-with-intl";
 import { createTestUser } from "@tests/helpers/test-user";
@@ -16,7 +17,10 @@ import {
   REFRESH_THROTTLE_MS,
 } from "./use-buddy-notifications";
 
-vi.mock("@/lib/realtime/echo", () => ({ getEcho: vi.fn() }));
+vi.mock("@/lib/realtime/echo", () => ({
+  getEcho: vi.fn(),
+  getSocketId: vi.fn(),
+}));
 vi.mock(import("@/components/ui/toast"), async (importOriginal) => ({
   ...(await importOriginal()),
   showToast: vi.fn(),
@@ -48,48 +52,6 @@ const ACCEPTED_CHANGE = createChange({
   respondedAt: "2026-12-03T11:38:43.688Z",
 });
 
-/** A stand-in for Echo's private channel and the Pusher connection. */
-const createFakeEcho = () => {
-  const listeners = new Map<string, (payload: unknown) => void>();
-  const stateListeners = new Set<(state: { current: string }) => void>();
-  const echo = {
-    private: vi.fn((channel: string) => ({
-      listen: (event: string, listener: (payload: unknown) => void) => {
-        listeners.set(`${channel}:${event}`, listener);
-      },
-    })),
-    leave: vi.fn(),
-    connector: {
-      pusher: {
-        connection: {
-          state: "connecting",
-          bind: (
-            _event: string,
-            listener: (state: { current: string }) => void,
-          ) => stateListeners.add(listener),
-          unbind: (
-            _event: string,
-            listener: (state: { current: string }) => void,
-          ) => stateListeners.delete(listener),
-        },
-      },
-    },
-  };
-  return {
-    echo,
-    broadcast: (userId: string, payload: unknown) =>
-      act(() =>
-        listeners.get(`users.${userId}:${BUDDY_CONNECTION_CHANGED_EVENT}`)?.(
-          payload,
-        ),
-      ),
-    changeState: (current: string) =>
-      act(() => {
-        for (const listener of stateListeners) listener({ current });
-      }),
-  };
-};
-
 const VersionProbe = () => <output>{useBuddyConnectionsVersion()}</output>;
 
 const renderTree = () => (
@@ -99,6 +61,13 @@ const renderTree = () => (
 );
 
 let fakeEcho: ReturnType<typeof createFakeEcho>;
+
+const broadcastChange = (userId: string, payload: unknown) =>
+  fakeEcho.broadcast(
+    `users.${userId}`,
+    BUDDY_CONNECTION_CHANGED_EVENT,
+    payload,
+  );
 
 const renderNotifications = ({
   user = createTestUser({ id: ME }),
@@ -112,9 +81,7 @@ const renderNotifications = ({
 describe("BuddyNotifications", () => {
   beforeEach(() => {
     fakeEcho = createFakeEcho();
-    vi.mocked(getEcho).mockReturnValue(
-      fakeEcho.echo as unknown as ReturnType<typeof getEcho>,
-    );
+    vi.mocked(getEcho).mockReturnValue(fakeEcho.echo);
   });
 
   afterEach(() => {
@@ -124,15 +91,15 @@ describe("BuddyNotifications", () => {
   it("listens to nothing while signed out", () => {
     renderNotifications({ user: null });
 
-    expect(fakeEcho.echo.private).not.toHaveBeenCalled();
+    expect(fakeEcho.spies.private).not.toHaveBeenCalled();
   });
 
   it("listens on the user's private channel and leaves it on unmount", () => {
     const { unmount } = renderNotifications();
 
-    expect(fakeEcho.echo.private).toHaveBeenCalledWith(`users.${ME}`);
+    expect(fakeEcho.spies.private).toHaveBeenCalledWith(`users.${ME}`);
     unmount();
-    expect(fakeEcho.echo.leave).toHaveBeenCalledExactlyOnceWith(`users.${ME}`);
+    expect(fakeEcho.spies.leave).toHaveBeenCalledExactlyOnceWith(`users.${ME}`);
   });
 
   it("still reloads when the tab comes back while live updates are off", () => {
@@ -147,7 +114,7 @@ describe("BuddyNotifications", () => {
   it("reloads and shows a toast with View for a new request", () => {
     const { reload, visit } = renderNotifications();
 
-    fakeEcho.broadcast(ME, createChange());
+    broadcastChange(ME, createChange());
 
     expect(reload).toHaveBeenCalledOnce();
     expect(screen.getByRole("status")).toHaveTextContent("1");
@@ -166,7 +133,7 @@ describe("BuddyNotifications", () => {
   it("shows a toast when the user's request is accepted, in Lithuanian too", () => {
     renderNotifications({ locale: "lt" });
 
-    fakeEcho.broadcast(ME, ACCEPTED_CHANGE);
+    broadcastChange(ME, ACCEPTED_CHANGE);
 
     expect(showToast).toHaveBeenCalledWith(
       "Jūs ir Jonas Jonaitis dabar treniruočių draugai",
@@ -177,10 +144,10 @@ describe("BuddyNotifications", () => {
   it("shows the same event once, however often it arrives", () => {
     renderNotifications();
 
-    fakeEcho.broadcast(ME, createChange());
-    fakeEcho.broadcast(ME, createChange());
-    fakeEcho.broadcast(ME, ACCEPTED_CHANGE);
-    fakeEcho.broadcast(ME, ACCEPTED_CHANGE);
+    broadcastChange(ME, createChange());
+    broadcastChange(ME, createChange());
+    broadcastChange(ME, ACCEPTED_CHANGE);
+    broadcastChange(ME, ACCEPTED_CHANGE);
 
     expect(showToast).toHaveBeenCalledTimes(2);
   });
@@ -189,14 +156,11 @@ describe("BuddyNotifications", () => {
     vi.useFakeTimers();
     const { reload } = renderNotifications();
 
-    fakeEcho.broadcast(
-      ME,
-      createChange({ requesterId: ME, addresseeId: JONAS }),
-    );
+    broadcastChange(ME, createChange({ requesterId: ME, addresseeId: JONAS }));
     await act(() => vi.advanceTimersByTimeAsync(REFRESH_THROTTLE_MS));
-    fakeEcho.broadcast(ME, createChange({ deleted: true }));
+    broadcastChange(ME, createChange({ deleted: true }));
     await act(() => vi.advanceTimersByTimeAsync(REFRESH_THROTTLE_MS));
-    fakeEcho.broadcast(ME, { connectionId: "nope" });
+    broadcastChange(ME, { connectionId: "nope" });
     await act(() => vi.advanceTimersByTimeAsync(REFRESH_THROTTLE_MS));
 
     expect(reload).toHaveBeenCalledTimes(3);
@@ -207,9 +171,9 @@ describe("BuddyNotifications", () => {
     vi.useFakeTimers();
     const { reload } = renderNotifications();
 
-    fakeEcho.broadcast(ME, createChange({ deleted: true }));
-    fakeEcho.broadcast(ME, createChange({ deleted: true }));
-    fakeEcho.broadcast(ME, createChange({ deleted: true }));
+    broadcastChange(ME, createChange({ deleted: true }));
+    broadcastChange(ME, createChange({ deleted: true }));
+    broadcastChange(ME, createChange({ deleted: true }));
     expect(reload).toHaveBeenCalledOnce();
 
     await act(() => vi.advanceTimersByTimeAsync(REFRESH_THROTTLE_MS));
@@ -266,7 +230,7 @@ describe("BuddyNotifications", () => {
     });
     rerender(renderTree());
 
-    expect(fakeEcho.echo.leave).toHaveBeenCalledExactlyOnceWith(`users.${ME}`);
-    expect(fakeEcho.echo.private).toHaveBeenLastCalledWith("users.3");
+    expect(fakeEcho.spies.leave).toHaveBeenCalledExactlyOnceWith(`users.${ME}`);
+    expect(fakeEcho.spies.private).toHaveBeenLastCalledWith("users.3");
   });
 });

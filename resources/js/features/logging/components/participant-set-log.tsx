@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useTranslations } from "use-intl";
 
 import { getNextSetDefaults } from "../next-set-defaults";
@@ -10,12 +11,14 @@ import type { LastAttemptSet, ParticipantSetLogProps } from "../logging.types";
 /**
  * One participant's sets of an exercise and, for editors, the **Add set**
  * row under them (E08-T04): the card's selected participant on phones, a
- * column on desktop. Their note (E08-T06) sits between the two. The Add set row starts at `getNextSetDefaults`: the
+ * column on desktop. A set someone else typed for them shows that
+ * person's avatar (E08-T07). Their note (E08-T06) sits between the two. The Add set row starts at `getNextSetDefaults`: the
  * last attempt's set N, else this session's previous set (E08-T05).
  */
 export function ParticipantSetLog({
   entry,
   participant,
+  participants,
   sets,
   lastAttempt,
   canEdit,
@@ -24,6 +27,10 @@ export function ParticipantSetLog({
   layout,
 }: ParticipantSetLogProps) {
   const translate = useTranslations("logging");
+  const participantsById = useMemo(
+    () => new Map(participants.map((person) => [person.id, person])),
+    [participants],
+  );
   const lastAttemptSets =
     lastAttempt.status === "ready" && lastAttempt.lastAttempt !== null
       ? lastAttempt.lastAttempt.sets
@@ -40,6 +47,11 @@ export function ParticipantSetLog({
             <SetRow
               key={set.id}
               set={set}
+              recorder={
+                set.recordedBy === participant.id || set.recordedBy === null
+                  ? null
+                  : (participantsById.get(set.recordedBy) ?? null)
+              }
               canEdit={canEdit}
               layout={layout}
               onUpdate={(values) => setLog.updateSet(set.id, values)}

@@ -451,6 +451,98 @@ describe("Set logging", () => {
   });
 });
 
+describe("Live sync", () => {
+  it("shows a set this device is still saving once when another member's change reloads it", async () => {
+    const pending = deferResult<SessionLogSet>();
+    vi.mocked(logSet).mockReturnValueOnce(pending.promise);
+    const { user, finishReload } = renderLog();
+    await openCard(user);
+    await user.click(screen.getByRole("button", { name: "Add set 3" }));
+    const setId = vi.mocked(logSet).mock.calls[0]?.[0].setId ?? "";
+
+    // Jonas logged a set: the reload holds this device's set already.
+    const ownSet = createSet(setId, RUTA.id, 3, "82.50", 8);
+    finishReload([
+      createEntry([
+        RUTA_FIRST,
+        RUTA_SECOND,
+        ownSet,
+        JONAS_FIRST,
+        createSet(
+          "5e7c0000-0000-4000-8000-000000000004",
+          JONAS.id,
+          2,
+          "60.00",
+          10,
+        ),
+      ]),
+    ]);
+
+    expect(getSetRows(RUTA.displayName)).toEqual([
+      "180 kg × 8",
+      "282.5 kg × 8",
+      "382.5 kg × 8",
+    ]);
+    pending.resolve({ ok: true, data: ownSet });
+    await waitFor(() =>
+      expect(getSetRows(RUTA.displayName)).toEqual([
+        "180 kg × 8",
+        "282.5 kg × 8",
+        "382.5 kg × 8",
+      ]),
+    );
+  });
+
+  it("shows who logged a set for someone else", async () => {
+    const { user } = renderLog({
+      entries: [
+        createEntry([
+          RUTA_FIRST,
+          { ...JONAS_FIRST, recordedBy: RUTA.id },
+          {
+            ...createSet(
+              "5e7c0000-0000-4000-8000-000000000004",
+              JONAS.id,
+              2,
+              "60.00",
+              10,
+            ),
+            recordedBy: JONAS.id,
+          },
+        ]),
+      ],
+    });
+    await openCard(user);
+    expect(getSetRows(RUTA.displayName)).toEqual(["180 kg × 8"]);
+
+    await user.click(screen.getByRole("button", { name: /Jonas Jonaitis/ }));
+
+    expect(getSetRows(JONAS.displayName)).toEqual([
+      "160 kg × 10RŽLogged by Rūta Žemaitė.",
+      "260 kg × 10",
+    ]);
+  });
+
+  it("sends sets that couldn't be saved again once the browser is back online", async () => {
+    vi.mocked(logSet)
+      .mockResolvedValueOnce({ ok: false, error: "UNKNOWN" })
+      .mockResolvedValueOnce(SAVED);
+    const { user, reload } = renderLog();
+    await openCard(user);
+    await user.click(screen.getByRole("button", { name: "Add set 3" }));
+    await screen.findByRole("button", { name: "Retry set 3" });
+
+    act(() => window.dispatchEvent(new Event("online")));
+
+    const [first, second] = vi.mocked(logSet).mock.calls;
+    expect(second?.[0]).toEqual(first?.[0]);
+    await waitFor(() => expect(reload).toHaveBeenCalled());
+    expect(
+      screen.queryByRole("button", { name: "Retry set 3" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
 describe("Last attempt", () => {
   const RUTA_FIRST_ONLY = createEntry([RUTA_FIRST]);
 

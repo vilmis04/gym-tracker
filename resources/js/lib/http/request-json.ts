@@ -2,7 +2,10 @@ import * as Sentry from "@sentry/react";
 import { z } from "zod";
 
 import { ErrorCode } from "@/lib/errors";
+import { getSocketId } from "@/lib/realtime/echo";
 import { fail, type Result } from "@/lib/result";
+
+import { readCookie } from "./read-cookie";
 
 import type { JsonRequest } from "./http.types";
 
@@ -18,7 +21,9 @@ import type { JsonRequest } from "./http.types";
  * as `X-XSRF-TOKEN` for the server's CSRF check. A kept-alive request
  * (`isKeptAlive`) carries both too, so it passes the check even when sent
  * as the page goes away (which `navigator.sendBeacon`, without headers,
- * would not).
+ * would not). Once the page is connected to Reverb, its socket id goes as
+ * `X-Socket-ID`, so the server's broadcast of the change leaves this tab
+ * out (`broadcast.ToOthers`): it shows its own change already.
  */
 export async function requestJson<Schema extends z.ZodType>({
   method,
@@ -63,17 +68,6 @@ export async function requestJson<Schema extends z.ZodType>({
   return { ok: true, data: data.data };
 }
 
-/** The value of a cookie the page's scripts may read, e.g. `XSRF-TOKEN`. */
-export function readCookie(name: string): string | undefined {
-  const prefix = `${name}=`;
-  const entry = document.cookie
-    .split("; ")
-    .find((cookie) => cookie.startsWith(prefix));
-  return entry === undefined
-    ? undefined
-    : decodeURIComponent(entry.slice(prefix.length));
-}
-
 const resultSchema = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(true), data: z.unknown() }),
   z.object({ ok: z.literal(false), error: z.enum(ErrorCode) }),
@@ -99,6 +93,10 @@ const buildHeaders = (hasBody: boolean): HeadersInit => {
   if (hasBody) headers["Content-Type"] = "application/json";
   const csrfToken = readCookie("XSRF-TOKEN");
   if (csrfToken !== undefined) headers["X-XSRF-TOKEN"] = csrfToken;
+  const socketId = getSocketId();
+  if (socketId !== undefined && socketId !== "") {
+    headers["X-Socket-ID"] = socketId;
+  }
   return headers;
 };
 

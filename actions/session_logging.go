@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/task"
 	"uuid"
 
+	"app/events"
 	"app/models"
 )
 
@@ -88,7 +89,9 @@ func AddSessionExercise(ctx context.Context, userID int64, sessionID, exerciseID
 			return models.SessionExercise{}, loggingWriteError(err)
 		}
 
-		return sessionExercise, nil
+		changed := events.NewSessionChanged(sessionID, userID, events.SessionExercisesChanged).ForSessionExercise(sessionExercise.ID)
+
+		return sessionExercise, dispatchSessionChange(ctx, changed)
 	})
 }
 
@@ -118,9 +121,12 @@ func RemoveSessionExercise(ctx context.Context, userID int64, sessionExerciseID 
 			return ErrFormerParticipantSets
 		}
 
-		_, err = db.Exec(ctx, "delete from session_exercises where id = ?", sessionExercise.ID)
+		if _, err := db.Exec(ctx, "delete from session_exercises where id = ?", sessionExercise.ID); err != nil {
+			return loggingWriteError(err)
+		}
 
-		return loggingWriteError(err)
+		return dispatchSessionChange(ctx, events.NewSessionChanged(sessionExercise.SessionID, userID, events.SessionExercisesChanged).
+			ForSessionExercise(sessionExercise.ID))
 	})
 }
 
@@ -148,13 +154,21 @@ func MoveSessionExercise(ctx context.Context, userID int64, sessionExerciseID uu
 			rows = append(rows, "(?::uuid, ?::integer)")
 			bindings = append(bindings, id, index+1)
 		}
-		_, err = db.Exec(ctx, `
+		moved, err := db.Exec(ctx, `
 			update session_exercises as moved set position = reordered.position
 			from (values `+strings.Join(rows, ", ")+`) as reordered (id, position)
 			where moved.id = reordered.id and moved.position <> reordered.position`,
 			bindings...)
+		if err != nil {
+			return loggingWriteError(err)
+		}
+		// Moving to where it already is changes nothing.
+		if movedCount, err := moved.RowsAffected(); err != nil || movedCount == 0 {
+			return err
+		}
 
-		return loggingWriteError(err)
+		return dispatchSessionChange(ctx, events.NewSessionChanged(sessionExercise.SessionID, userID, events.SessionExercisesChanged).
+			ForSessionExercise(sessionExercise.ID))
 	})
 }
 
@@ -206,15 +220,22 @@ func LogSets(ctx context.Context, userID int64, sessionExerciseID uuid.UUID, par
 		}
 
 		sets := make([]models.SessionSet, 0, len(newSets))
+		setIDs := make([]uuid.UUID, 0, len(newSets))
 		for _, newSet := range newSets {
 			set, err := insertSetOnce(ctx, sessionExercise.ID, participantID, newSet)
 			if err != nil {
 				return nil, err
 			}
 			sets = append(sets, set)
+			setIDs = append(setIDs, set.ID)
 		}
 
-		return sets, nil
+		changed := events.NewSessionChanged(sessionExercise.SessionID, userID, events.SessionSetsChanged).
+			ForSessionExercise(sessionExercise.ID).
+			ForParticipant(participantID).
+			WithSets(setIDs...)
+
+		return sets, dispatchSessionChange(ctx, changed)
 	})
 }
 
@@ -232,8 +253,11 @@ func UpdateSet(ctx context.Context, userID int64, setID uuid.UUID, values SetVal
 		set, err := db.SelectOne[models.SessionSet](ctx,
 			"update session_sets set weight_kg = ?, reps = ? where id = ? returning *",
 			values.WeightKg, values.Reps, setID)
+		if err != nil {
+			return models.SessionSet{}, loggingWriteError(err)
+		}
 
-		return set, loggingWriteError(err)
+		return set, dispatchSessionChange(ctx, setChanged(userID, set))
 	})
 }
 
@@ -241,13 +265,16 @@ func UpdateSet(ctx context.Context, userID int64, setID uuid.UUID, values SetVal
 // up a number (the database renumbers them).
 func DeleteSet(ctx context.Context, userID int64, setID uuid.UUID) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
-		if _, err := lockSetForLogging(ctx, userID, setID); err != nil {
+		set, err := lockSetForLogging(ctx, userID, setID)
+		if err != nil {
 			return err
 		}
 
-		_, err := db.Exec(ctx, "delete from session_sets where id = ?", setID)
+		if _, err := db.Exec(ctx, "delete from session_sets where id = ?", setID); err != nil {
+			return loggingWriteError(err)
+		}
 
-		return loggingWriteError(err)
+		return dispatchSessionChange(ctx, setChanged(userID, set))
 	})
 }
 
@@ -269,10 +296,17 @@ func SaveSessionExerciseNote(ctx context.Context, userID int64, sessionExerciseI
 			return nil, err
 		}
 
+		changed := events.NewSessionChanged(sessionExercise.SessionID, userID, events.SessionNotesChanged).
+			ForSessionExercise(sessionExercise.ID).
+			ForParticipant(participantID)
 		if note == "" {
 			_, err := db.Exec(ctx, "delete from session_exercise_notes where session_exercise_id = ? and user_id = ?",
 				sessionExercise.ID, participantID)
-			return nil, loggingWriteError(err)
+			if err != nil {
+				return nil, loggingWriteError(err)
+			}
+
+			return nil, dispatchSessionChange(ctx, changed)
 		}
 
 		saved, err := db.SelectOne[models.SessionExerciseNote](ctx, `
@@ -285,7 +319,7 @@ func SaveSessionExerciseNote(ctx context.Context, userID int64, sessionExerciseI
 			return nil, loggingWriteError(err)
 		}
 
-		return &saved, nil
+		return &saved, dispatchSessionChange(ctx, changed)
 	})
 }
 
@@ -465,6 +499,13 @@ func insertSetOnce(ctx context.Context, sessionExerciseID uuid.UUID, participant
 		newSet.ID, sessionExerciseID, participantID, newSet.Values.WeightKg, newSet.Values.Reps)
 
 	return set, loggingWriteError(err)
+}
+
+func setChanged(userID int64, set models.SessionSet) events.SessionChanged {
+	return events.NewSessionChanged(set.SessionID, userID, events.SessionSetsChanged).
+		ForSessionExercise(set.SessionExerciseID).
+		ForParticipant(set.UserID).
+		WithSets(set.ID)
 }
 
 func validateSetValues(values SetValues) error {

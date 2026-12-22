@@ -12,8 +12,10 @@ import { orderLoggingParticipants } from "@/features/logging/logging-participant
 import { InvitationBanner } from "@/features/sessions/components/invitation-banner";
 import { SessionControls } from "@/features/sessions/components/session-controls";
 import { SessionOverview } from "@/features/sessions/components/session-overview";
+import { SessionSyncStatus } from "@/features/sessions/components/session-sync-status";
 import { useSessionManagement } from "@/features/sessions/components/use-session-management";
 import { useSessionParticipation } from "@/features/sessions/components/use-session-participation";
+import { useSessionSync } from "@/features/sessions/components/use-session-sync";
 import { useSessionTime } from "@/features/sessions/components/use-session-time";
 import { useSessionTitles } from "@/features/sessions/components/use-session-titles";
 import type { SessionPageProps } from "@/features/sessions/sessions.types";
@@ -31,6 +33,9 @@ import type { SessionPageProps } from "@/features/sessions/sessions.types";
  * An invitee sees a read-only preview (details and participants) under
  * "Jonas invited you. Join?" with **Decline** / **Accept** while the
  * session is open (E07-T04).
+ *
+ * Members see the others' changes live (E08-T07, `useSessionSync`): who
+ * else has the page open, and "Offline – changes will sync" while offline.
  */
 export default function SessionPage({
   session,
@@ -64,6 +69,7 @@ export default function SessionPage({
   const { status } = session;
   const isOpen = status === "planned" || status === "active";
   const isMember = inviteStatus === "accepted";
+  const sync = useSessionSync({ sessionId: session.id, isEnabled: isMember });
   // Cancelled and locked sessions show what was logged, read-only.
   const canLog =
     isMember && !isLocked && (status === "active" || status === "completed");
@@ -115,6 +121,13 @@ export default function SessionPage({
         tabIndex={-1}
         className="flex flex-col gap-6 outline-none"
       >
+        {isMember && (
+          <SessionSyncStatus
+            participants={session.participants}
+            viewerIds={sync.viewerIds}
+            isOffline={sync.isOffline}
+          />
+        )}
         {status === "cancelled" && (
           <p className="max-w-2xl rounded-xl bg-surface p-4.5 font-medium">
             {translate("cancelledBanner")}

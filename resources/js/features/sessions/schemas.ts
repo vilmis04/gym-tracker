@@ -67,3 +67,15 @@ export const createdSessionSchema = z.object({ id: z.uuid() });
 function toNullWhenBlank(text: string): string | null {
   return text === "" ? null : text;
 }
+
+/**
+ * A change of a session on its presence channel (events.SessionChanged in
+ * Go, E08-T07). Only what decides the reload is read.
+ */
+export const sessionChangedSchema = z.object({
+  sessionId: z.string(),
+  change: z.enum(["exercises", "sets", "notes", "participants", "session"]),
+});
+
+/** Someone on a session's presence channel (handlers/sessions.ChannelMember). */
+export const sessionViewerSchema = z.object({ id: userIdSchema });

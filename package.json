@@ -16,6 +16,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "e2e": "node tests/e2e/session-sync.e2e.mts",
     "og:images": "node scripts/generate-og-images.mts",
     "docker:build": "sh scripts/docker-build.sh"
   },

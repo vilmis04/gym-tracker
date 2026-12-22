@@ -200,6 +200,8 @@ Edit lock (D7, E07-T06): a completed session is **locked** once `is_session_edit
 
 Migration `2026_12_18_000002_create_session_logging_tables`. Written only through `actions/session_logging.go`, which runs each write as the **acting user** (`set_config('app.acting_user_id', id, true)` in its transaction, read by `acting_user_id()`; `GS006` without one). Triggers check every direct insert, update and delete with `ensure_can_log(session, user)`: the session `is_session_editable` (`GS004`), the acting user and the row's user (sets, notes) `is_session_member` (`GS005`); columns that identify a row never change (`GS007`). Writes made by a cascade or another trigger (`pg_trigger_depth() > 1`) skip the checks. Timestamps are UTC `timestamp`, set by the triggers.
 
+Realtime (E08-T07): no table of its own. Each write action dispatches `events.SessionChanged` inside its transaction (sent after the commit) to the presence channel `presence-sessions.{id}`, which only `is_session_member` users may join; the payload carries ids only (session, change kind, actor, session exercise, set ids, participant), never set values or note text.
+
 #### `session_exercises`
 | Column | Type | Notes |
 |---|---|---|

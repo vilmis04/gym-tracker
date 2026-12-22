@@ -6,6 +6,7 @@ package devtools
 import (
 	"errors"
 	"net/http"
+	"strings"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/db"
@@ -70,7 +71,9 @@ func TestError(r *web.Request) *web.Response {
 }
 
 // SignIn signs in as the user with ?email= (default: the seeded
-// test@example.com) without Google, for local development only.
+// test@example.com) without Google, for local development only. With
+// ?name= a missing user is created first, so a browser script (the e2e
+// tests, E08-T07) can bring its own users.
 func SignIn(r *web.Request) *web.Response {
 	if !services.From(r).LocalSignIn {
 		return web.Abort(http.StatusNotFound)
@@ -81,6 +84,11 @@ func SignIn(r *web.Request) *web.Response {
 		email = "test@example.com"
 	}
 	user, err := model.Query[models.User]().WhereEq("email", email).First(r)
+	name := strings.TrimSpace(r.URL.Query().Get("name"))
+	if db.IsNotFound(err) && name != "" {
+		user = models.User{Name: name, Email: email, InviteCode: models.NewInviteCode(), Locale: localization.Preferred(r), Theme: "system"}
+		err = model.Create(r, &user)
+	}
 	if db.IsNotFound(err) {
 		return web.Abort(http.StatusNotFound)
 	}

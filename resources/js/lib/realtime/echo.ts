@@ -1,7 +1,7 @@
 import Echo from "laravel-echo";
 import Pusher from "pusher-js";
 
-import { readCookie } from "@/lib/http/request-json";
+import { readCookie } from "@/lib/http/read-cookie";
 import type { BroadcastingConfig } from "@/lib/inertia/shared-props.types";
 
 /**
@@ -29,6 +29,14 @@ export function getEcho(config: BroadcastingConfig): Echo<"reverb"> | null {
     auth: { headers: { "X-XSRF-TOKEN": readCookie("XSRF-TOKEN") ?? "" } },
   });
   return echo;
+}
+
+/**
+ * This tab's Reverb connection (`X-Socket-ID`), once connected; `undefined`
+ * before that or with live updates off.
+ */
+export function getSocketId(): string | undefined {
+  return echo?.socketId();
 }
 
 let echo: Echo<"reverb"> | null = null;

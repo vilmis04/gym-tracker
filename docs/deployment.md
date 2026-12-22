@@ -6,7 +6,7 @@ Production runs as one **Docker Compose** resource on a self-hosted [Coolify v4]
 |---|---|---|---|
 | `app` | `./app migrate --force && ./app db:seed catalog --force && exec ./app` | 8000 | `https://<prod-domain>` |
 | `reverb` | `./app reverb:start` (WebSocket server) | 8080 | `https://<ws-domain>` |
-| `queue` | `./app queue:work` (sends broadcasts) | — | no |
+| `queue` | `./app queue:work --sleep=1` (sends broadcasts; polls every second so a session's live updates arrive within 2 s) | — | no |
 | `db` | `postgres:16-alpine`, volume `postgres-data` | 5432 | no |
 
 All three app services run the same image: a static Go binary plus `public/` (built Vite assets) on Alpine, as a non-root user. The image has no secrets; everything comes from runtime variables.
@@ -130,7 +130,7 @@ Coolify builds the image, starts the new containers, and switches traffic once `
 ### Smoke test after a deploy
 
 1. `curl -s https://<prod-domain>/api/health` → `{"status":"ok","version":"<sha>"}`.
-2. Sign in with Google; open *Buddies* in two browsers and send a request: the other browser shows it without reloading (Reverb + queue).
+2. Sign in with Google; open *Buddies* in two browsers and send a request: the other browser shows it without reloading (Reverb + queue). Then open a session you both joined in both browsers: each shows the other under "Here now", and a set logged in one shows in the other within 2 s.
 3. With `SENTRY_DSN` set: set `ENABLE_TEST_ERROR_PAGE=true`, *Restart*, open `/debug/error`, trigger both errors, check them in Sentry with release = SHA, then remove the variable and restart.
 
 ## Roll back
@@ -178,5 +178,5 @@ Schedule it (cron or Coolify *Scheduled tasks* on the `db` service) and copy the
 | `/api/health` reports an old or empty `version` | Traffic still goes to the old container, or `SOURCE_COMMIT` wasn't passed: check the deployment log. |
 | Google says `redirect_uri_mismatch` | The client's redirect URI must be exactly `<APP_URL>/auth/google/callback`; check `APP_URL` has `https` and no trailing slash. |
 | Sign-in loops back to the sign-in page | `APP_URL` doesn't match the domain (cookies) or `APP_KEY` changed. |
-| Live updates don't arrive | Browser console: the WebSocket to `wss://<ws-domain>` must connect (check the `reverb` domain and `REVERB_PUBLIC_HOST`). If it connects but nothing arrives, check the `queue` logs: broadcasts go through the queue. `POST /broadcasting/auth` `403` means the user asked for someone else's channel. |
+| Live updates don't arrive | Browser console: the WebSocket to `wss://<ws-domain>` must connect (check the `reverb` domain and `REVERB_PUBLIC_HOST`). If it connects but nothing arrives, check the `queue` logs: broadcasts go through the queue. `POST /broadcasting/auth` `403` means the user asked for someone else's channel, or for a session they aren't an accepted member of (`presence-sessions.{id}`). Session updates late by about 3 s: the `queue` service runs without `--sleep=1`. |
 | Disk full | Coolify → Server → *Docker cleanup*. |

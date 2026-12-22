@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { FOCUS_RING_CLASS_NAME } from "@/components/ui/focus-ring";
 import { useFormat } from "@/lib/i18n/format/use-format";
@@ -18,10 +19,13 @@ import type { SetDraft, SetRowProps } from "../logging.types";
  * values edits them inline (the same steppers, **Save** / **Cancel**, Esc
  * cancels). A set being saved is dimmed; one that couldn't be saved says
  * so under its values with **Retry**, and its × discards the change. A
- * read-only log shows the values alone.
+ * read-only log shows the values alone. A set someone else typed for the
+ * participant shows that person's avatar before the × (E08-T07), as a
+ * note saved by someone else does.
  */
 export function SetRow({
   set,
+  recorder,
   canEdit,
   layout,
   onUpdate,
@@ -172,6 +176,20 @@ export function SetRow({
           </span>
         )}
       </div>
+      {recorder !== null && (
+        <>
+          <Avatar
+            name={recorder.displayName}
+            imageUrl={recorder.avatarUrl}
+            size="sm"
+            isDecorative
+            className="shrink-0"
+          />
+          <span className="sr-only">
+            {translate("setRecordedBy", { name: recorder.displayName })}
+          </span>
+        </>
+      )}
       {canEdit && !isSaving && (
         <Button
           variant="ghost"

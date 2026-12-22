@@ -5,8 +5,9 @@
 | Feature (HTTP, database, broadcasts) | `go test` + `go.laravel.com` `laraveltest` | `tests/feature/*_test.go`                        | `go test ./...`                   |
 | Unit, component                      | Vitest + React Testing Library + jsdom     | next to the code: `resources/js/**/*.test.ts(x)` | `npm test` · `npm run test:watch` |
 | Scripts                              | Vitest (Node)                              | `tests/unit/scripts/`                            | part of `npm test`                |
+| End-to-end (two browsers)            | Playwright (library, Chromium)             | `tests/e2e/*.e2e.mts`                            | `npm run e2e` (local stack)       |
 
-CI runs all of them on every PR ([docs/ci.md](../docs/ci.md)).
+CI runs all of them on every PR ([docs/ci.md](../docs/ci.md)), except the end-to-end check ([End-to-end](#end-to-end)).
 
 ```
 tests/
@@ -27,10 +28,12 @@ tests/
                        session_exercises_test.go (session page's exercise list: add / remove / move endpoints, loggedExercises prop, LOCKED / cancelled),
                        session_sets_test.go (set endpoints: log / edit / delete for any member, idempotent client ids, validation, LOCKED / cancelled; Copy all batch: in order, all or none),
                        session_notes_test.go (note endpoint: any member, last save wins, blank deletes, 1000 characters, members only, editor's name on the page),
+                       session_sync_test.go (live sync: every session write broadcasts SessionChanged after commit, the sender's socket left out, members-only presence channel),
                        last_attempts_test.go (last attempt endpoint: D6, participants only, canOpenSession, 2-year load test with EXPLAIN),
                        home_test.go (Home: active session, Up next, pending counts matching their pages, onboarding),
-                       app_test.go (locales, page head, preferences, channels, health, dev pages)
-  helpers/             Vitest helpers: renderWithIntl(), stubInertiaPage() / createPage(), createTestUser()
+                       app_test.go (locales, page head, preferences, channels, health, dev pages, local sign-in)
+  e2e/                 session-sync.e2e.mts: two members' phones in two browser contexts (E08-T07)
+  helpers/             Vitest helpers: renderWithIntl(), stubInertiaPage() / createPage(), createTestUser(), createFakeEcho()
   setup/unit.ts        Vitest setup: jest-dom, an Inertia mock, browser APIs jsdom lacks
   unit/scripts/        tests of scripts/ (deploy scripts against a fake Coolify server,
                        raw-color guard, contrast check, translations check)
@@ -43,7 +46,7 @@ tests/
 - Start with `client := tests.New(t)` (or `tests.New(t, laraveltest.Env(map[string]string{…}))` for a setting), arrange data with factories (`client.Create(factories.User, …)`), act as a user with `client.ActingAs(&user)`.
 - The client follows redirects: `AssertRedirect` checks the first hop; later assertions (Inertia page, props, flash) apply to the page it ended on.
 - Google is faked: `client.FakeSocial(social.Google, &social.Profile{…})` or `FakeSocialDenied`.
-- Broadcasts: `broadcasttest.New(client).AssertBroadcasted(func(e events.X, b broadcasttest.Broadcast) bool { … })`.
+- Broadcasts: `broadcasttest.New(client).AssertBroadcasted(func(e events.X, b broadcasttest.Broadcast) bool { … })`; `describeSessionChanges` (`session_sync_test.go`) lists a session's changes as "sets by Rūta for Jonas (set )". Channel authorization needs the `reverb` connection (`laraveltest.Env` with `BROADCAST_CONNECTION=reverb` and `REVERB_APP_*`): any other refuses every private channel; `authorizeChannel(client, &user, channel)` posts to `/broadcasting/auth`.
 - Time: `client.FreezeSecond()`, `client.Travel(…)`.
 - Seeded data: `client.Seed("catalog")` adds the exercise catalog (tags, machines, exercises) for the test; other tests start with an empty catalog.
 - Tables of later epics: a test may create a stand-in in its own transaction (rolled back with it), as E06 did for `exercise_usage` until E08-T01 (now `recordExerciseUse` logs a real, dated set). A regular table, not a temporary one: Postgres won't let a temporary table reference a permanent one.
@@ -58,12 +61,16 @@ tests/
 - Query the DOM like a user: `getByRole` first, `getByText` next, test ids last; interact with `@testing-library/user-event`.
 - No network, no server. `@inertiajs/react` is mocked in `tests/setup/unit.ts`: `usePage()` returns a guest page; set the page, user, props or flash with `stubInertiaPage({ url, user, props, flash })`, which also returns the `visit`, `get`, `reload` and `post` spies. `<InfiniteScroll>` is replaced by its markup (the items element and the `next` slot, with `hasMore` from the stubbed page's `scrollProps`), since the real one reads Inertia's own page.
 - Translations: render with `renderWithIntl(ui, { locale: "en" })` (`@tests/helpers/render-with-intl`, default `lt`) to assert on the real texts.
-- Live updates: pass a fake Echo to the component (see `buddy-notifications.test.tsx`).
+- Live updates: mock `@/lib/realtime/echo` (`getEcho`, `getSocketId`) and return `createFakeEcho().echo` (`@tests/helpers/fake-echo`): it records private and presence channels and delivers broadcasts (`broadcast(channel, event, payload)`), presence members (`here`, `joining`, `leaving`) and connection states (`changeState`); see `buddy-notifications.test.tsx`, `session-sync.test.tsx`.
 - Code that must also run outside the browser: put `// @vitest-environment node` first (see `lib/tags/auto-tag.test.ts`, which also uses `database/seeders/catalog.json` as its fixture, parsed with zod).
 - Fake timers with user-event: `vi.useFakeTimers()`, `userEvent.setup({ advanceTimers: vi.advanceTimersByTime })` and `vi.stubGlobal("jest", { advanceTimersByTime: vi.advanceTimersByTime })`.
 - Shell scripts are tested by running them with `bash` against a local fake HTTP server (needs `bash`, `curl`, `jq`).
 
 Coverage: `npm run test:coverage` (text summary, HTML in `coverage/`).
+
+## End-to-end
+
+`npm run e2e` (`tests/e2e/session-sync.e2e.mts`) drives two members' phones (390 px) in two Chromium contexts against the running local stack: `go run . serve`, `go run . reverb:start` and `go run . queue:work --sleep=1`, with `APP_ENV=local` and `BROADCAST_CONNECTION=reverb` in `.env`, after `npm run build`. It signs in fresh users through `/dev/sign-in?email=…&name=…` (so it runs again on the same database), makes them buddies with a session, and checks presence, a new exercise, a set (< 2 s, "Logged by …", once on the phone that logged it), a note, a reorder, flight mode (`context.setOffline`: the offline notice, a set logged offline sent once back, the other's set shown), a completed status and an outsider's refused subscription; it prints one line per check and exits 1 on a failure. `E2E_BASE_URL` points it elsewhere. It uses the `playwright` library (no browsers are downloaded: `npx playwright install chromium` once if there is none) without traces. Not in CI yet: it needs the whole stack and a browser; E10-T01 brings the e2e suite to CI.
 
 ## Writing tests
 

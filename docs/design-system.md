@@ -537,6 +537,16 @@ No mock-up draws notes; they follow the "Last time" line (muted 14 px, italic la
 - **Deviations:** the epic's "Saving…" / "Saved" status, counter and Done row are ours (nothing in the mock-ups); the field stays open after blur (it closes with Done, Esc, or the card / participant changing) so the status is seen.
 - Checked at 390 px (EN light: Last note, menu, field focused, Saved after 800 ms, the line with a buddy's avatar, counter at 850 and at the 1000 limit; EN dark), 360 × 640 (LT light and dark) and 1280 px (EN light, LT dark: a menu item per column, field in a column); leaving by URL, by the Back link and by closing the tab each saved the note; no horizontal scroll, no console errors.
 
+### Live sync (E08-T07)
+
+No mock-up draws presence, the offline state or who logged a set; they follow the muted 14 px lines. Components: `SessionSyncStatus` and `useSessionSync` (`features/sessions/components/`), `SetRow` (`features/logging/components/`).
+
+- **Here now** / **Dabar čia**: at the top of the session's content, muted 14 px label and an `AvatarStack` of the other accepted members who have the session open (not yourself; nothing when you're alone). Hidden while offline.
+- **Offline pill**: "Offline – changes will sync" / "Nėra ryšio – pakeitimai bus sinchronizuoti", `bg-surface`, `WifiOff` 16 px, muted 14 px, only while the browser is offline or the socket is unavailable; announced from an always-present `sr-only` `role="status"` (the pill itself is `aria-hidden`).
+- **Logged by**: a set typed by someone other than its participant shows that person's 26 px avatar before the ×, decorative, with "Logged by Rūta." / "Užregistravo: Rūta." for screen readers (like a note saved by someone else).
+- **Deviations:** all three are ours (the epic asks for them; no mock-up). On desktop participant columns (1280 px) a set row with the avatar wraps sooner ("62.5 kg / × 8"); rows already wrapped there before T07.
+- Checked at 390 px (EN light and dark, offline and back online), 360 × 640 (LT light and dark, offline dark) and 1280 px (EN light, LT dark); no horizontal scroll.
+
 ## Iconography
 
 `lucide-react`, 1.5 px stroke, 20 px default size, colored with `currentColor`.

@@ -390,6 +390,20 @@ describe("Notes", () => {
     expect(await screen.findByText("Saved")).toBeVisible();
   });
 
+  it("sends a note that couldn't be saved again once the browser is back online", async () => {
+    vi.mocked(saveNote).mockResolvedValueOnce({ ok: false, error: "UNKNOWN" });
+    const { user } = renderNotes();
+    const field = await openNoteField(user);
+    await user.type(field, "Seat 4");
+    await user.tab();
+    expect(await screen.findByText("Not saved.")).toBeVisible();
+
+    act(() => window.dispatchEvent(new Event("online")));
+
+    expect(savedNotes()).toEqual(["Seat 4", "Seat 4"]);
+    expect(await screen.findByText("Saved")).toBeVisible();
+  });
+
   it("shows the whole note, without editing, in a read-only session", async () => {
     const { user } = renderNotes({
       entries: [createEntry([createNote("Seat 4", JONAS)])],
