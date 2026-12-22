@@ -63,6 +63,7 @@ Live updates (buddies, and a session between its members) need Reverb and a queu
 | `npm test`                   | Frontend unit and component tests (Vitest + Testing Library, jsdom)                                                        |
 | `npm run test:coverage`      | The same with a coverage report in `coverage/`                                                                             |
 | `npm run og:images`          | Screenshot the link preview images into `public/og-image-{lt,en}.png` ([Link previews](#link-previews))                    |
+| `npm run web-app:images`     | Draw the icons, splash screens and manifests of the installed app ([docs](docs/architecture.md#installed-app))             |
 | `npm run e2e`                | End-to-end tests: two members training together, on the full running stack ([tests/README.md](tests/README.md#end-to-end)) |
 
 Before opening a PR run `npm run lint && npm run typecheck && npm run format:check && npm run check:contrast && npm run check:colors && npm run i18n:check && npm test && npm run build && go vet ./... && go test ./...`.
@@ -138,7 +139,7 @@ messages/        lt.json, en.json
 resources/css    app.css (design tokens, Tailwind)
 resources/js     pages/ (Inertia pages), layouts/, components/, features/, lib/
 resources/views  app.html (the HTML shell)
-public/          favicon, link preview images; build/ is generated
+public/          favicon, link preview images, the installed app's manifests, icons, splash screens and service worker; build/ is generated
 tests/           feature/ (Go), unit/ + helpers/ + setup/ (Vitest), e2e/ (Playwright)
 scripts/         design-token, translation, OG image and deploy scripts
 ```

@@ -55,6 +55,8 @@ export default defineConfig({
     timezoneId: "Europe/Vilnius",
     actionTimeout: 10_000,
     navigationTimeout: 15_000,
+    // It would answer requests that tests watch or block (web-app.e2e.ts allows it).
+    serviceWorkers: "block",
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
   },

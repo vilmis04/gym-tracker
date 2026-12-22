@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useMediaQuery } from "@/components/ui/use-media-query";
 import { PendingBuddyRequestsLink } from "@/features/buddies/components/pending-buddy-requests-link";
 import { OnboardingSteps } from "@/features/home/components/onboarding-steps";
+import { InstallHint } from "@/features/install-hint/components/install-hint";
 import { ActivityHeatmap } from "@/features/progress/components/activity-heatmap";
 import { TrainingNumbers } from "@/features/progress/components/training-numbers";
 import { ActiveSessionCard } from "@/features/sessions/components/active-session-card";
@@ -30,6 +31,8 @@ import type { HomePageProps } from "./pages.types";
  * 6. The pending rows: session invitations (to Sessions › Invitations) and
  *    buddy requests (to Buddies), one row per kind, at the bottom as on the
  *    mock-up.
+ * 7. On a phone, once, after the second completed session: the hint to add
+ *    the app to the home screen (E10-T06).
  *
  * Everything comes in the page's props (one query per section, loaded in
  * parallel); Home makes no requests of its own. Older sessions are in
@@ -44,6 +47,7 @@ export default function HomePage({
   pendingSessionInvitationCount,
   pendingBuddyRequestCount,
   onboarding,
+  isInstallHintDue,
 }: HomePageProps) {
   const translateNav = useTranslations("nav");
   const translateSessions = useTranslations("sessions");
@@ -101,6 +105,7 @@ export default function HomePage({
           <PendingBuddyRequestsLink count={pendingBuddyRequestCount} />
         </div>
       )}
+      <InstallHint isDue={isInstallHintDue} />
     </>
   );
 }

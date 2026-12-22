@@ -62,7 +62,12 @@
     "lastSession": "Paskutinė treniruotė",
     "agenda": "Artimiausios 7 dienos",
     "agendaEmpty": "Nieko nesuplanuota.",
-    "agendaPlan": "Suplanuoti treniruotę"
+    "agendaPlan": "Suplanuoti treniruotę",
+    "installTitle": "Atidarykite kaip programėlę",
+    "installDescription": "Pridėjus Gym Tracker prie pagrindinio ekrano, jis atsidarys vienu palietimu ir per visą ekraną.",
+    "installAction": "Įdiegti",
+    "installShareStep": "Naršyklės juostoje arba meniu palieskite „Share“ (bendrinti).",
+    "installAddStep": "Pasirinkite „Add to Home Screen“ (pridėti prie pagrindinio ekrano)."
   },
   "sessions": {
     "newSession": "Nauja treniruotė",
@@ -560,7 +565,7 @@
     "storedGoogle": "Iš „Google“, kai prisijungiate: vardą, el. pašto adresą, profilio nuotraukos adresą ir „Google“ paskyros ID. Jūsų slaptažodžio negauname.",
     "storedTraining": "Tai, ką įvedate: treniruotes su pavadinimu, vieta ir laiku, serijas, pastabas, jūsų sukurtus pratimus ir treniruoklius.",
     "storedPeople": "Jūsų draugus ir draugystės kvietimus, taip pat atmestus, ir į kurias treniruotes buvote pakviesti, prisijungėte ar iš jų išėjote.",
-    "storedTechnical": "Jūsų kalbą ir temą, o kol esate prisijungę – IP adresą ir naršyklės tipą.",
+    "storedTechnical": "Jūsų kalbą ir temą, laiką, kada pasiūlėme pridėti programėlę prie pagrindinio ekrano, o kol esate prisijungę – IP adresą ir naršyklės tipą.",
     "purposeTitle": "Kodėl",
     "purpose": "Duomenis naudojame tik tam, kad veiktų programėlė, kuria naudojatės, ir kad ji būtų saugi bei patikima (BDAR 6 straipsnio 1 dalies b ir f punktai). Reklamos nerodome ir jūsų duomenų neparduodame.",
     "visibleTitle": "Kas mato jūsų duomenis",
@@ -582,8 +587,8 @@
     "deletionOwn": "Jūsų profilis, draugai, serijos, pastabos ir dalyvavimo įrašai ištrinami iš karto, o jūs atjungiami visuose įrenginiuose.",
     "deletionShared": "Bendros treniruotės lieka kitiems dalyviams: vietoj jūsų rodoma „Ištrintas naudotojas“. Lieka ir serijos, kurias užregistravote kitiems. Jūsų sukurta treniruotė su pavadinimu ir vieta atitenka kitam dalyviui.",
     "deletionCatalog": "Jūsų sukurti pratimai ir treniruokliai lieka kataloge be jūsų vardo.",
-    "cookiesTitle": "Slapukai",
-    "cookies": "Naudojame tik programėlei būtinus slapukus: kad liktumėte prisijungę, kad formos būtų apsaugotos ir kad prisimintume kalbą bei laiko juostą. Tema saugoma naršyklėje. Jūsų veiksmų kitose svetainėse nesekame.",
+    "cookiesTitle": "Slapukai ir naršyklės saugykla",
+    "cookies": "Naudojame tik programėlei būtinus slapukus: kad liktumėte prisijungę, kad formos būtų apsaugotos ir kad prisimintume kalbą bei laiko juostą. Naršyklėje taip pat saugoma tema ir pačios programėlės failai be jūsų duomenų, kad ji greičiau atsidarytų. Jūsų veiksmų kitose svetainėse nesekame.",
     "rightsTitle": "Jūsų teisės",
     "rightsSettings": "Nustatymuose galite atsisiųsti savo duomenis ir ištrinti paskyrą. Vardas, el. paštas ir nuotrauka gaunami iš „Google“ paskyros: pakeiskite juos ten ir prisijunkite iš naujo.",
     "rightsComplaint": "Taip pat galite prašyti susipažinti su savo duomenimis, juos ištaisyti, apriboti jų tvarkymą ar jam nesutikti ir pateikti skundą duomenų apsaugos institucijai, Lietuvoje – Valstybinei duomenų apsaugos inspekcijai (VDAI)."

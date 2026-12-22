@@ -27,7 +27,7 @@ Both are called **the two route tests** below. "—" means that no endpoint or a
 |---|---|---|---|---|
 | `users` | read | oneself; name and photo of others in search, invite links, requests, buddies and shared sessions; never an email | `SearchUsers`, `FindInvite`, `ListBuddies…`, `FindSession` | `TestSearchFindsPeopleByNameOrExactEmailWithTheirRelation`, `TestAnInviteLinkShowsTheInviter`, `TestTheSessionPageShowsTheSessionToItsMembersAndInvitees` |
 | | insert | a verified Google account | `handlers/sociallogin` | `TestANewUserSignsUpInTheLanguageTheyChose`, `TestAnUnverifiedEmailCannotSignIn` |
-| | update | oneself: language, theme, invite code; name, email and photo from Google at sign-in | `handlers/preferences`, `RegenerateInviteCode`, `handlers/sociallogin` | `TestUsersSaveTheirPreferences`, `TestARegeneratedInviteCodeRetiresTheOldLink`, `TestAnEmailNeverOpensAnotherGoogleAccountsUser` |
+| | update | oneself: language, theme, invite code, that the install hint was shown; name, email and photo from Google at sign-in | `handlers/preferences`, `RegenerateInviteCode`, `ClaimInstallHint`, `handlers/sociallogin` | `TestUsersSaveTheirPreferences`, `TestARegeneratedInviteCodeRetiresTheOldLink`, `TestAnEmailNeverOpensAnotherGoogleAccountsUser` |
 | | delete | oneself, after typing a word | `DeleteAccount` | `TestDeletingAnAccountNeedsTheTypedWord`, `TestNoRowMentionsADeletedUser` |
 | `buddy_connections` | read | its two users | `ListBuddies…`, `routes/channels.go` | `TestTheBuddiesPageListsRequestsAndBuddies`, `TestUsersHearOnlyTheirOwnChannel` |
 | | insert | anyone, to anyone else, as the requester | `SendBuddyRequest` | `TestSendingABuddyRequest`, `TestNobodyCanRequestThemselves` |

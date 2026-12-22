@@ -14,7 +14,7 @@ The session page is budgeted at **200 kB of first-load JavaScript** (gzipped): t
 | Landing | 252.9 kB | 158.4 kB |
 | Exercise progress (Recharts, only here) | 418.1 kB | 320.0 kB |
 
-Since E10-T05 every page is about 2.5 kB larger (session page: 192.0 kB): the privacy policy's text is part of the messages.
+Since E10-T05 every page is about 2.5 kB larger (session page: 192.0 kB): the privacy policy's text is part of the messages. The installable app (E10-T06) added 0.4 kB (session page: 192.4 kB, Home: 195.2 kB); the install hint's card loads only when it is due.
 
 What moved out of the first load, and when it arrives:
 
@@ -41,7 +41,8 @@ Lighthouse 13.9 (mobile, medians of 5 runs, signed in with five years of history
 
 ## Static files
 
-- Vite's files (`/build/assets/…`) have a hash in their name and are answered with `Cache-Control: public, max-age=31536000, immutable` (`builtAssets` in `bootstrap/app.go`). Pages and the other public files have no such header.
+- Vite's files (`/build/assets/…`) have a hash in their name and are answered with `Cache-Control: public, max-age=31536000, immutable` (`publicFiles` in `bootstrap/app.go`). The service worker keeps them too, so they survive the browser clearing its HTTP cache ([architecture.md](architecture.md#installed-app)).
+- `/service-worker.js` and the manifests are answered with `Cache-Control: no-cache`: a browser must notice a new one. Pages and the other public files have no such header.
 - The app doesn't compress; Coolify's proxy does (*Enable gzip compression*, on by default: keep it on).
 
 ## Database

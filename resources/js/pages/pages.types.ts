@@ -23,6 +23,8 @@ export interface HomePageProps {
   pendingBuddyRequestCount: number;
   /** The new-user steps, `null` once the user has completed a session. */
   onboarding: OnboardingProgress | null;
+  /** Two sessions completed and the hint to install the app not shown yet. */
+  isInstallHintDue: boolean;
 }
 
 export interface BuddiesPageProps extends BuddiesOverview {

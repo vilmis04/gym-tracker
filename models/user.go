@@ -25,6 +25,7 @@ type User struct {
 	Theme                string           `json:"theme" db:",default"`
 	InviteCode           string           `json:"-"`
 	PreferencesUpdatedAt *time.Time       `json:"-"`
+	InstallHintShownAt   *time.Time       `json:"-"`
 	CreatedAt            time.Time        `json:"-"`
 	UpdatedAt            time.Time        `json:"-"`
 }

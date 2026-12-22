@@ -42,6 +42,7 @@ One row per person, created at their first Google sign-in (`handlers/sociallogin
 | invite_code | varchar(16) not null unique | the buddy invite link's code; regenerated on request, the old code then finds nobody |
 | preferences_updated_at | timestamp | when the user last saved `locale` / `theme`; `null` = never (then the device's choice is saved after sign-in) |
 | created_at, updated_at | timestamp | |
+| install_hint_shown_at | timestamp, nullable | when the hint to add the app to the home screen was shown (E10-T06, migration `2026_12_18_000006_add_install_hint_shown_at`); `null` = not yet. Set once, by `ClaimInstallHint` |
 
 Search: GIN trigram index `users_name_search_index` on `lower(f_unaccent(name))` (extensions `pg_trgm`, `unaccent`; `f_unaccent()` pins the dictionary so it can be indexed).
 

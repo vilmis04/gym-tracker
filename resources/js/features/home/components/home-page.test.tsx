@@ -52,6 +52,7 @@ const renderHome = ({
       pendingSessionInvitationCount={0}
       pendingBuddyRequestCount={0}
       onboarding={null}
+      isInstallHintDue={false}
       {...props}
     />,
     { locale },

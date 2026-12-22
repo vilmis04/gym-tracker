@@ -7,8 +7,10 @@ import { SignedInLayout } from "@/layouts/signed-in-layout";
 import { loadMessages } from "@/lib/i18n/load-messages";
 import { DEFAULT_LOCALE } from "@/lib/i18n/locales";
 import { watchForEarlyErrors } from "@/lib/sentry/error-reporting";
+import { watchForInstallPrompt } from "@/lib/web-app/install-prompt";
 
 watchForEarlyErrors();
+watchForInstallPrompt();
 
 const PAGES = import.meta.glob<ResolvedComponent>("./pages/**/*.tsx", {
   import: "default",

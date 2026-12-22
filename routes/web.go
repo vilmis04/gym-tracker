@@ -14,6 +14,7 @@ import (
 	"app/handlers/devtools"
 	"app/handlers/exercises"
 	"app/handlers/home"
+	"app/handlers/installhint"
 	"app/handlers/invites"
 	"app/handlers/landing"
 	"app/handlers/machines"
@@ -87,6 +88,7 @@ func pages(localized *routing.Router) {
 // actions are the JSON endpoints the signed-in pages fetch (support/result).
 func actions(route *routing.Router) {
 	route.Patch("/preferences", preferences.Update)
+	route.Post("/install-hint/claim", installhint.Claim)
 	route.Get("/account/export", account.Export).Middleware(throttleAccountExport)
 	route.Post("/account/delete", account.Destroy).Middleware(throttleAccountDeletion)
 
