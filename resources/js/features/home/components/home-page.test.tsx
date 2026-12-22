@@ -21,6 +21,7 @@ const ACTIVE: SessionListItem = {
   companionNames: ["Jonas", "Ona"],
   invitedCount: 0,
   invitedBy: null,
+  results: null,
 };
 
 // Thursday 24 December 2026, 07:30 (the tests run in UTC).
@@ -43,6 +44,7 @@ const renderHome = ({
     <HomePage
       activeSession={null}
       upNextSession={null}
+      lastSession={null}
       pendingSessionInvitationCount={0}
       pendingBuddyRequestCount={0}
       onboarding={null}
@@ -114,6 +116,23 @@ describe("HomePage", () => {
       expect(link).toHaveTextContent(details);
     },
   );
+
+  it("links the last session to its summary, as History shows it", () => {
+    renderHome({
+      lastSession: {
+        ...ACTIVE,
+        status: "completed",
+        completedAt: "2026-12-22T13:00:00Z",
+        results: { exerciseCount: 5, recordCount: 1 },
+      },
+    });
+
+    const section = screen.getByRole("region", { name: "Last session" });
+    const link = within(section).getByRole("link");
+    expect(link).toHaveAttribute("href", `/en/progress/session/${ACTIVE.id}`);
+    expect(link).toHaveTextContent("5 exercises · with Jonas and Ona");
+    expect(link).toHaveTextContent("1 PR");
+  });
 
   it.each([
     {

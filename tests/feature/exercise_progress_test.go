@@ -12,6 +12,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/pagination"
 	"uuid"
 
 	"app/actions"
@@ -355,12 +356,28 @@ func TestProgressIsFastWithTwoYearsOfData(t *testing.T) {
 		}
 	})
 
+	assertFast(t, "History with results", func(int) {
+		history, err := actions.ListSessionHistory(client.Context(), jonas.ID, pagination.Page{Size: actions.SessionHistoryPageSize})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if first := history.Items()[0]; first.Results == nil || first.Results.ExerciseCount != 6 {
+			t.Fatalf("the latest session's results are %+v, want 6 exercises", first.Results)
+		}
+	})
+	assertFast(t, "Home's last session", func(int) {
+		if last, err := actions.FindLastCompletedSession(client.Context(), jonas.ID); err != nil || last.ID != latest.ID {
+			t.Fatalf("the last session is %+v (%v), want %v", last, err, latest.ID)
+		}
+	})
+
 	for _, explained := range []struct {
 		sql      string
 		bindings []any
 	}{
 		{actions.ExerciseProgressSQL, []any{jonas.ID, exerciseIDs[0], jonas.ID, yearAgo, yearAgo, nil, nil, jonas.ID, jonas.ID, jonas.ID}},
 		{actions.SessionSummarySQL, []any{jonas.ID, latest.ID, latest.ID, jonas.ID, latest.ID, latest.ID}},
+		{actions.SessionHistorySQL, []any{jonas.ID, jonas.ID, jonas.ID, nil, nil, nil, actions.SessionHistoryPageSize + 1, jonas.ID, jonas.ID, jonas.ID}},
 	} {
 		plan, err := db.Select[string](client.Context(),
 			"explain (analyze, buffers, costs off, summary on) "+explained.sql, explained.bindings...)

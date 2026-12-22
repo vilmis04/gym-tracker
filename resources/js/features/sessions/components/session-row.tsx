@@ -4,7 +4,7 @@ import { useLocale } from "use-intl";
 import { FOCUS_RING_CLASS_NAME } from "@/components/ui/focus-ring";
 import { cn } from "@/lib/utils/cn";
 
-import { getSessionPath } from "../session-paths";
+import { getSessionPath, getSessionSummaryPath } from "../session-paths";
 import { useSessionRowText } from "./use-session-row-text";
 
 import type { SessionRowProps } from "../sessions.types";
@@ -13,7 +13,8 @@ import type { SessionRowProps } from "../sessions.types";
  * One row of the Sessions page (E07-T03), a plain list row as on the
  * mock-up, not a card: the day (48 px column: short weekday or "Today" over
  * the day of the month), the title, one muted line and a trailing label,
- * all one link to the session's page. The day column is hidden from screen
+ * all one link to the session's page, or to the reader's summary of a
+ * completed one (E09-T02), which links to the page. The day column is hidden from screen
  * readers, which hear the long date instead. `children` (the Invitations
  * tab's Accept / Decline) go below the link, aligned with the title, never
  * inside it.
@@ -30,7 +31,11 @@ export function SessionRow({ session, tab, children }: SessionRowProps) {
   return (
     <li className="border-b border-border [contain-intrinsic-size:auto_4.5rem] [content-visibility:auto] last:border-b-0">
       <Link
-        href={getSessionPath(locale, session.id)}
+        href={
+          session.status === "completed"
+            ? getSessionSummaryPath(locale, session.id)
+            : getSessionPath(locale, session.id)
+        }
         className={cn(
           "flex min-h-18 items-center gap-4 rounded-sm py-3 hover:bg-surface/60",
           FOCUS_RING_CLASS_NAME,

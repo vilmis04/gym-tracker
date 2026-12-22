@@ -10,6 +10,8 @@ export interface HomePageProps {
   activeSession: SessionListItem | null;
   /** The first planned session, as the Upcoming tab lists it. */
   upNextSession: SessionListItem | null;
+  /** The latest completed session, as History lists it. */
+  lastSession: SessionListItem | null;
   /** Unanswered session invitations; the row is hidden at 0. */
   pendingSessionInvitationCount: number;
   /** Incoming pending buddy requests; the row is hidden at 0. */

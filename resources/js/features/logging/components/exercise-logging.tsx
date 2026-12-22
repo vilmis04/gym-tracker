@@ -1,3 +1,5 @@
+import { useTranslations } from "use-intl";
+
 import { LastAttemptLine } from "./last-attempt-line";
 import { ParticipantSetLog } from "./participant-set-log";
 import { ParticipantSwitcher } from "./participant-switcher";
@@ -23,6 +25,7 @@ export function ExerciseLogging({
   setLog,
   noteLog,
 }: ExerciseLoggingProps) {
+  const translate = useTranslations("logging");
   const summarize = useSetSummary();
   const participant =
     participants.find(({ id }) => id === selectedParticipantId) ??
@@ -35,6 +38,7 @@ export function ExerciseLogging({
     <div className="flex flex-col gap-5 pt-2">
       {participants.length > 1 && (
         <ParticipantSwitcher
+          label={translate("loggingFor")}
           participants={participants}
           selectedId={participant.id}
           onSelect={onSelectParticipant}

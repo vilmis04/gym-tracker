@@ -149,6 +149,7 @@ const renderList = ({
       entries={entries}
       participants={PARTICIPANTS}
       canEdit={canEdit}
+      onUnsavedChange={vi.fn()}
     />,
     { locale },
   );
@@ -159,6 +160,7 @@ const renderList = ({
         entries={nextEntries}
         participants={PARTICIPANTS}
         canEdit={canEdit}
+        onUnsavedChange={vi.fn()}
       />,
     );
   // What the last reload asked for, finished as Inertia would with props.

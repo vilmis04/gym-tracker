@@ -9,6 +9,22 @@ export function getSessionPath(locale: Locale, sessionId: string): string {
 }
 
 /**
+ * What a participant did in a session (E09-T02),
+ * `/{locale}/progress/session/{id}`: the reader, or `participantId`
+ * (`?participant=`).
+ */
+export function getSessionSummaryPath(
+  locale: Locale,
+  sessionId: string,
+  participantId?: string,
+): string {
+  const path = `${getAppPath(locale, "progress")}/session/${sessionId}`;
+  return participantId === undefined
+    ? path
+    : `${path}?${new URLSearchParams({ participant: participantId })}`;
+}
+
+/**
  * The new session form, `/{locale}/sessions/new`, with `buddyId` chosen
  * at the start ("Start session with…" on the buddy list).
  */

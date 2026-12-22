@@ -56,7 +56,8 @@
     "onboardingAddBuddy": "Add a gym buddy",
     "onboardingStartSession": "Start your first session",
     "onboardingLogSet": "Log your first set",
-    "onboardingStepDone": "done"
+    "onboardingStepDone": "done",
+    "lastSession": "Last session"
   },
   "sessions": {
     "newSession": "New session",
@@ -158,7 +159,10 @@
     "everyoneInvited": "All your buddies are already in this session or invited.",
     "loadingBuddies": "Loading your buddies",
     "when": "When",
-    "location": "Location"
+    "location": "Location",
+    "recordCount": "{count} PR",
+    "nothingLogged": "No sets logged yet.",
+    "viewSummary": "View summary"
   },
   "newSession": {
     "when": "When",
@@ -347,7 +351,24 @@
   },
   "progress": {
     "emptyState": "Your progress in each exercise will appear here.",
-    "libraryLink": "Browse exercises"
+    "libraryLink": "Browse exercises",
+    "summary": "Summary",
+    "openSession": "Open session",
+    "summaryOf": "Whose summary",
+    "duration": "Duration",
+    "exercises": "Exercises",
+    "sets": "Sets",
+    "volume": "Volume",
+    "records": "PRs",
+    "totals": "Totals",
+    "topSet": "Top set",
+    "totalReps": "Total reps",
+    "increase": "Up {change} from last time",
+    "decrease": "Down {change} from last time",
+    "noChange": "Same",
+    "noChangeLabel": "Same as last time",
+    "emptyOwnSummary": "You haven’t logged any sets in this session.",
+    "emptySummary": "{name} hasn’t logged any sets in this session."
   },
   "buddies": {
     "emptyState": "Your gym buddies and buddy requests will appear here.",

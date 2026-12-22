@@ -1,6 +1,6 @@
 import { router } from "@inertiajs/react";
 import { useState } from "react";
-import { useTranslations } from "use-intl";
+import { useLocale, useTranslations } from "use-intl";
 
 import { showToast } from "@/components/ui/toast";
 import { errorMessageKey, type ErrorCode } from "@/lib/errors";
@@ -9,6 +9,7 @@ import {
   changeSessionStatus,
   removeSessionParticipant,
 } from "../session-actions";
+import { getSessionSummaryPath } from "../session-paths";
 import { getOutdatedSessionMessageKey } from "./session-action-results";
 
 import type {
@@ -30,14 +31,17 @@ import type {
  * is out) or locked (`LOCKED`: past its edit window, E07-T06) says so and
  * reloads too.
  *
- * After **Complete** the page shows the completed session; E09-T02's
- * session summary will take its place.
+ * After **Complete** the reader's summary (E09-T02) takes the page's place,
+ * in the browser's history too: Back would show it as still active. With
+ * sets or notes that aren't saved yet the page stays, as leaving loses them.
  */
 export function useSessionManagement({
   sessionId,
   contentRef,
+  hasUnsavedChangesRef,
 }: SessionManagementOptions) {
   const translate = useTranslations();
+  const locale = useLocale();
   const [pendingAction, setPendingAction] =
     useState<SessionStatusAction | null>(null);
 
@@ -71,6 +75,13 @@ export function useSessionManagement({
       return;
     }
     showToast(translate(messageKey));
+    if (action === "complete" && !hasUnsavedChangesRef.current) {
+      router.visit(getSessionSummaryPath(locale, sessionId), {
+        replace: true,
+        onFinish: finish,
+      });
+      return;
+    }
     reload(finish);
   };
 

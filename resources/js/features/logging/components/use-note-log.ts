@@ -182,6 +182,9 @@ export function useNoteLog({
   );
 
   return {
+    hasFailedNotes: [...changes.values()].some(
+      ({ status }) => status === "failed",
+    ),
     getNote,
     getNoteStatus: (entryId, participantId) =>
       changes.get(toNoteKey(entryId, participantId))?.status,

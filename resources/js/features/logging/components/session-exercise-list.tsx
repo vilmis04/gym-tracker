@@ -1,5 +1,5 @@
 import { Dumbbell, Plus } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 
 import { useCurrentUser } from "@/components/common/auth/account-context";
@@ -59,6 +59,7 @@ export function SessionExerciseList({
   entries,
   participants,
   canEdit,
+  onUnsavedChange,
 }: SessionExerciseListProps) {
   const translate = useTranslations("logging");
   const listRef = useRef<HTMLElement>(null);
@@ -90,6 +91,11 @@ export function SessionExerciseList({
     useExerciseDrag({ entryIds, onMove: moveExercise });
   const setLog = useSetLog({ entries });
   const noteLog = useNoteLog({ entries });
+  const hasUnsavedChanges = setLog.hasUnsavedSets || noteLog.hasFailedNotes;
+  const reportUnsavedChange = useEffectEvent(onUnsavedChange);
+  useEffect(() => {
+    reportUnsavedChange(hasUnsavedChanges);
+  }, [hasUnsavedChanges]);
   const getLastAttempt = useLastAttempts({
     sessionId,
     entries,

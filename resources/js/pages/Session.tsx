@@ -1,4 +1,5 @@
-import { CalendarClock } from "lucide-react";
+import { Link } from "@inertiajs/react";
+import { CalendarClock, ChartLine } from "lucide-react";
 import { useMemo, useRef } from "react";
 import { useLocale, useTranslations } from "use-intl";
 
@@ -18,6 +19,7 @@ import { useSessionParticipation } from "@/features/sessions/components/use-sess
 import { useSessionSync } from "@/features/sessions/components/use-session-sync";
 import { useSessionTime } from "@/features/sessions/components/use-session-time";
 import { useSessionTitles } from "@/features/sessions/components/use-session-titles";
+import { getSessionSummaryPath } from "@/features/sessions/session-paths";
 import type { SessionPageProps } from "@/features/sessions/sessions.types";
 
 /**
@@ -28,7 +30,8 @@ import type { SessionPageProps } from "@/features/sessions/sessions.types";
  * planned, **Start session** instead). A cancelled session is read-only
  * under a banner; a locked one (completed more than 7 days ago, E07-T06)
  * says "Locked · completed {date}" instead of its status and shows no edit
- * controls.
+ * controls. A completed one links to its summary (E09-T02), where
+ * **Complete** leads.
  *
  * An invitee sees a read-only preview (details and participants) under
  * "Jonas invited you. Join?" with **Decline** / **Accept** while the
@@ -49,8 +52,10 @@ export default function SessionPage({
 }: SessionPageProps) {
   const locale = useLocale();
   const translate = useTranslations("sessions");
+  const translateCount = useTranslations("counts");
   const { getTitle } = useSessionTitles();
   const contentRef = useRef<HTMLDivElement>(null);
+  const hasUnsavedChangesRef = useRef(false);
   const currentUserId = useCurrentUser()?.id;
   const loggingParticipants = useMemo(
     () => orderLoggingParticipants(session.participants, currentUserId),
@@ -64,7 +69,11 @@ export default function SessionPage({
     contentRef,
   });
   const { pendingAction, runStatusAction, removeParticipant } =
-    useSessionManagement({ sessionId: session.id, contentRef });
+    useSessionManagement({
+      sessionId: session.id,
+      contentRef,
+      hasUnsavedChangesRef,
+    });
   const owner = session.participants.find(({ role }) => role === "owner");
   const { status } = session;
   const isOpen = status === "planned" || status === "active";
@@ -73,6 +82,22 @@ export default function SessionPage({
   // Cancelled and locked sessions show what was logged, read-only.
   const canLog =
     isMember && !isLocked && (status === "active" || status === "completed");
+
+  // What everyone logged, as completing is for everyone.
+  const getCompleteSummary = () => {
+    const performedExercises = loggedExercises.filter(
+      ({ sets }) => sets.length > 0,
+    );
+    if (performedExercises.length === 0) return translate("nothingLogged");
+    const setCount = performedExercises.reduce(
+      (count, { sets }) => count + sets.length,
+      0,
+    );
+    return [
+      translateCount("exercises", { count: performedExercises.length }),
+      translateCount("sets", { count: setCount }),
+    ].join(" · ");
+  };
 
   return (
     <>
@@ -107,7 +132,7 @@ export default function SessionPage({
               isLocked={isLocked}
               buddies={buddies}
               recentLocations={recentLocations}
-              completeSummary={time.summary}
+              completeSummary={getCompleteSummary()}
               pendingAction={pendingAction}
               onStatusAction={(action) => void runStatusAction(action)}
               onRemove={(participant) => void removeParticipant(participant)}
@@ -159,12 +184,23 @@ export default function SessionPage({
             }
           />
         )}
+        {isMember && status === "completed" && (
+          <Button variant="secondary" asChild className="self-start">
+            <Link href={getSessionSummaryPath(locale, session.id)}>
+              <ChartLine aria-hidden="true" size={20} strokeWidth={1.5} />
+              {translate("viewSummary")}
+            </Link>
+          </Button>
+        )}
         {isMember && status !== "planned" && (
           <SessionExerciseList
             sessionId={session.id}
             entries={loggedExercises}
             participants={loggingParticipants}
             canEdit={canLog}
+            onUnsavedChange={(hasUnsavedChanges) => {
+              hasUnsavedChangesRef.current = hasUnsavedChanges;
+            }}
           />
         )}
       </div>
