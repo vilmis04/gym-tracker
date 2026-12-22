@@ -21,9 +21,10 @@ import {
   applyTagSuggestions,
   removeTag,
 } from "@/lib/tags/tag-selection";
-import { isKnownTagSlug } from "@/lib/tags/tag-slug";
+import { isKnownTagSlug, type TagSlug } from "@/lib/tags/tag-slug";
 import { TagSource } from "@/lib/tags/tag-source";
 import type { TagSelection } from "@/lib/tags/tags.types";
+import { focusNeighborItem } from "@/lib/utils/focus-neighbor-item";
 
 import { createExercise, updateExercise } from "../exercise-actions";
 import { findDuplicateExercise } from "../find-duplicate-exercise";
@@ -85,6 +86,8 @@ export function ExerciseForm({
   const nameInputRef = useRef<HTMLInputElement>(null);
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
   const duplicateRef = useRef<HTMLDivElement>(null);
+  const machineRowRef = useRef<HTMLDivElement>(null);
+  const tagListRef = useRef<HTMLUListElement>(null);
   const tagsLabelId = useId();
 
   // The form opens on the name (pre-filled from the search, or the saved
@@ -136,6 +139,21 @@ export function ExerciseForm({
   const editTags = (edit: (selection: TagSelection) => TagSelection) => {
     setIsTagsEditedByHand(true);
     setTagSelection(edit);
+  };
+
+  const removeMachine = () => {
+    // The × goes away with the machine; the picker is the row's first button.
+    machineRowRef.current?.querySelector("button")?.focus();
+    changeNameOrMachine(name, null);
+  };
+
+  const removeTagAt = (index: number, slug: TagSlug) => {
+    focusNeighborItem({
+      list: tagListRef.current,
+      index,
+      fallback: nameInputRef.current,
+    });
+    editTags((selection) => removeTag({ selection, slug }));
   };
 
   const openDescription = () => {
@@ -215,7 +233,7 @@ export function ExerciseForm({
         />
       </FormField>
 
-      <div className="flex items-end gap-1">
+      <div ref={machineRowRef} className="flex items-end gap-1">
         <FormField
           label={translate("machinePickerLabel")}
           className="min-w-0 flex-1"
@@ -232,7 +250,7 @@ export function ExerciseForm({
             aria-label={translate("formRemoveMachine", {
               name: machine.displayName,
             })}
-            onClick={() => changeNameOrMachine(name, null)}
+            onClick={removeMachine}
             className="mb-1.5 shrink-0"
           >
             <X aria-hidden="true" size={20} strokeWidth={1.5} />
@@ -268,14 +286,16 @@ export function ExerciseForm({
             hasSuggestedTags ? "formTagsSuggestedLabel" : "formTagsLabel",
           )}
         </p>
-        <ul aria-labelledby={tagsLabelId} className="flex flex-wrap gap-2">
-          {tagSelection.tags.map(({ slug }) => (
+        <ul
+          ref={tagListRef}
+          aria-labelledby={tagsLabelId}
+          className="flex flex-wrap gap-2"
+        >
+          {tagSelection.tags.map(({ slug }, index) => (
             <li key={slug} className="max-w-full">
               <Chip
                 label={tagLabels.get(slug) ?? slug}
-                onRemove={() =>
-                  editTags((selection) => removeTag({ selection, slug }))
-                }
+                onRemove={() => removeTagAt(index, slug)}
               />
             </li>
           ))}

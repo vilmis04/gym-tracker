@@ -1,9 +1,10 @@
 import { Check } from "lucide-react";
-import { useId, useMemo } from "react";
+import { useId, useMemo, useRef } from "react";
 import { useTranslations } from "use-intl";
 
 import { Chip } from "@/components/ui/chip";
 import { isKnownTagSlug, type TagSlug } from "@/lib/tags/tag-slug";
+import { focusNeighborItem } from "@/lib/utils/focus-neighbor-item";
 
 import { getFilterPillClassName } from "./filter-pill";
 import { MachineFilterPicker } from "./machine-filter-picker";
@@ -25,6 +26,8 @@ export function LibraryFilterBar({
 }: LibraryFilterBarProps) {
   const translate = useTranslations("exercises");
   const activeFiltersId = useId();
+  const pickersRef = useRef<HTMLDivElement>(null);
+  const activeFiltersRef = useRef<HTMLUListElement>(null);
   const tagLabels = useMemo(
     () => new Map(tags.map((tag) => [tag.slug, tag.label])),
     [tags],
@@ -37,12 +40,19 @@ export function LibraryFilterBar({
 
   const addTag = (slug: TagSlug) =>
     onChange({ ...filters, tags: [...filters.tags, slug] });
-  const removeTag = (slug: string) =>
-    onChange({ ...filters, tags: filters.tags.filter((tag) => tag !== slug) });
+  // `index` is the chip's place in the list of active filters.
+  const removeFilter = (index: number, changes: Partial<typeof filters>) => {
+    focusNeighborItem({
+      list: activeFiltersRef.current,
+      index,
+      fallback: pickersRef.current?.querySelector("button"),
+    });
+    onChange({ ...filters, ...changes });
+  };
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-2">
+      <div ref={pickersRef} className="flex flex-wrap gap-2">
         <TagPicker
           options={tags}
           selectedSlugs={selectedSlugs}
@@ -73,16 +83,21 @@ export function LibraryFilterBar({
             {translate("libraryActiveFilters")}
           </span>
           <ul
+            ref={activeFiltersRef}
             aria-labelledby={activeFiltersId}
             className="flex flex-wrap gap-2"
           >
-            {filters.tags.map((slug) => {
+            {filters.tags.map((slug, index) => {
               const label = tagLabels.get(slug) ?? slug;
               return (
                 <li key={slug} className="max-w-full">
                   <Chip
                     label={label}
-                    onRemove={() => removeTag(slug)}
+                    onRemove={() =>
+                      removeFilter(index, {
+                        tags: filters.tags.filter((tag) => tag !== slug),
+                      })
+                    }
                     removeLabel={translate("libraryRemoveTagFilter", {
                       name: label,
                     })}
@@ -94,7 +109,9 @@ export function LibraryFilterBar({
               <li className="max-w-full">
                 <Chip
                   label={machine.displayName}
-                  onRemove={() => onChange({ ...filters, machineId: null })}
+                  onRemove={() =>
+                    removeFilter(filters.tags.length, { machineId: null })
+                  }
                   removeLabel={translate("libraryRemoveMachineFilter", {
                     name: machine.displayName,
                   })}

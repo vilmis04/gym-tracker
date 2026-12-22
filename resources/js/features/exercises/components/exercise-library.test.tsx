@@ -198,6 +198,8 @@ describe("ExerciseLibrary", () => {
       }),
     );
     expectVisit(get, "/en/exercises", false);
+    // The chip goes away: the last one hands its focus to the pickers.
+    expect(screen.getByRole("button", { name: "Tag" })).toHaveFocus();
   });
 
   it("filters by one machine at a time", async () => {

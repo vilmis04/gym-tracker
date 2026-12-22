@@ -69,12 +69,29 @@
 **Out of scope:** Formal certification.
 
 **Acceptance criteria**
-- [ ] Zero critical or serious axe violations on the listed pages in both themes.
-- [ ] A set can be logged end-to-end with VoiceOver and with keyboard only.
-- [ ] Layout works at 200% zoom without lost content.
-- [ ] All findings fixed or ticketed with an owner.
+- [x] Zero critical or serious axe violations on the listed pages in both themes. *`accessibility.e2e.ts`: zero of any impact on every key page and 36 further states (dialogs, menus, pickers, errors, toasts), light and dark, phone and desktop.*
+- [ ] A set can be logged end-to-end with VoiceOver and with keyboard only. *Keyboard only: done (`accessibility-use.e2e.ts`, start to log, edit and delete). VoiceOver needs a real iPhone: the maintainer runs the [script](../accessibility.md#voiceover-on-iphone-to-do).*
+- [x] Layout works at 200% zoom without lost content. *`accessibility-use.e2e.ts`: every signed-in key page at 200% and 400% of 1280 px in Lithuanian fits the window, and a set can be logged; screenshots looked at.*
+- [x] All findings fixed or ticketed with an owner. *[accessibility.md → Findings](../accessibility.md#findings): 9 fixed, 3 open with owner "maintainer".*
 
 **Depends on:** E10-T01
+
+**Done (E10-T02):**
+- **Built as.** `accessibility.e2e.ts` (axe) and `accessibility-use.e2e.ts` (keyboard, focus, zoom, reduced motion) in the e2e suite, which now takes about 2.5 minutes locally; findings, rules and the VoiceOver script in [accessibility.md](../accessibility.md).
+- **Fixed here:** label contrast of hovered buttons (two new tokens), names of the avatar button, buddy rows and desktop pickers, focus lost on deleting and closing, page changes that weren't announced, focus hidden behind the bottom bars, the unannounced "Enter the weight", the space before commas in names.
+- **Decisions.**
+  - **Any axe violation fails**, minor ones too. No rule is off; an open menu is scanned alone, because axe doesn't know Radix menus are modal.
+  - **Record points in the chart stay as they are**: they already are larger diamonds among round dots, so color isn't the only difference.
+  - **"Ticketed" = the findings table** in accessibility.md with an owner, no GitHub issues.
+- **Deviations:** a buddy's row is named "Ona, Last trained …, Start session" instead of E07-T02's "Start session with Ona", so its name has the text it shows.
+- **Not verified:** VoiceOver, and Safari in general: the suite runs in Chromium.
+
+**Hand-offs from E10-T02:**
+- **T03 (performance):** the axe tests are the slowest of the suite (up to 30 s each); keep room under the 8-minute limit.
+- **T04 (security):** a CSP must allow inline styles (Radix, sonner) and axe's script, which Playwright adds to the page (`bypassCSP` for that spec otherwise).
+- **T05 (account deletion):** the delete dialog needs an `expectAccessible()`; focus after it is covered by `PageAnnouncer`, which reads the next page's title.
+- **T06 (PWA):** an install prompt or offline page is one more state to scan; a bar fixed to the bottom needs `data-bottom-bar`.
+- **T07 (launch):** run the VoiceOver script on an iPhone and tick the second criterion.
 
 ### E10-T03 · Performance pass — `S`
 **Why:** The app is used on phones in gyms with weak signal; it must feel instant.

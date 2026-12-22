@@ -2,6 +2,7 @@ import { Link } from "@inertiajs/react";
 import { useLocale } from "use-intl";
 
 import { FOCUS_RING_CLASS_NAME } from "@/components/ui/focus-ring";
+import { SpokenComma } from "@/components/ui/spoken-comma";
 import { cn } from "@/lib/utils/cn";
 
 import { getListedSessionPath } from "../session-paths";
@@ -59,10 +60,11 @@ export function SessionRow({ session, tab, children }: SessionRowProps) {
             )}
           >
             {title}
+            <SpokenComma />
           </span>
           <span className="text-sm text-muted-foreground">
-            <span className="sr-only">, </span>
             {details}
+            {label !== null && <SpokenComma />}
           </span>
         </span>
         {label !== null && (
@@ -72,7 +74,6 @@ export function SessionRow({ session, tab, children }: SessionRowProps) {
               label.isAction ? "text-primary" : "text-muted-foreground",
             )}
           >
-            <span className="sr-only">, </span>
             {label.text}
           </span>
         )}

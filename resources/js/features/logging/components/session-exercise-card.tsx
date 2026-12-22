@@ -28,10 +28,7 @@ export function SessionExerciseCard({
   const { exercise } = entry;
 
   return (
-    <li
-      ref={cardRef}
-      className="scroll-mt-4 scroll-mb-[calc(var(--bottom-nav-inset)+6rem)] border-b border-border"
-    >
+    <li ref={cardRef} className="scroll-mt-4 border-b border-border">
       <div className="flex min-h-14 items-center gap-1">
         <h2 id={headingId} className="m-0 min-w-0 flex-1">
           <button

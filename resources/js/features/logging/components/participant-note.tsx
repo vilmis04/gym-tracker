@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { useTranslations } from "use-intl";
 
 import { Avatar } from "@/components/ui/avatar";
@@ -21,6 +22,7 @@ export function ParticipantNote({
   canEdit,
   noteLog,
   layout,
+  onClosedWithoutNote,
 }: ParticipantNoteProps) {
   const translate = useTranslations("logging");
   const note = noteLog.getNote(entryId, participant.id);
@@ -29,6 +31,16 @@ export function ParticipantNote({
     canEdit &&
     editingNote?.entryId === entryId &&
     editingNote.participantId === participant.id;
+  const noteButtonRef = useRef<HTMLButtonElement>(null);
+  const shouldReturnFocusRef = useRef(false);
+
+  // The closed field had the focus: it goes to the note it left, if any.
+  useEffect(() => {
+    if (isEditing || !shouldReturnFocusRef.current) return;
+    shouldReturnFocusRef.current = false;
+    if (noteButtonRef.current === null) onClosedWithoutNote();
+    else noteButtonRef.current.focus();
+  }, [isEditing, onClosedWithoutNote]);
 
   if (isEditing) {
     return (
@@ -40,7 +52,10 @@ export function ParticipantNote({
           noteLog.saveNote(entryId, participant.id, text, isPageHiding)
         }
         onRetry={() => noteLog.retryNote(entryId, participant.id)}
-        onClose={noteLog.closeNoteEditor}
+        onClose={() => {
+          shouldReturnFocusRef.current = true;
+          noteLog.closeNoteEditor();
+        }}
         isOnSurface={layout === "column"}
       />
     );
@@ -81,6 +96,7 @@ export function ParticipantNote({
   }
   return (
     <button
+      ref={noteButtonRef}
       type="button"
       onClick={() => noteLog.openNoteEditor(entryId, participant.id)}
       aria-label={[

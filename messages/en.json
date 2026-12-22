@@ -518,8 +518,7 @@
     "inviteInvalidTitle": "Link no longer valid",
     "inviteInvalidDescription": "This invite link was replaced or doesn’t exist. Ask your friend for a new one, or find them by email or name.",
     "inviteOwnTitle": "This is your link",
-    "inviteOwnDescription": "Share it with friends: when they open it, they can send you a buddy request.",
-    "startSessionWith": "Start session with {name}"
+    "inviteOwnDescription": "Share it with friends: when they open it, they can send you a buddy request."
   },
   "settings": {
     "accountTitle": "Account",

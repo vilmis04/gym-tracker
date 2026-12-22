@@ -7,7 +7,7 @@ import type { SessionNewPageProps } from "@/features/sessions/sessions.types";
 
 /**
  * The new session form (E07-T02), opened from Home, the Sessions page's
- * round + and a buddy's row ("Start session with…", `?buddy=`).
+ * round + and a buddy's row (`?buddy=`).
  */
 export default function SessionNewPage({
   buddies,

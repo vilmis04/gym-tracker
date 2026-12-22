@@ -121,7 +121,7 @@ describe("ExerciseProgressPage", () => {
 
     expect(getHistoryRows()).toEqual([
       "December 18, 82.5×8, 82.5×8, Top set 82.5 kg × 8",
-      "November 1PR, Personal record., 85×6, Top set 85 kg × 6",
+      "November 1, PRPersonal record.85×6, Top set 85 kg × 6",
       "October 1, 72.5×8, 70×8, Top set 72.5 kg × 8",
     ]);
     const links = within(
@@ -183,7 +183,7 @@ describe("ExerciseProgressPage", () => {
     const { user, visit } = renderPage({ query: "?metric=volume&range=6m" });
 
     await user.click(
-      screen.getByRole("button", { name: "Bench press, Change exercise" }),
+      screen.getByRole("button", { name: /^Bench press, ?Change exercise$/ }),
     );
     expect(screen.getAllByRole("option")).toHaveLength(2);
     await user.click(screen.getByRole("option", { name: "Pull-up" }));

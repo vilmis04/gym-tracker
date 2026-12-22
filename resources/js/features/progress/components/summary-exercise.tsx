@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "use-intl";
 
 import { Badge } from "@/components/ui/badge";
 import { FOCUS_RING_CLASS_NAME } from "@/components/ui/focus-ring";
+import { SpokenComma } from "@/components/ui/spoken-comma";
 import { formatSetList } from "@/features/logging/format-sets";
 import { getSessionPath } from "@/features/sessions/session-paths";
 import { useFormat } from "@/lib/i18n/format/use-format";
@@ -54,14 +55,17 @@ export function SummaryExercise({
             FOCUS_RING_CLASS_NAME,
           )}
         >
-          <span className="min-w-0 break-words">{exercise.displayName}</span>
+          <span className="min-w-0 break-words">
+            {exercise.displayName}
+            {records.length > 0 && <SpokenComma />}
+          </span>
           {records.length > 0 && (
             <>
               <Badge variant="warning-soft" aria-hidden="true">
                 {translateLogging("personalRecordBadge")}
               </Badge>
               <span className="sr-only">
-                {`, ${translateLogging("personalRecordLabel")}`}
+                {translateLogging("personalRecordLabel")}
               </span>
             </>
           )}
@@ -149,8 +153,11 @@ function PreviousSessionDate({
         FOCUS_RING_CLASS_NAME,
       )}
     >
-      {date}
-      <span className="sr-only">{`, ${translate("openLastSession")}`}</span>
+      <span>
+        {date}
+        <SpokenComma />
+      </span>
+      <span className="sr-only">{translate("openLastSession")}</span>
     </Link>
   );
 }

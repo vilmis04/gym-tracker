@@ -39,7 +39,7 @@ export function getListedSessionPath(
 
 /**
  * The new session form, `/{locale}/sessions/new`, with `buddyId` chosen
- * at the start ("Start session with…" on the buddy list).
+ * at the start (a row of the buddy list).
  */
 export function getNewSessionPath(locale: Locale, buddyId?: string): string {
   const path = `${getAppPath(locale, "sessions")}/new`;

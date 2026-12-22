@@ -108,7 +108,7 @@ Writing one:
 - Wrap each part in a `test.step` that says what a user does: it is what a failure shows.
 - No retries and no fixed waits: wait for something the user sees. Two members' pages are in sync only once both show the other one under "Here now" (`expectHereNow`); a change made before that is missed.
 - Phones and desktop differ on the session page: `support/session-page.ts` hides that (`openExercise`, `showParticipant`, `addSet`).
-- A new page goes in `support/key-pages.ts`, so the smoke test opens it in both languages and themes.
+- A new page goes in `support/key-pages.ts`, so the smoke test opens it in both languages and themes and axe scans it. A new dialog, menu or picker gets an `expectAccessible(page, "what is open")` in `accessibility.e2e.ts`; what axe can't see (keyboard, zoom, motion) is in `accessibility-use.e2e.ts` ([docs/accessibility.md](../docs/accessibility.md)).
 
 ## Writing tests
 

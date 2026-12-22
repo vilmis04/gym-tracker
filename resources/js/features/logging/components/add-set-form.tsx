@@ -16,7 +16,7 @@ import type { AddSetFormProps, SetDraft } from "../logging.types";
  * **✓ Add set**. The steppers show `defaults` (the previous set, E08-T05:
  * the last attempt) until changed, so a set like the last one is one tap,
  * and a heavier one + then Add. After adding they follow the defaults again.
- * Without a weight, Add asks for one (0 for bodyweight). The added set is
+ * Without a weight, Add moves to its field and asks for one (0 for bodyweight). The added set is
  * announced, and the row is kept in view as the list above it grows.
  */
 export function AddSetForm({
@@ -49,6 +49,8 @@ export function AddSetForm({
     event.preventDefault();
     if (shown.weightKg === null) {
       setIsWeightMissing(true);
+      // The weight field, whose error is read with it.
+      formRef.current?.querySelector("input")?.focus();
       return;
     }
     onAdd({ weightKg: toWeightKg(shown.weightKg), reps: shown.reps });
@@ -70,7 +72,7 @@ export function AddSetForm({
       ref={formRef}
       onSubmit={submit}
       aria-label={translate("addSetFor", { name: participantName })}
-      className="flex scroll-mb-[calc(var(--bottom-nav-inset)+6rem)] flex-col gap-3 lg:scroll-mb-6"
+      className="flex flex-col gap-3"
     >
       <SetStepperFields
         draft={shown}

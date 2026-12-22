@@ -323,6 +323,7 @@ describe("ExerciseForm", () => {
     await user.click(
       screen.getByRole("button", { name: "Remove machine Barbell" }),
     );
+    expect(screen.getByRole("button", { name: /Machine/ })).toHaveFocus();
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(updateExercise).toHaveBeenCalledWith({

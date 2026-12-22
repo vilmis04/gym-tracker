@@ -90,6 +90,11 @@ export function NoteEditor({
     flush();
     onClose();
   };
+  const retry = () => {
+    // Retry goes away while it saves.
+    textareaRef.current?.focus();
+    onRetry();
+  };
   const isCounterShown = text.length >= COUNTER_FROM_LENGTH;
   const isAtLimit = text.length >= MAX_NOTE_LENGTH;
 
@@ -101,7 +106,7 @@ export function NoteEditor({
           <span className="font-medium text-destructive">
             {translate("noteNotSaved")}
           </span>
-          <Button variant="ghost" size="sm" onClick={onRetry}>
+          <Button variant="ghost" size="sm" onClick={retry}>
             {translate("retry")}
           </Button>
         </>

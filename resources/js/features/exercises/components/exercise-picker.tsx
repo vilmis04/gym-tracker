@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "use-intl";
 import { Badge } from "@/components/ui/badge";
 import { Combobox } from "@/components/ui/combobox/combobox";
 import type { ComboboxSearchOptions } from "@/components/ui/combobox/combobox.types";
+import { SpokenComma } from "@/components/ui/spoken-comma";
 
 import { CATALOG_SEARCH_MIN_QUERY_LENGTH } from "../catalog-query";
 import { fetchExerciseSuggestions, searchExercises } from "../search-exercises";
@@ -106,25 +107,23 @@ const ExercisePickerItem = ({
   isAlreadyAdded,
 }: ExercisePickerItemProps) => {
   const translate = useTranslations("exercises");
-  // The hidden commas keep the option's accessible name from running the
-  // parts together ("Bench press, Barbell, Already added").
+  const { machineName } = exercise;
+  // "Bench press, Barbell, Already added"
   return (
     <div className="flex items-center gap-3">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 break-words">
-        {highlightedName}
-        {exercise.machineName !== null && (
+        <span>
+          {highlightedName}
+          {(machineName !== null || isAlreadyAdded) && <SpokenComma />}
+        </span>
+        {machineName !== null && (
           <span className="text-sm text-muted-foreground">
-            <span className="sr-only">, </span>
-            {exercise.machineName}
+            {machineName}
+            {isAlreadyAdded && <SpokenComma />}
           </span>
         )}
       </div>
-      {isAlreadyAdded && (
-        <Badge>
-          <span className="sr-only">, </span>
-          {translate("pickerAlreadyAdded")}
-        </Badge>
-      )}
+      {isAlreadyAdded && <Badge>{translate("pickerAlreadyAdded")}</Badge>}
     </div>
   );
 };

@@ -277,9 +277,11 @@ describe("Set logging", () => {
     await user.click(screen.getByRole("button", { name: "Add set 1" }));
 
     expect(logSet).not.toHaveBeenCalled();
-    expect(
-      screen.getByRole("spinbutton", { name: "Weight, kg" }),
-    ).toHaveAccessibleDescription("Enter the weight (0 for bodyweight).");
+    const weightField = screen.getByRole("spinbutton", { name: "Weight, kg" });
+    expect(weightField).toHaveFocus();
+    expect(weightField).toHaveAccessibleDescription(
+      "Enter the weight (0 for bodyweight).",
+    );
   });
 
   it("switches participant without reloading and logs for them", async () => {
@@ -345,6 +347,24 @@ describe("Set logging", () => {
       ),
     );
     expect(getSetRows(RUTA.displayName).at(2)).toBe("382.5 kg × 8");
+    // Retry went away; its set keeps the focus.
+    expect(
+      screen.getByRole("button", { name: /^Edit set 3: 82.5 kg × 8/ }),
+    ).toHaveFocus();
+  });
+
+  it("moves focus to the next set, then to Add set, as sets are deleted", async () => {
+    vi.mocked(deleteSet).mockResolvedValue({ ok: true, data: undefined });
+    const { user } = renderLog();
+    await openCard(user);
+
+    await user.click(screen.getByRole("button", { name: "Delete set 1" }));
+    expect(
+      screen.getByRole("button", { name: "Edit set 1: 82.5 kg × 8" }),
+    ).toHaveFocus();
+
+    await user.click(screen.getByRole("button", { name: "Delete set 1" }));
+    expect(screen.getByRole("button", { name: /^Add set/ })).toHaveFocus();
   });
 
   it("discards a set that couldn't be saved", async () => {
@@ -523,7 +543,7 @@ describe("Live sync", () => {
     await user.click(screen.getByRole("button", { name: /Jonas Jonaitis/ }));
 
     expect(getSetRows(JONAS.displayName)).toEqual([
-      "160 kg × 10RŽLogged by Rūta Žemaitė.",
+      "160 kg × 10Logged by Rūta Žemaitė.",
       "260 kg × 10",
     ]);
   });

@@ -472,7 +472,8 @@ const deferAnswer = () => {
 const visibleText = (element: HTMLElement | undefined) => {
   const copy = element?.cloneNode(true);
   if (!(copy instanceof HTMLElement)) throw new Error("not an element");
-  for (const hidden of copy.querySelectorAll(".sr-only")) hidden.remove();
+  const hiddenParts = copy.querySelectorAll(".sr-only, .text-\\[0px\\]");
+  for (const hidden of hiddenParts) hidden.remove();
   return Array.from(copy.querySelectorAll("span:not(:has(span))"))
     .map((span) => span.textContent)
     .join(" ");

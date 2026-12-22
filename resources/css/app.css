@@ -41,6 +41,9 @@
   --destructive-foreground: var(--background);
   --ring: hsl(96.9 13.3% 38.4%);
   --scrim: hsl(33.3 10.8% 16.3% / 0.36);
+  /* Under the pointer; one step away from the label's color, so its contrast only grows (E10-T02). */
+  --primary-hover: hsl(96.8 15.9% 33%);
+  --destructive-hover: hsl(18.1 45.8% 37%);
   --popover: var(--background);
   --chart-1: hsl(95.6 12.7% 48%);
   --chart-2: hsl(204 17% 52%);
@@ -99,6 +102,8 @@
   --destructive-foreground: var(--background);
   --ring: hsl(87.9 19.2% 71.4%);
   --scrim: hsl(0 0% 0% / 0.6);
+  --primary-hover: hsl(87.9 19.2% 77%);
+  --destructive-hover: hsl(18.1 45.8% 74%);
   /* Shadows don't read on dark backgrounds, so popovers sit on the surface color. */
   --popover: var(--surface);
   --chart-1: hsl(87.9 19.2% 71.4%);
@@ -148,6 +153,7 @@
   --color-ring: var(--ring);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
   --color-primary-soft: var(--primary-soft);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -161,6 +167,7 @@
   --color-warning-soft-foreground: var(--warning-soft-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-hover: var(--destructive-hover);
   --color-scrim: var(--scrim);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -326,6 +333,25 @@
   [data-app-shell]::-webkit-scrollbar,
   [data-app-shell] *::-webkit-scrollbar {
     display: none;
+  }
+
+  /*
+   * What gets the focus, or is scrolled to, stops above the bars fixed to
+   * the bottom: the navigation, and the session page's Add exercise
+   * (E10-T02; WCAG 2.4.11).
+   */
+  @media (width < 64rem) {
+    html:has([data-app-shell]) {
+      scroll-padding-bottom: calc(var(--bottom-nav-inset) + 1rem);
+    }
+    html:has([data-app-shell] [data-bottom-bar]) {
+      scroll-padding-bottom: calc(var(--bottom-nav-inset) + 6rem);
+    }
+  }
+  @media (width >= 64rem) {
+    html:has([data-app-shell]) {
+      scroll-padding-bottom: 1.5rem;
+    }
   }
 
   /* Tailwind's default border color is currentColor; dividers use the token instead. */

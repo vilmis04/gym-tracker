@@ -37,9 +37,11 @@ const getRows = () =>
     screen.getByRole("list", { name: /Your buddies|Jūsų draugai/ }),
   ).queryAllByRole("listitem");
 
-// The name is the row's truncated line (the avatar shows initials).
+// The name is the row's truncated line (without its spoken comma).
 const getNames = () =>
-  getRows().map((row) => row.querySelector(".truncate")?.textContent);
+  getRows().map(
+    (row) => row.querySelector(".truncate")?.firstChild?.textContent,
+  );
 
 /** "Buddy 01" … "Buddy {count}", plus the names given. */
 const createBuddies = (count: number, names: readonly string[] = []) => [
@@ -57,11 +59,10 @@ describe("BuddyList", () => {
   it("links each row to a new session with that buddy, the menu outside the link", () => {
     renderList([createBuddy("Ona")]);
 
-    const link = screen.getByRole("link", { name: "Start session with Ona" });
+    const link = screen.getByRole("link", {
+      name: /^Ona, ?Not trained together yet, ?Buddies since .*Start session$/,
+    });
     expect(link).toHaveAttribute("href", "/en/sessions/new?buddy=user_Ona");
-    expect(link).toHaveAccessibleDescription(
-      /Not trained together yet.*Buddies since/,
-    );
     const menuButton = screen.getByRole("button", {
       name: "More actions for Ona",
     });

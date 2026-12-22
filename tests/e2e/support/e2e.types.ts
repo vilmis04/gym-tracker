@@ -37,3 +37,14 @@ export interface KeyPage {
   /** The page's `<h1>`. */
   heading: string;
 }
+
+export interface AccessibilityScanOptions {
+  /**
+   * Scans the open menu alone. Radix hides the page behind it from screen
+   * readers and keeps Tab inside, but axe knows only dialogs as modal, so
+   * it would report the hidden page (docs/accessibility.md).
+   */
+  isMenuOpen?: boolean;
+  /** Scans the toast too, instead of waiting until it is gone. */
+  isToastShown?: boolean;
+}

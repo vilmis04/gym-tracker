@@ -817,10 +817,10 @@ describe("SessionPage for the owner", () => {
       .getAllByRole("listitem")
       .map((row) => row.textContent);
     expect(rows).toEqual([
-      "JJonasOrganizer",
-      "RRūtaDeclined",
-      "OOnaLeft",
-      "PPetrasJoined",
+      "JonasOrganizer",
+      "RūtaDeclined",
+      "OnaLeft",
+      "PetrasJoined",
     ]);
     // Only someone in or invited can be removed; never the owner.
     expect(

@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { FOCUS_RING_CLASS_NAME } from "@/components/ui/focus-ring";
 import { Input } from "@/components/ui/input";
+import { SpokenComma } from "@/components/ui/spoken-comma";
 import { useLongPress } from "@/components/ui/use-long-press";
 import { getNewSessionPath } from "@/features/sessions/session-paths";
 import { useFormat } from "@/lib/i18n/format/use-format";
@@ -30,8 +31,8 @@ import type { BuddyListProps, BuddyRowProps } from "../buddies.types";
  * yet" and "Buddies since {date}", dividers between rows. Whoever you
  * trained with most recently comes first, then by name in the user's
  * language. Each row's avatar and text link to the new session form with
- * the buddy chosen ("Start session with…", E07-T02, with the mock-up's
- * muted chevron); the ⋯ menu beside the link (also opened by a long press)
+ * the buddy chosen (E07-T02, with the mock-up's muted chevron); its name
+ * for screen readers ends in "Start session". The ⋯ menu beside the link (also opened by a long press)
  * has **Remove buddy**, which asks for confirmation first.
  *
  * With more than 10 buddies a filter field appears above the list (name,
@@ -115,9 +116,9 @@ const FILTER_MINIMUM_BUDDY_COUNT = 10;
 
 const BuddyRow = ({ buddy, onRemove }: BuddyRowProps) => {
   const translate = useTranslations("buddies");
+  const translateSessions = useTranslations("sessions");
   const locale = useLocale();
   const format = useFormat();
-  const detailsId = useId();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -133,8 +134,6 @@ const BuddyRow = ({ buddy, onRemove }: BuddyRowProps) => {
     >
       <Link
         href={getNewSessionPath(locale, user.id)}
-        aria-label={translate("startSessionWith", { name })}
-        aria-describedby={detailsId}
         // The finger lifting after a long press mustn't open the form
         // under the ⋯ menu it opened.
         onClick={(event) => {
@@ -147,22 +146,28 @@ const BuddyRow = ({ buddy, onRemove }: BuddyRowProps) => {
       >
         <Avatar name={name} imageUrl={user.avatarUrl} isDecorative />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate font-medium">{name}</span>
-          <span id={detailsId} className="flex flex-col gap-0.5">
+          <span className="truncate font-medium">
+            {name}
+            <SpokenComma />
+          </span>
+          <span className="flex flex-col gap-0.5">
             <span className="text-sm text-muted-foreground">
               {lastTrainedTogetherAt === null
                 ? translate("notTrainedTogether")
                 : translate("lastTrainedTogether", {
                     when: format.relative(new Date(lastTrainedTogetherAt)),
                   })}
+              <SpokenComma />
             </span>
             <span className="text-sm text-muted-foreground">
               {translate("buddiesSince", {
                 date: format.date(new Date(buddy.buddiesSince)),
               })}
+              <SpokenComma />
             </span>
           </span>
         </div>
+        <span className="sr-only">{translateSessions("startSession")}</span>
         <ChevronRight
           aria-hidden="true"
           size={18}

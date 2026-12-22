@@ -3,6 +3,7 @@ import * as Sentry from "@sentry/react";
 import { type ReactNode, useEffect } from "react";
 import { IntlProvider } from "use-intl";
 
+import { PageAnnouncer } from "@/components/common/page/page-announcer";
 import { ThemeProvider } from "@/components/common/theme/theme-provider";
 import { TimeZoneCookieWriter } from "@/components/common/time-zone/time-zone-cookie-writer";
 import { Toaster } from "@/components/ui/toast";
@@ -13,7 +14,8 @@ import { sentryOptions } from "@/lib/sentry/options";
 /**
  * Around every page: the language from the `locale` shared prop (an
  * Inertia visit to the other language swaps the messages and `<html
- * lang>`), the theme, the toasts and the time zone cookie. Error tracking
+ * lang>`), the theme, the toasts, the announcement of a new page and the time zone
+ * cookie. Error tracking
  * starts once, when the server gives a DSN.
  */
 export function RootLayout({ children }: { children: ReactNode }) {
@@ -38,6 +40,7 @@ export function RootLayout({ children }: { children: ReactNode }) {
     >
       <ThemeProvider>
         {children}
+        <PageAnnouncer />
         <Toaster />
         <TimeZoneCookieWriter />
       </ThemeProvider>

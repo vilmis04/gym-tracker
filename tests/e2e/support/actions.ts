@@ -68,6 +68,23 @@ export const startSession = (
     },
   });
 
+/** A session of this time tomorrow. */
+export const planSession = (
+  { page }: Member,
+  { title, buddyIds = [] }: { title: string; buddyIds?: readonly string[] },
+): Promise<string> =>
+  createWithAction(page, {
+    method: "POST",
+    path: "/actions/sessions",
+    body: {
+      status: "planned",
+      scheduledAt: new Date(Date.now() + DAY_MS).toISOString(),
+      title,
+      location: null,
+      buddyIds,
+    },
+  });
+
 export const completeSession = async ({ page }: Member, sessionId: string) => {
   await callAction(page, {
     method: "POST",
@@ -120,6 +137,8 @@ export const logSet = async (
     body: { participantId, weightKg, reps },
   });
 };
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const resultSchema = z.object({ ok: z.literal(true), data: z.unknown() });
 const idSchema = z.object({ id: z.string() });

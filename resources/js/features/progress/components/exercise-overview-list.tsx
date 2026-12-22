@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { useLocale, useTranslations } from "use-intl";
 
 import { FOCUS_RING_CLASS_NAME } from "@/components/ui/focus-ring";
+import { SpokenComma } from "@/components/ui/spoken-comma";
 import { useFormat } from "@/lib/i18n/format/use-format";
 import { cn } from "@/lib/utils/cn";
 
@@ -72,24 +73,26 @@ const ExerciseOverviewRow = ({ exercise }: ExerciseOverviewRowProps) => {
         <span className="flex min-w-0 flex-col gap-0.5 break-words">
           <span className="text-base font-medium text-foreground">
             {displayName}
+            <SpokenComma />
           </span>
           {machineName !== null && (
             <span className="text-sm text-muted-foreground">
-              <span className="sr-only">, </span>
               {machineName}
+              <SpokenComma />
             </span>
           )}
         </span>
         <span className="col-start-1 flex min-w-0 flex-wrap gap-x-1.5 text-sm text-muted-foreground lg:col-start-2 lg:row-start-1 lg:flex-col lg:gap-0.5">
-          <span className="sr-only">, </span>
           {latestTopSet !== undefined && (
             <span className="text-foreground tabular-nums lg:text-base">
               {getTopSetText(latestTopSet, isBodyweight)}
+              <SpokenComma />
             </span>
           )}
-          <span className="sr-only">, </span>
-          <span>{format.recentDate(new Date(lastDoneAt))}</span>
-          <span className="sr-only">, </span>
+          <span>
+            {format.recentDate(new Date(lastDoneAt))}
+            <SpokenComma />
+          </span>
         </span>
         <Sparkline
           values={getSparklineValues(exercise)}

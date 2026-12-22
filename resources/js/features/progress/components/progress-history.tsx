@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "use-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FOCUS_RING_CLASS_NAME } from "@/components/ui/focus-ring";
+import { SpokenComma } from "@/components/ui/spoken-comma";
 import { formatSetList } from "@/features/logging/format-sets";
 import { getSessionSummaryPath } from "@/features/sessions/session-paths";
 import { useFormat } from "@/lib/i18n/format/use-format";
@@ -86,29 +87,33 @@ const ProgressHistoryRow = ({ attempt, metric }: ProgressHistoryRowProps) => {
   const content = (
     <>
       <span className="flex items-center gap-2 text-sm text-muted-foreground">
-        {format.recentDate(new Date(sessionDate))}
+        <span>
+          {format.recentDate(new Date(sessionDate))}
+          <SpokenComma />
+        </span>
         {isMetricRecord(attempt, metric) && (
           <>
             <Badge variant="warning-soft" aria-hidden="true">
               {translateLogging("personalRecordBadge")}
             </Badge>
             <span className="sr-only">
-              {`, ${translateLogging("personalRecordLabel")}`}
+              {translateLogging("personalRecordLabel")}
             </span>
           </>
         )}
       </span>
-      <span className="sr-only">, </span>
       <span className="col-start-1 flex min-w-0 flex-col gap-0.5 break-words tabular-nums lg:col-start-2">
-        {formatSetList(sets, format)}
+        <span>
+          {formatSetList(sets, format)}
+          <SpokenComma />
+        </span>
         {!isTopSetTheValue && (
           <span className="text-sm text-muted-foreground">
-            <span className="sr-only">, </span>
             {translate("topSetValue", { set: topSetText })}
+            <SpokenComma />
           </span>
         )}
       </span>
-      <span className="sr-only">, </span>
       <span className="col-start-2 row-span-2 row-start-1 self-center text-right font-semibold whitespace-nowrap tabular-nums lg:col-start-3 lg:row-span-1">
         {isTopSetTheValue ? (
           <>

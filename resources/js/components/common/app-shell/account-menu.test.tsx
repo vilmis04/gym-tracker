@@ -190,7 +190,7 @@ describe("AccountMenu", () => {
     });
 
     // Initials on a pastel fill (no photo); the button keeps its own name.
-    expect(trigger).toHaveTextContent("RŽ");
+    expect(trigger.querySelector("[data-initials='RŽ']")).toBeInTheDocument();
     await user.click(trigger);
 
     expect(screen.getByRole("menu")).toHaveTextContent(

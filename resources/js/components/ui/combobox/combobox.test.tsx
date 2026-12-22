@@ -390,7 +390,9 @@ describe("Combobox", () => {
     });
     await openCombobox();
 
-    expect(screen.queryByRole("dialog", { name: "Exercise" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Exercise" })).toBeVisible();
+    // A modal dialog would hide the page, and the trigger in it.
+    expect(screen.getByRole("button", { name: /^Exercise/ })).toBeVisible();
     expect(screen.getByRole("combobox", { name: "Exercise" })).toHaveFocus();
     expect(screen.getByRole("listbox", { name: "Exercise" })).toBeVisible();
   });

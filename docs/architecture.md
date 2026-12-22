@@ -90,7 +90,7 @@ tests/e2e/                 Playwright tests: two members' browsers against the w
 - **No hard-coded colors**: design tokens only (`npm run check:colors`).
 - **Dates** are stored in UTC and formatted with `useFormat()` (`resources/js/lib/i18n/format`); the browser writes its time zone to the `TIME_ZONE` cookie so server and client agree.
 - **Schema** changes only through new migrations; they run when the app starts, so keep them backwards compatible with the running version.
-- **Accessibility**: WCAG 2.1 AA; every interactive element is keyboard reachable and labeled.
+- **Accessibility**: WCAG 2.1 AA; every interactive element is keyboard reachable and labeled; `PageAnnouncer` (root layout) announces each Inertia visit. axe and keyboard, zoom and motion tests run in `npm run e2e` ([accessibility.md](accessibility.md)).
 
 ## Environments
 

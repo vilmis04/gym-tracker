@@ -91,7 +91,7 @@ describe("NewSessionForm", () => {
     renderForm({ preselectedBuddyId: "12" });
 
     const chips = within(getWhosComing()).getAllByRole("button");
-    expect(chips.map((chip) => chip.textContent)).toEqual(["JJonas", "OOna"]);
+    expect(chips.map((chip) => chip.textContent)).toEqual(["Jonas", "Ona"]);
     const [jonas, ona] = chips;
     expect(ona).toHaveAttribute("aria-pressed", "true");
     expect(jonas).toHaveAttribute("aria-pressed", "false");
@@ -131,7 +131,7 @@ describe("NewSessionForm", () => {
       within(getWhosComing())
         .getAllByRole("button")
         .map((chip) => chip.textContent),
-    ).toEqual(["ĄĄžuolas"]);
+    ).toEqual(["Ąžuolas"]);
   });
 
   it("says how to find buddies when there are none", () => {
