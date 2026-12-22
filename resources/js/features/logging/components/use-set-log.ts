@@ -1,5 +1,5 @@
 import { router } from "@inertiajs/react";
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 
 import { useCurrentUser } from "@/components/common/auth/account-context";
@@ -12,6 +12,7 @@ import { triggerHapticFeedback } from "@/lib/utils/haptics";
 
 import { reloadLoggedExercises } from "../reload-logged-exercises";
 import { deleteSet, logSet, logSets, updateSet } from "../set-actions";
+import { useRetryWhenOnline } from "./use-retry-when-online";
 
 import type {
   DisplayedSet,
@@ -256,14 +257,9 @@ export function useSetLog({
 
   // Back online: what couldn't be saved goes again ("changes will sync").
   // A batch goes once: its first failed set takes the others along.
-  const retryFailedSets = useEffectEvent(() => {
+  useRetryWhenOnline(() => {
     for (const setId of changesRef.current.keys()) retrySet(setId);
   });
-  useEffect(() => {
-    const handleOnline = () => retryFailedSets();
-    window.addEventListener("online", handleOnline);
-    return () => window.removeEventListener("online", handleOnline);
-  }, []);
 
   const getSets = useMemo(
     () => createSetLookup(entries, changes, currentUserId),

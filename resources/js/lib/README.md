@@ -2,7 +2,7 @@
 
 - `http/` — `requestJson()`: calls an `/actions/…` endpoint and parses the `{ ok, data | error }` answer with a zod schema
 - `result.ts`, `errors.ts` — `Result<T>`, `ErrorCode` and their message keys
-- `inertia/` — types of Inertia's shared props (user, locale, flash, broadcasting)
+- `inertia/` — types of Inertia's shared props (user, locale, flash, broadcasting) and `reloadInBackground()`: a reload the user didn't ask for, which ignores a lost connection
 - `realtime/` — `getEcho()`: one Laravel Echo client on Reverb from the shared broadcasting props
 - `auth/` — sign-in paths, `signOut()`
 - `profiles/` — `savePreferences()` and its schema

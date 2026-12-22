@@ -63,6 +63,8 @@ export default defineConfig([
     "public/build/**",
     "public/hot",
     "coverage/**",
+    "playwright-report/**",
+    "test-results/**",
     "storage/**",
     "vendor/**",
   ]),

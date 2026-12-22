@@ -62,13 +62,13 @@ Live updates (buddies, and a session between its members) need Reverb and a queu
 | `npm test`                 | Frontend unit and component tests (Vitest + Testing Library, jsdom)                                                        |
 | `npm run test:coverage`    | The same with a coverage report in `coverage/`                                                                             |
 | `npm run og:images`        | Screenshot the link preview images into `public/og-image-{lt,en}.png` ([Link previews](#link-previews))                    |
-| `npm run e2e`              | Two-browser check of a session's live sync against the running local stack ([tests/README.md](tests/README.md#end-to-end)) |
+| `npm run e2e`              | End-to-end tests: two members training together, on the full running stack ([tests/README.md](tests/README.md#end-to-end)) |
 
 Before opening a PR run `npm run lint && npm run typecheck && npm run format:check && npm run check:contrast && npm run check:colors && npm run i18n:check && npm test && npm run build && go vet ./... && go test ./...`.
 
 ## CI
 
-Every pull request and push to `main` runs lint, typecheck, formatting, the design-token checks, translations, the asset build, frontend unit tests, `go vet` and the Go tests against Postgres, and builds and smoke-tests the Docker image. See [docs/ci.md](docs/ci.md).
+Every pull request and push to `main` runs lint, typecheck, formatting, the design-token checks, translations, the asset build, frontend unit tests, `go vet` and the Go tests against Postgres, the end-to-end tests, and builds and smoke-tests the Docker image. See [docs/ci.md](docs/ci.md).
 
 ## Docker
 
@@ -116,6 +116,7 @@ Optional. With `SENTRY_DSN` set, the browser reports errors to Sentry (`resource
 
 - **Go:** `go test ./...`. Feature tests in `tests/feature` send requests through the whole app (Google sign-in faked, broadcasts recorded) against copies of the database `DATABASE_URL` names (`gym_tracker_test_N`, created automatically).
 - **Frontend:** `npm test`. Component tests render with real messages (`tests/helpers/render-with-intl.tsx`) and a stubbed Inertia page (`tests/helpers/inertia-page.ts`).
+- **End-to-end:** `npm run build && npm run e2e`. Playwright starts the app, Reverb and a queue worker and runs a shared workout with two users on a phone and on desktop.
 
 See [tests/README.md](tests/README.md).
 
@@ -137,6 +138,6 @@ resources/css    app.css (design tokens, Tailwind)
 resources/js     pages/ (Inertia pages), layouts/, components/, features/, lib/
 resources/views  app.html (the HTML shell)
 public/          favicon, link preview images; build/ is generated
-tests/           feature/ (Go), unit/ + helpers/ + setup/ (Vitest)
+tests/           feature/ (Go), unit/ + helpers/ + setup/ (Vitest), e2e/ (Playwright)
 scripts/         design-token, translation, OG image and deploy scripts
 ```

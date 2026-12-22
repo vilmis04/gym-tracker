@@ -44,8 +44,8 @@ const PARTICIPANTS = [
   createParticipant(ONA, "Ona Onaitė", "invited"),
 ];
 
-const LOG_RELOAD = { only: ["loggedExercises"] };
-const SESSION_RELOAD = {
+const LOG_RELOAD = expect.objectContaining({ only: ["loggedExercises"] });
+const SESSION_RELOAD = expect.objectContaining({
   only: [
     "session",
     "isOwner",
@@ -54,7 +54,7 @@ const SESSION_RELOAD = {
     "isLocked",
     "loggedExercises",
   ],
-};
+});
 
 const SyncedPage = ({ isEnabled = true }: { isEnabled?: boolean }) => {
   const sync = useSessionSync({ sessionId: SESSION_ID, isEnabled });
