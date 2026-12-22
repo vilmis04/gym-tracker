@@ -4,19 +4,19 @@ import { useLocale, useTranslations } from "use-intl";
 
 import { Badge } from "@/components/ui/badge";
 import { FOCUS_RING_CLASS_NAME } from "@/components/ui/focus-ring";
-import { getExercisePath } from "@/features/exercises/library-url";
 import { formatSetList } from "@/features/logging/format-sets";
 import { getSessionPath } from "@/features/sessions/session-paths";
 import { useFormat } from "@/lib/i18n/format/use-format";
 import { cn } from "@/lib/utils/cn";
 
+import { getExerciseProgressPath } from "../progress-paths";
 import { TopSetChange } from "./top-set-change";
 
 import type { SummaryExerciseProps } from "../progress.types";
 
 /**
- * An exercise of a session's summary (E09-T02): its name (a link) with the
- * "PR" chip, then the top set with its change since the attempt before (or
+ * An exercise of a session's summary (E09-T02): its name with the "PR"
+ * chip, a link to the reader's own progress at it (D10), then the top set with its change since the attempt before (or
  * "First time"), every set, the volume (bodyweight: total reps), the sets of
  * last time and the note. The numbers are the server's.
  *
@@ -46,9 +46,8 @@ export function SummaryExercise({
   return (
     <li className="flex flex-col gap-1 border-b border-border py-4 first:pt-0 last:border-b-0">
       <h2>
-        {/* E09-T03: to the exercise's progress page instead. */}
         <Link
-          href={getExercisePath(locale, exercise.id)}
+          href={getExerciseProgressPath(locale, exercise.id)}
           className={cn(
             "flex min-h-11 items-center gap-2 rounded-sm text-lg font-semibold",
             FOCUS_RING_CLASS_NAME,

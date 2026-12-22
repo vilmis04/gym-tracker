@@ -17,6 +17,7 @@ import (
 	"app/handlers/landing"
 	"app/handlers/machines"
 	"app/handlers/preferences"
+	"app/handlers/progress"
 	"app/handlers/sections"
 	"app/handlers/sessions"
 	"app/handlers/settings"
@@ -67,6 +68,7 @@ func pages(localized *routing.Router) {
 	app.Get("/sessions/new", sessions.New)
 	app.Get("/sessions/{session}", sessions.Show).Where("session", routing.UUID)
 	app.Get("/progress", sections.Progress)
+	app.Get("/progress/exercise/{exercise}", progress.Exercise).Where("exercise", routing.UUID)
 	app.Get("/progress/session/{session}", sessions.Summary).Where("session", routing.UUID)
 	app.Get("/buddies", buddies.Index)
 	app.Get("/buddies/add/{code}", invites.Show)

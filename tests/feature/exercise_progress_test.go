@@ -350,6 +350,15 @@ func TestProgressIsFastWithTwoYearsOfData(t *testing.T) {
 			t.Fatalf("a year has %d sessions of the exercise, want about 78", len(attempts))
 		}
 	})
+	assertFast(t, "logged exercises", func(int) {
+		exercises, err := actions.ListLoggedExercises(client.Context(), jonas.ID, "lt")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(exercises) != 12 {
+			t.Fatalf("%d exercises are logged, want 12", len(exercises))
+		}
+	})
 	assertFast(t, "session summary", func(int) {
 		if summary := viewSummary(t, client, jonas, jonas, latest); summary.Totals.SetCount != 24 {
 			t.Fatalf("the session has %d sets, want 24", summary.Totals.SetCount)

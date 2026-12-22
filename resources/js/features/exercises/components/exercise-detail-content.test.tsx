@@ -126,6 +126,7 @@ describe("ExerciseDetailContent", () => {
     expect(
       screen.getByRole("region", { name: "Mano paskutinis kartas" }),
     ).toHaveTextContent("Šio pratimo dar nedarėte.");
+    expect(screen.queryByRole("link")).toBeNull();
     expect(screen.queryByRole("button", { name: "Redaguoti" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Ištrinti" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Pervadinti" })).toBeNull();
@@ -137,16 +138,18 @@ describe("ExerciseDetailContent", () => {
       name: "My last attempt",
       summary: "December 10 · 60×8, 60×8, 57.5×7",
       note: "Note: Seat 4",
+      progress: "View my progress",
     },
     {
       locale: "lt",
       name: "Mano paskutinis kartas",
       summary: "gruodžio 10 d. · 60×8, 60×8, 57,5×7",
       note: "Pastaba: Seat 4",
+      progress: "Peržiūrėti mano pažangą",
     },
   ] as const)(
-    "shows the user's last attempt with its sets and note in $locale",
-    ({ locale, name, summary, note }) => {
+    "shows the user's last attempt with its sets, note and progress link in $locale",
+    ({ locale, name, summary, note, progress }) => {
       vi.setSystemTime(new Date("2026-12-21T12:00:00Z"));
       renderContent(
         {
@@ -168,6 +171,12 @@ describe("ExerciseDetailContent", () => {
       const region = screen.getByRole("region", { name });
       expect(within(region).getByText(summary)).toBeVisible();
       expect(within(region).getByText(note)).toBeVisible();
+      expect(
+        within(region).getByRole("link", { name: progress }),
+      ).toHaveAttribute(
+        "href",
+        `/${locale}/progress/exercise/${SEEDED_SQUAT.id}`,
+      );
     },
   );
 
@@ -185,7 +194,9 @@ describe("ExerciseDetailContent", () => {
 
     expect(
       screen.getByRole("region", { name: "My last attempt" }),
-    ).toHaveTextContent(/^My last attemptDecember 30, 2025 · 100×3$/);
+    ).toHaveTextContent(
+      /^My last attemptDecember 30, 2025 · 100×3View my progress$/,
+    );
   });
 
   it("lets the creator delete an unused exercise after confirming", async () => {

@@ -1,12 +1,13 @@
-import { router } from "@inertiajs/react";
-import { Pencil, Trash2 } from "lucide-react";
+import { Link, router } from "@inertiajs/react";
+import { ChartLine, Pencil, Trash2 } from "lucide-react";
 import { useId, useRef, useState } from "react";
-import { useTranslations } from "use-intl";
+import { useLocale, useTranslations } from "use-intl";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { showToast } from "@/components/ui/toast";
 import { formatSetList } from "@/features/logging/format-sets";
+import { getExerciseProgressPath } from "@/features/progress/progress-paths";
 import { useFormat } from "@/lib/i18n/format/use-format";
 
 import { ExerciseDetails } from "./exercise-details";
@@ -23,7 +24,7 @@ import type { ExerciseDetailContentProps } from "../library.types";
  * description, who added it), the user's last attempt, and for its creator
  * **Edit** (the exercise form in a full screen / dialog, as in the picker)
  * and **Delete**. The last attempt is its date and sets ("December 10 ·
- * 60×8, 60×8, 57,5×7") with the user's note then. An exercise a session uses can't be deleted: Delete is
+ * 60×8, 60×8, 57,5×7") with the user's note then, and **View my progress** (E09-T03). An exercise a session uses can't be deleted: Delete is
  * disabled with "Can't delete: used in sessions", which also shows when
  * the server refuses (CONFLICT; a session may have started using it since
  * the page loaded). **Rename** sits by a machine the user created. Every
@@ -38,6 +39,7 @@ export function ExerciseDetailContent({
 }: ExerciseDetailContentProps) {
   const translate = useTranslations("exercises");
   const format = useFormat();
+  const locale = useLocale();
   const lastAttemptHeadingId = useId();
   const usedNoteId = useId();
   const [isEditing, setIsEditing] = useState(false);
@@ -147,6 +149,12 @@ export function ExerciseDetailContent({
                   {translate("lastAttemptNote", { note: lastAttempt.note })}
                 </p>
               )}
+              <Button variant="secondary" asChild className="mt-2 self-start">
+                <Link href={getExerciseProgressPath(locale, exercise.id)}>
+                  <ChartLine aria-hidden="true" size={20} strokeWidth={1.5} />
+                  {translate("viewProgress")}
+                </Link>
+              </Button>
             </>
           )}
         </section>

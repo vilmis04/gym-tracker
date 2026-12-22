@@ -133,4 +133,39 @@ describe("createFormatPresets", () => {
       });
     },
   );
+
+  it.each([
+    {
+      locale: "lt",
+      weights: ["+2,5 kg", "−2,5 kg", "0 kg"],
+      counts: ["+4", "−4", "0"],
+      percents: ["+14 %", "−3 %", "+0,3 %", "0 %"],
+      dates: ["11-17", "2026-11"],
+    },
+    {
+      locale: "en",
+      weights: ["+2.5 kg", "-2.5 kg", "0 kg"],
+      counts: ["+4", "-4", "0"],
+      percents: ["+14%", "-3%", "+0.3%", "0%"],
+      dates: ["Nov 17", "Nov 2026"],
+    },
+  ] as const)(
+    "writes changes with their sign and a chart's short dates in $locale",
+    ({ locale, weights, counts, percents, dates }) => {
+      const format = createPresets(locale);
+      // Intl separates numbers from units with no-break spaces.
+      const readAll = (values: readonly string[]) =>
+        values.map((value) => value.replaceAll("\u00a0", " "));
+
+      expect(readAll([2.5, -2.5, 0].map(format.signedWeight))).toEqual(weights);
+      expect([4, -4, 0].map(format.signedCount)).toEqual(counts);
+      expect(
+        readAll([0.138, -0.029, 0.003, 0].map(format.signedPercent)),
+      ).toEqual(percents);
+      expect([
+        format.shortMonthDay(SESSION_START),
+        format.shortMonthYear(SESSION_START),
+      ]).toEqual(dates);
+    },
+  );
 });

@@ -1,8 +1,11 @@
 import { type ReactNode } from "react";
 
 export interface PageHeaderProps {
-  /** The page's `<h1>`. */
-  title: string;
+  /**
+   * The page's `<h1>`: text, or a control that says and switches what the
+   * page is about (the exercise on its progress page, E09-T03).
+   */
+  title: ReactNode;
   /**
    * Detail pages only: where the back button leads (the parent page, e.g.
    * `/lt/sessions` from a session). A link, not `history.back()`, so it also

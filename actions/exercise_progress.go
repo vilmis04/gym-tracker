@@ -40,6 +40,14 @@ func ViewExerciseProgress(ctx context.Context, readerID, userID int64, exerciseI
 	return attempts, nil
 }
 
+// ListLoggedExercises is every exercise userID has logged sets of, in the
+// locale, the last done first: exactly those ViewExerciseProgress answers
+// sessions of when they ask for their own, so ones only in cancelled sessions
+// are left out.
+func ListLoggedExercises(ctx context.Context, userID int64, locale string) ([]ExerciseSummary, error) {
+	return db.Select[ExerciseSummary](ctx, loggedExercisesSQL, userID, locale)
+}
+
 // ExerciseProgressSQL is ViewExerciseProgress' query, through the (user_id,
 // exercise_id, session_id) index of session_sets. Bindings: the user, the
 // exercise, the reader, the period's start twice and end twice, the reader,
@@ -56,3 +64,20 @@ var ExerciseProgressSQL = buildSessionMetricsSQL(
 		and (?::timestamp is null or session_date < ?::timestamp)
 		and (?::bigint = ?::bigint or (reader.can_open_session and is_session_member(session_id, ?)))
 	order by attempt_number`
+
+// Bindings: user id, locale.
+const loggedExercisesSQL = `
+	with page as (
+		select ` + exerciseSummaryColumns + `, last_done_at
+		from (
+			select logged.exercise_id, max(coalesce(session.started_at, session.scheduled_at)) as last_done_at
+			from session_sets as logged
+			join gym_sessions as session on session.id = logged.session_id
+			where logged.user_id = ? and session.status <> 'cancelled'
+			group by logged.exercise_id
+		) as done
+		` + exerciseSummaryJoins + `
+	)
+	select page.*, ` + exerciseTagsColumn + `
+	from page
+	order by last_done_at desc, sort_name, id`
