@@ -245,15 +245,15 @@
 
 **Hand-offs from E10-T06:**
 - **T07 (launch):** go through the phone list above on the production domain and tick the two open criteria.
-- **Found, not fixed (older than this task):** after switching the language, the tab's title and the other head tags, the manifest link too, stay in the old language until the next page. Inertia updates them on its `navigate` event, which visits with `replace: true` (`useLocaleSwitch`) don't fire.
+- **Found, and fixed in T07 (older than this task):** after switching the language, the tab's title and the other head tags, the manifest link too, stayed in the old language until the next page.
 
 ### E10-T07 · Launch checklist — `S`
 **Why:** A short, explicit checklist prevents forgotten production settings on launch day.
 
 **Scope**
-- Production Clerk instance with verified Google OAuth consent screen (app name, logo, privacy policy URL).
-- Custom domain pointed to the Coolify server; HTTPS certificate issued by Coolify's proxy; Clerk (production instance) and Supabase configured for the domain.
-- Supabase production: point-in-time recovery/backups enabled, seed data loaded, connection limits checked.
+- Production Google OAuth client with a verified consent screen (app name, logo, privacy policy URL).
+- Custom domain pointed to the Coolify server; HTTPS certificate issued by Coolify's proxy; the Google client and live updates configured for the domain.
+- Production Postgres: backups enabled, seed data loaded, connection limits checked.
 - Error tracking alerts (new error types, error spikes) to the team channel; external uptime check on `/api/health`.
 - Coolify: backup of its own configuration/database enabled, server disk-usage alerts, old Docker images cleaned up automatically.
 - Analytics (privacy-friendly) for the success metrics in the vision doc.
@@ -262,9 +262,31 @@
 **Out of scope:** Marketing activities.
 
 **Acceptance criteria**
-- [ ] Every checklist item is checked off with a link or screenshot as evidence.
-- [ ] A real Google account can sign in on production and complete the happy path.
-- [ ] A restore from backup has been tested once on staging.
-- [ ] The product owner signs off the launch.
+- [ ] Every checklist item is checked off with a link or screenshot as evidence. (**Open:** the maintainer goes through [launch-checklist.md](../launch-checklist.md); nothing in it is ticked yet.)
+- [ ] A real Google account can sign in on production and complete the happy path. (**Open:** the maintainer. Without a sign-in, `npm run smoke-check` checks a deployment.)
+- [ ] A restore from backup has been tested once on staging. (**Open:** the maintainer. The scripts are tested against a real Postgres 16, every row compared, on every pull request; also run by hand in a `postgres:16-alpine` container.)
+- [ ] The product owner signs off the launch. (**Open.**)
 
 **Depends on:** E10-T02, E10-T03, E10-T04, E10-T05
+
+**Done (E10-T07):** what the repository can do. The launch itself is the maintainer's, with the checklist.
+- **Built as.** [launch-checklist.md](../launch-checklist.md) with every open item of T01–T06; `scripts/database/{backup,restore}.sh`; `metrics:success` and `account:delete` (`commands/`); `/api/health` with the database and the new `/api/health/queue`; `npm run smoke-check`; `keepHeadCurrent()`. How to use them: [deployment.md](../deployment.md#database-backups).
+- **Decisions.**
+  - **Dumps run inside `db`** as a Coolify scheduled task, into the new volume `postgres-backups`, which Coolify copies off the server. Coolify's own database backups don't cover the database of a compose file. 7 days on the server and 23 off it: nothing older than 30 days.
+  - **A restore goes next to the running database** and replaces it in one step at the end. It prints which accounts were deleted since the dump, and `account:delete` deletes them again before the swap.
+  - **`/api/health` answers 503 when the database is dead.** The containers' own check stays `/up`, which asks nothing else, so a short outage neither restarts the app nor fails a deploy.
+  - **Analytics are totals from the training data**: no tracking, no third party, nothing stored. Time to log a set isn't measured by the app; how each metric is: [vision.md](../product/vision.md#success-metrics).
+  - **The privacy policy now says** that totals are counted, and that Sentry counts visits, which it already did.
+  - **The language fix is general**: the title and head tags follow every visit that replaces the page, also after deleting an exercise or leaving a session.
+- **Deviations:** the scope named Clerk and Supabase, which the app no longer uses; corrected above. Point-in-time recovery isn't set up: nightly dumps lose at most a day, which fits an app of this size.
+- **Not verified:** everything on Coolify, Google, Sentry and the real server. Labels in Coolify and Sentry are from their documentation. The alert threshold (20 errors in 10 minutes) is a guess to adjust.
+
+### Epic wrap-up (E10)
+
+All seven tasks are built. **The epic and M4 aren't finished:** these criteria need the real server, phones and accounts, and are all in the [launch checklist](../launch-checklist.md): 20 green CI runs (T01), VoiceOver (T02), speed on the server (T03), the server checklist (T04), a real phone's home screen (T06) and all four of T07. What later work must know:
+- **A new table or a new reference to users** must be covered by `TestNoRowMentionsADeletedUser`; a new endpoint by `access_control_test.go`, or be listed there as public.
+- **A change of what is stored or sent** changes `messages/{lt,en}.json` → `privacy`, `LAST_UPDATED` and [privacy.md](../privacy.md).
+- **A change of `scripts/database/`** must be copied to the server again; a deploy doesn't do it.
+- **Short-lived tables with personal data** belong in `backup.sh`'s exclusions.
+- **Bundles:** the session page is at 192.5 of 200 kB gzipped.
+- **Next migration prefix:** `2026_12_18_000007_`; T07 added none.

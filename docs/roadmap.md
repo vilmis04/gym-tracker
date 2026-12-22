@@ -9,6 +9,8 @@
 | **M3 · See progress** | Dashboards with session and exercise slices | E09 | Show 3 months of seeded history as charts |
 | **M4 · Launch** | Quality, privacy, production readiness | E10 | Public MVP |
 
+M1–M4 are built. M4 isn't reached yet: what only the maintainer can do before the launch is in the [launch checklist](launch-checklist.md).
+
 ## Epic dependency graph
 
 ```
@@ -41,11 +43,11 @@ A task is ready when it has: a clear description, testable acceptance criteria, 
 
 ## Definition of Done
 
-- [ ] Acceptance criteria met and demoed on the preview deployment
+- [ ] Acceptance criteria met and demoed
 - [ ] All UI strings translated in **EN and LT**
 - [ ] Verified in **light and dark** mode and at 360 px mobile width
 - [ ] Uses design tokens only; keyboard accessible; labels for assistive tech
-- [ ] DB changes via migration, RLS policies + RLS tests included, types regenerated
+- [ ] DB changes via a backwards-compatible migration; every endpoint checks who may use it, with tests
 - [ ] Unit tests for logic; e2e test updated if a user flow changed
 - [ ] Lint, typecheck and CI green; reviewed by one other person
 - [ ] Docs updated if behavior or schema changed

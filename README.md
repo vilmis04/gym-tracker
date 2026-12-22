@@ -49,6 +49,8 @@ Live updates (buddies, and a session between its members) need Reverb and a queu
 | `go run . db:seed demo`      | Six months of training for three buddies (`demo@example.com`, …), up to last week; repeatable, local only                  |
 | `go run . db:seed demo-load` | Ten times the demo data, to measure performance with (docs/performance.md); local only                                     |
 | `go run . queue:work`        | Run queued jobs (broadcasts)                                                                                               |
+| `go run . metrics:success`   | Print the success metrics as totals ([docs](docs/deployment.md#success-metrics))                                           |
+| `go run . account:delete`    | Delete accounts by id, as their owners can in Settings                                                                     |
 | `go run . reverb:start`      | WebSocket server for live updates (port 8080)                                                                              |
 | `go test ./...`              | Go feature tests (needs Postgres; see [Tests](#tests))                                                                     |
 | `npm run dev`                | Vite dev server (hot reload)                                                                                               |
@@ -64,6 +66,8 @@ Live updates (buddies, and a session between its members) need Reverb and a queu
 | `npm run test:coverage`      | The same with a coverage report in `coverage/`                                                                             |
 | `npm run og:images`          | Screenshot the link preview images into `public/og-image-{lt,en}.png` ([Link previews](#link-previews))                    |
 | `npm run web-app:images`     | Draw the icons, splash screens and manifests of the installed app ([docs](docs/architecture.md#installed-app))             |
+| `npm run load-test`          | Virtual users logging sets, with response times ([docs](docs/performance.md#on-the-server-to-do))                          |
+| `npm run smoke-check -- URL` | Check a deployment from outside: health, HTTPS, headers, languages, privacy contact; only reads                            |
 | `npm run e2e`                | End-to-end tests: two members training together, on the full running stack ([tests/README.md](tests/README.md#end-to-end)) |
 
 Before opening a PR run `npm run lint && npm run typecheck && npm run format:check && npm run check:contrast && npm run check:colors && npm run i18n:check && npm test && npm run build && go vet ./... && go test ./...`.

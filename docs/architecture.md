@@ -74,9 +74,10 @@ A gym session is synced live between its accepted members (E08-T07). Every write
 
 ```
 main.go, bootstrap/        app setup (providers, middleware)
-routes/                    web.go (pages, actions, dev pages), throttles.go (rate limits), api.go (/api/health), channels.go
+routes/                    web.go (pages, actions, dev pages), throttles.go (rate limits), api.go (/api/health, /api/health/queue), channels.go
 handlers/<area>/           HTTP handlers → Inertia pages or JSON results
-actions/                   business rules (buddies, exercise catalog, exercise and machine search, gym sessions, session logging, session sync: IsSessionMember, session metrics and progress, account export and deletion, retention, install hint)
+actions/                   business rules (buddies, exercise catalog, exercise and machine search, gym sessions, session logging, session sync: IsSessionMember, session metrics and progress, account export and deletion, retention, install hint, success metrics, health)
+commands/                  account:delete and metrics:success, run by hand on the server
 models/                    User, BuddyConnection, Machine, Exercise, Tag, GymSession, SessionExercise, SessionSet, SessionExerciseNote
 events/ listeners/ jobs/   broadcast events and queue wiring
 database/                  migrations, factories, seeders (catalog.json: the seeded exercise catalog; demo: local training data; demo-load: ten times that), schema
@@ -120,8 +121,8 @@ Configuration comes from environment variables, documented in `.env.example`.
 | Area | Target |
 |---|---|
 | Performance | LCP < 2.5 s on a mid-range phone (4G); what is met and measured: [performance.md](performance.md) |
-| Availability | One server; app containers are stateless, so recovery = redeploy the last good commit. Health checks at `/up` and `/api/health` |
+| Availability | One server; app containers are stateless, so recovery = redeploy the last good commit. Containers are checked at `/up`; uptime monitoring uses `/api/health` (with the database) and `/api/health/queue`. Nightly backups, restored by a tested script ([deployment.md](deployment.md#database-backups)) |
 | Security | Every action authorizes the user; rate limits and a strict Content-Security-Policy; no secrets in the image or the client bundle ([security-review.md](security-review.md)) |
 | Privacy | Users see only their own data and their buddies' public profile; search never shows emails. Users export their data and delete their account in Settings ([privacy.md](privacy.md)) |
 | Accessibility | WCAG 2.1 AA, contrast checked in both themes |
-| Observability | Sentry (release = commit SHA, same as `/api/health`), container logs in Coolify |
+| Observability | Sentry (release = commit SHA, same as `/api/health`), container logs in Coolify; alerts in [deployment.md](deployment.md#monitoring) |

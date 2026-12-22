@@ -37,6 +37,23 @@ for (const { locale, colorScheme, deviceLocale } of [
   });
 }
 
+test("switching the language changes the page's title and manifest too", async ({
+  page,
+}) => {
+  await page.goto("/en/privacy");
+  await expect(page).toHaveTitle(/^Privacy policy/);
+
+  await page.getByText("Lietuvių").click();
+
+  await expect(page).toHaveURL("/lt/privacy");
+  await expect(page).toHaveTitle(/^Privatumo politika/);
+  await expect(page.locator("link[rel=manifest]")).toHaveAttribute(
+    "href",
+    /app-lt/,
+  );
+  await expect(page.locator("html")).toHaveAttribute("lang", "lt");
+});
+
 const expectPagesOpen = async (
   page: Page,
   {

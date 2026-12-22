@@ -9,4 +9,5 @@ import (
 
 func API(route *routing.Router, cfg *config.Config) {
 	route.Get("/health", health.Show)
+	route.Get("/health/queue", health.ShowQueue)
 }

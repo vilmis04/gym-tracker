@@ -62,6 +62,13 @@ func DeleteAccount(ctx context.Context, userID int64) error {
 	})
 }
 
+// FindUnknownUserIDs keeps the ids that aren't a user's.
+func FindUnknownUserIDs(ctx context.Context, userIDs []int64) ([]int64, error) {
+	return db.Select[int64](ctx, `
+		select requested.id from unnest(?::bigint[]) as requested (id)
+		where not exists (select 1 from users where users.id = requested.id)`, userIDs)
+}
+
 // lockAccountRecords locks the user's sessions, in every one of which they
 // have a participant row, as every change of a session does first, and their
 // buddy connections. In id order, so two deletions don't wait for each other.

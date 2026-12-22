@@ -7,7 +7,7 @@ Production runs as one **Docker Compose** resource on a self-hosted [Coolify v4]
 | `app` | `./app migrate --force && ./app db:seed catalog --force && exec ./app` | 8000 | `https://<prod-domain>` |
 | `reverb` | `./app reverb:start` (WebSocket server) | 8080 | `https://<ws-domain>` |
 | `queue` | `./app queue:work --sleep=1` (sends broadcasts and deletes expired personal data every hour; polls every second so a session's live updates arrive within 2 s) | — | no |
-| `db` | `postgres:16-alpine`, volume `postgres-data` | 5432 | no |
+| `db` | `postgres:16-alpine`, volumes `postgres-data` and `postgres-backups` | 5432 | no |
 
 All three app services run the same image: a static Go binary plus `public/` (built Vite assets) on Alpine, as a non-root user. The image has no secrets; everything comes from runtime variables.
 
@@ -139,7 +139,7 @@ Coolify builds the image, starts the new containers, and switches traffic once `
 
 ### Smoke test after a deploy
 
-1. `curl -s https://<prod-domain>/api/health` → `{"status":"ok","version":"<sha>"}`.
+1. From a checkout, `npm run smoke-check -- https://<prod-domain> --version <sha> --live-updates https://<ws-domain>`: health, HTTPS, headers, caching and compression, both languages, manifests, the privacy contact, and that developer pages are off. It only reads.
 2. Sign in with Google; open *Buddies* in two browsers and send a request: the other browser shows it without reloading (Reverb + queue). Then open a session you both joined in both browsers: each shows the other under "Here now", and a set logged in one shows in the other within 2 s.
 3. With `SENTRY_DSN` set: set `ENABLE_TEST_ERROR_PAGE=true`, *Restart*, open `/debug/error`, trigger both errors, check them in Sentry with release = SHA, then remove the variable and restart.
 
@@ -163,15 +163,82 @@ To retire the worker, don't just delete the file: remove `registerServiceWorker`
 
 ## Database backups
 
-Coolify → resource → service `db` is a plain container, so back it up from the server:
+Three steps, all in Coolify; the database's own *Backups* tab exists only for databases created as such, not for the `db` of a compose file.
+
+| What | When | Kept |
+|---|---|---|
+| [`scripts/database/backup.sh`](../scripts/database/backup.sh) dumps the database into the volume `postgres-backups` (`/backups` in `db`) | 02:30 | 7 days, on the server |
+| Coolify archives that volume and copies it to S3 or SFTP storage | 03:30 | 23 days, off the server |
+
+So nothing is older than 30 days, and at most a day of training is lost. A dump is personal data: use a private bucket in the EU with its own access key, and name its provider in `PRIVACY_HOSTING` too. Dumps leave out sign-ins, the cache and jobs.
+
+### Set up
+
+1. Copy the scripts into the volume, from a checkout; again whenever `scripts/database/` changes:
+
+   ```bash
+   tar -C scripts/database -c . | ssh root@<server-ip> \
+     'docker exec -i "$(docker ps -qf label=com.docker.compose.service=db)" tar -x -C /backups'
+   ```
+
+2. Resource → *Scheduled Tasks* → *Add*: command `sh /backups/backup.sh`, frequency `30 2 * * *`, container `db`. Run it once with *Execute now*: the output is `Dumped gym_tracker to /backups/gym_tracker-<time>.dump`.
+3. Coolify → *S3 Storages* → add the bucket. Then the resource → *Backups* → *Storage backups* → *Add*: target `postgres-backups`, frequency `30 3 * * *`. In the schedule: *S3 storages* the bucket, *Enable S3*, *Local copy* **Delete after S3 upload**, *Archive behavior* **Keep containers running** (finished dumps don't change); S3 retention *Days to keep* **23** and *Backups to keep* **0** (its default of 7 would delete them after a week). *Back up now*, then look at the file in the bucket.
+4. Turn on the notifications under [Monitoring](#monitoring).
+
+### Restore
+
+`restore.sh` restores next to the running database and swaps the two only when told to. On the server:
 
 ```bash
-docker exec $(docker ps -qf name=db-) pg_dump -U gym_tracker -Fc gym_tracker > gym_tracker-$(date +%F).dump
+db="$(docker ps -qf label=com.docker.compose.service=db)"
+docker exec "$db" ls /backups
+docker exec "$db" sh /backups/restore.sh load   # the newest dump, or: load /backups/<file>
 ```
 
-Schedule it (cron or Coolify *Scheduled tasks* on the `db` service) and copy the dumps off the server. Restore into an empty database with `pg_restore -U gym_tracker -d gym_tracker --clean <file>`.
+It prints every table's rows, restored and current, and the ids of accounts deleted since the dump. **To rehearse**, compare the numbers and end with `docker exec "$db" sh /backups/restore.sh drop`. **For real:**
 
-Dumps hold personal data, deleted accounts' too: keep them private and delete old ones, e.g. after 30 days. Restoring one brings back the accounts deleted since it was made: delete them again.
+```bash
+app="$(docker ps -qf label=com.docker.compose.service=app)"
+queue="$(docker ps -qf label=com.docker.compose.service=queue)"
+docker stop "$app"
+docker exec "$db" sh /backups/restore.sh load
+# On the restored database: today's schema, then delete the printed accounts again.
+docker exec "$queue" sh -c 'DATABASE_URL="${DATABASE_URL%/*}/gym_tracker_restored?sslmode=disable" ./app migrate --force'
+docker exec -it "$queue" sh -c 'DATABASE_URL="${DATABASE_URL%/*}/gym_tracker_restored?sslmode=disable" ./app account:delete <ids>'
+docker exec "$db" sh /backups/restore.sh swap
+docker start "$app"
+```
+
+- What was entered after the dump is only in the replaced database, which `swap` keeps under another name. It holds the deleted accounts' data too: drop it with the printed command once nothing in it is needed.
+- **From the off-server copy:** download the archive, unpack it, and `docker cp <file>.dump "$db":/backups/`.
+- **The server is gone:** set up a new one as above, copy the scripts and the dump in, then `load` and the rest. Nothing can say then which accounts were deleted after the dump (a day at most): tell users, and delete those who ask again.
+
+`tests/feature/database_backup_test.go` does all of this against a real Postgres: every row of the app's tables comes back the same.
+
+## Monitoring
+
+| What fails | Who notices | Set up |
+|---|---|---|
+| The site, its certificate, the database | an uptime service outside the server: `https://<prod-domain>/api/health` must answer 200 | every minute, alert after 2 failures in a row, warn 14 days before the certificate expires |
+| The queue worker, so live updates | the same: `https://<prod-domain>/api/health/queue` | every 5 minutes. 503 when a job has waited over 2 minutes; with nobody using the app a stopped worker shows only at the next change, and at once in Coolify's *Resource status changes* |
+| Reverb, so live updates | the same: `https://<ws-domain>/up` | every 5 minutes |
+| Browser errors | Sentry | below |
+| Backups, disk, containers, the server | Coolify | below |
+
+The two health addresses are public and say only `ok` or `unavailable`; the reason is in the `app` logs. Containers are checked with `/up`, which doesn't ask the database, so a short database outage doesn't stop a deploy or restart the app.
+
+**Sentry** (→ *Monitors & Alerts → Alerts*, environment `production`, action: the team's Slack channel or email):
+
+1. *New errors*: when **a new issue is created** or **a resolved issue regresses**, at most once per issue in 30 minutes.
+2. *Spikes*: when **an issue escalates**. And a **metric monitor** on the number of errors, above 20 in 10 minutes, with an alert to the same channel. Adjust 20 after the first weeks.
+
+**Coolify** (→ *Notifications*, to the same channel): *Scheduled task failure*, *Backup failure*, *Resource status changes*, *Disk usage warning*, *Server unreachable*, *Docker cleanup failure* and *Deployment failure*. Then:
+
+- Server → *Advanced*: disk usage warning at 80%.
+- Server → *Docker Cleanup*: *Cleanup frequency* `0 0 * * *`, *Run on every schedule*. Keep the defaults that spare unused volumes (deleting them would take the database if the stack were stopped) and the images needed for a rollback.
+- *Settings → Backup*: Coolify's own database, daily, with the S3 copy. Keep `APP_KEY` from `/data/coolify/source/.env` in the password manager: without it that backup can't be read.
+
+**Database connections:** the services share Postgres' default of 100. `docker exec "$db" psql -U gym_tracker -c 'select count(*) from pg_stat_activity'` should stay well under it.
 
 ## Rotating secrets
 
@@ -182,6 +249,10 @@ Dumps hold personal data, deleted accounts' too: keep them private and delete ol
 | `REVERB_APP_SECRET` / `REVERB_APP_KEY` | `openssl rand -hex 32` / `-hex 16` | Coolify variables → *Restart* (open pages reconnect after reload) |
 | Database password | change it in Postgres (`ALTER ROLE gym_tracker PASSWORD …`) and in `SERVICE_PASSWORD_POSTGRES` | *Restart* |
 | `COOLIFY_API_TOKEN` | Coolify → API Tokens → new, revoke old | GitHub `production` secret |
+
+## Success metrics
+
+`docker exec "$(docker ps -qf label=com.docker.compose.service=app)" ./app metrics:success` prints the numbers behind the [vision's metrics](product/vision.md#success-metrics) for the last 8 weeks (`--weeks=26` for more). It only reads, and prints totals only.
 
 ## Server access
 
@@ -202,4 +273,6 @@ Dumps hold personal data, deleted accounts' too: keep them private and delete ol
 | Sign-in loops back to the sign-in page | `APP_URL` doesn't match the domain (cookies) or `APP_KEY` changed. |
 | Live updates don't arrive | Browser console: the WebSocket to `wss://<ws-domain>` must connect (check the `reverb` domain and `REVERB_PUBLIC_HOST`). If it connects but nothing arrives, check the `queue` logs: broadcasts go through the queue. `POST /broadcasting/auth` `403` means the user asked for someone else's channel, or for a session they aren't an accepted member of (`presence-sessions.{id}`). Session updates late by about 3 s: the `queue` service runs without `--sleep=1`. |
 | A container restarts and `docker inspect` says `OOMKilled` | It reached its `mem_limit` in the compose file. Find out why it grew before raising the limit ([performance.md](performance.md#load)). |
+| `/api/health` answers 503 `unavailable` | The database doesn't answer: `db` logs, disk space. |
+| `/api/health/queue` answers 503 | The `queue` service is stopped or stuck: its logs, then *Restart*. |
 | Disk full | Coolify → Server → *Docker cleanup*. |

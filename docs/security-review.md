@@ -168,6 +168,7 @@ The workflow repeats these every Monday, and Dependabot proposes updates weekly 
   ```bash
   curl -sI http://<prod-domain> | head -3
   curl -sI https://<prod-domain>/lt | grep -iE 'content-security|strict-transport|x-frame|x-content|referrer|permissions'
+  npm run smoke-check -- https://<prod-domain>   # both of these and more
   ```
 
 - [ ] **GitHub**: *Settings → Advanced Security*: Dependabot alerts, Dependabot security updates, secret scanning with push protection and private vulnerability reporting on; 2FA on every account that can merge.

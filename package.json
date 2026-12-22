@@ -15,6 +15,7 @@
     "check:colors": "bash scripts/check-raw-colors.sh",
     "i18n:check": "node scripts/check-i18n.mts",
     "load-test": "node scripts/load-test.mts",
+    "smoke-check": "node scripts/smoke-check.mts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",

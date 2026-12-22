@@ -19,3 +19,4 @@ Decisions the product owner made for MVP are in [product/vision.md](product/visi
 | Q13 | Session summary page (after **Complete**) is not in the mock-ups yet. | Same style as the progress page: per-exercise result and change vs last time (built so in E09-T02, see design-system.md → Session summary; not reviewed by a designer) | E09-T02 |
 | Q14 | Where do outgoing buddy requests and the invite QR live now that the Buddies page has no Requests tab? | Inside the Add-buddy sheet (+ button) | E05-T03, E05-T05 |
 | Q15 | Empty / onboarding states (new user Home, no buddies, no history) are not designed. | Icon + one sentence + one action, per the EmptyState component | E07-T07, E05-T04, E09 |
+| Q16 | Does the MVP launch before a designer has reviewed Q12 and Q13? | Yes; decide at the sign-off of the [launch checklist](launch-checklist.md) | E10-T07 |

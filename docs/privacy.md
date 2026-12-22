@@ -17,11 +17,13 @@ What the app does with personal data, for whoever changes or runs it (E10-T05). 
 | Broadcasts that couldn't be sent (names, user ids) | `failed_jobs` | 7 days and up to an hour more | `prune-personal-data` |
 | Broadcasts on their way | `jobs` | sent, normally within a second | the queue worker |
 | Rate limit counters (a user id or an address in the key) | `cache` | their window ends: a minute or a day | the framework |
-| Browser errors, without personal data | Sentry, when configured | Sentry's setting | |
+| Browser errors and the number of visits (app version, browser type), without personal data | Sentry, when configured | Sentry's setting | |
 | The app's own scripts, styles and fonts, nothing personal | the browser's cache storage (`public/service-worker.js`) | the next version is in use | the service worker |
-| Everything in the database | database backups | the backup is deleted | the maintainer ([deployment.md → Database backups](deployment.md#database-backups)) |
+| Everything in the database but sign-ins, the cache and jobs | database backups | 30 days: 7 on the server, 23 more off it | `backup.sh` and Coolify ([deployment.md → Database backups](deployment.md#database-backups)) |
 
 `prune-personal-data` (`actions.PrunePersonalData`, scheduled in `bootstrap/app.go`) runs every hour in the `queue` service.
+
+`metrics:success` counts totals from the training data (how many people train together in a week); it stores nothing and prints nothing about a person.
 
 ## Export
 
@@ -39,10 +41,15 @@ Settings → **Delete account**, after typing DELETE / TRINTI (`POST /actions/ac
 
 `TestNoRowMentionsADeletedUser` reads from the database's catalog which columns reference users and searches every table for the user's id, name and email. A new table with a reference to users fails it until the test covers it.
 
+**Backups** can hold a deleted account for up to 30 days. Restoring one brings it back: `restore.sh` prints whose ids those are, and `account:delete` deletes them again before the restored database is used ([deployment.md → Restore](deployment.md#restore)).
+
+**Someone who can't sign in** and asks for deletion: check it's them by email, find the id (`select id from users where email = …`), then `./app account:delete <id>`.
+
 **In the first seconds.** A broadcast queued just before can still hold the user's id or name until it is sent; if sending fails, for 7 days. A request that was already running in another browser can leave an anonymous sign-in row, for up to three hours.
 
 ## To do by the maintainer
 
 - [ ] Set `PRIVACY_CONTROLLER_NAME`, `PRIVACY_CONTACT_EMAIL` and `PRIVACY_HOSTING` ([deployment.md](deployment.md#5-coolify-resource)). They are public on the page; without them it says that no contact address has been published.
 - [ ] Read the policy in both languages, with legal advice if needed.
-- [ ] Decide how long backups are kept, and delete older ones.
+- [ ] Confirm that backups are kept for 30 days, or change it ([deployment.md](deployment.md#database-backups)); if the policy should name the number, add it to `privacy.retentionBackups`.
+- [ ] Name the backup storage's provider in `PRIVACY_HOSTING` too.
