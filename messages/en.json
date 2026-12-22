@@ -561,6 +561,7 @@
     "close": "Close",
     "cancel": "Cancel",
     "loading": "Loading",
+    "loadFailed": "Couldn’t open this. Check your connection and try again.",
     "remove": "Remove {item}",
     "hiddenAvatars": "and {count} more",
     "comboboxCreate": "Create “{query}”",

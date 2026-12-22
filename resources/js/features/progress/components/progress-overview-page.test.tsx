@@ -221,7 +221,7 @@ describe("ProgressOverviewPage", () => {
     ]);
     await user.click(screen.getByRole("button", { name: "Sort by: Name" }));
     await user.click(
-      screen.getByRole("menuitemradio", { name: "Most improved" }),
+      await screen.findByRole("menuitemradio", { name: "Most improved" }),
     );
     expect(replace).toHaveBeenLastCalledWith(
       expect.objectContaining({ url: "/en/progress?sort=most_improved" }),

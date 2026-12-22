@@ -1,16 +1,9 @@
-import { useRef } from "react";
 import { useTranslations } from "use-intl";
 
-import { Button } from "./button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "./dialog";
+import { createLazyModule } from "@/lib/lazy/create-lazy-module";
+import { useLazyModule } from "@/lib/lazy/use-lazy-module";
+
+import { showToast } from "./toast";
 
 import type { ConfirmDialogProps } from "./confirm-dialog.types";
 
@@ -25,69 +18,25 @@ import type { ConfirmDialogProps } from "./confirm-dialog.types";
  * `returnFocusRef` when given (the menu item that opened the dialog is
  * gone), else to what had focus when it opened (Radix only returns it to a
  * DialogTrigger, which a dialog opened from state has none of).
+ *
+ * Its code loads once the page rests or when first opened (E10-T03).
  */
-export function ConfirmDialog({
-  isOpen,
-  onOpenChange,
-  title,
-  description,
-  children,
-  confirmLabel,
-  cancelLabel,
-  confirmVariant = "destructive",
-  onConfirmed,
-  returnFocusRef,
-}: ConfirmDialogProps) {
+export function ConfirmDialog(props: ConfirmDialogProps) {
+  const { isOpen, onOpenChange } = props;
   const translate = useTranslations("ui");
-  const isConfirmedRef = useRef(false);
-  const openerRef = useRef<HTMLElement | null>(null);
+  const dialog = useLazyModule(confirmDialogContent, {
+    isNeeded: isOpen,
+    onFailure: () => {
+      onOpenChange(false);
+      showToast(translate("loadFailed"));
+    },
+  });
 
-  // Before focus moves into the dialog: what had it, to give it back.
-  const rememberOpener = () => {
-    openerRef.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-  };
-
-  const confirm = () => {
-    isConfirmedRef.current = true;
-    onOpenChange(false);
-  };
-
-  const finishClosing = (event: Event) => {
-    event.preventDefault();
-    if (isConfirmedRef.current) {
-      isConfirmedRef.current = false;
-      onConfirmed();
-      return;
-    }
-    (returnFocusRef ?? openerRef).current?.focus();
-  };
-
-  return (
-    <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent
-        role="alertdialog"
-        onOpenAutoFocus={rememberOpener}
-        onCloseAutoFocus={finishClosing}
-      >
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
-        {children}
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button variant="secondary">
-              {cancelLabel ?? translate("cancel")}
-            </Button>
-          </DialogClose>
-          <Button variant={confirmVariant} onClick={confirm}>
-            {confirmLabel}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+  return dialog === undefined ? null : (
+    <dialog.ConfirmDialogContent {...props} />
   );
 }
+
+const confirmDialogContent = createLazyModule(
+  () => import("./confirm-dialog-content"),
+);

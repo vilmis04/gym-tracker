@@ -47,7 +47,7 @@ describe("DropdownMenu", () => {
     expect(trigger).toHaveFocus();
     await user.keyboard("{Enter}");
 
-    expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(await screen.findByRole("menu")).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Rename" })).toHaveFocus();
     await user.keyboard("{ArrowDown}");
     expect(
@@ -58,7 +58,9 @@ describe("DropdownMenu", () => {
     expect(onLeave).toHaveBeenCalledOnce();
     expect(onRename).not.toHaveBeenCalled();
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-    expect(trigger).toHaveFocus();
+    expect(
+      screen.getByRole("button", { name: "Session actions" }),
+    ).toHaveFocus();
   });
 
   it("closes on Esc without selecting and returns focus to the trigger", async () => {

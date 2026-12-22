@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 
 import { userIdSchema } from "@/features/buddies/schemas";
 import { requestJson } from "@/lib/http/request-json";

@@ -1,4 +1,4 @@
-import { type ReactNode, type Ref } from "react";
+import { type ReactElement, type ReactNode, type Ref } from "react";
 
 import type { Result } from "@/lib/result";
 import type { TagSlug } from "@/lib/tags/tag-slug";
@@ -75,8 +75,10 @@ export interface ExerciseDialogProps {
 
 export interface AddExerciseProps extends Pick<
   ExercisePickerProps,
-  "excludeIds" | "trigger" | "disabled" | "className"
+  "excludeIds"
 > {
+  /** The button that opens the picker, e.g. the session's **Add exercise**. */
+  trigger: ReactElement;
   /**
    * Called with the exercise to add: picked in the search, created with the
    * form, or the existing one the form found ("Use existing").
@@ -90,6 +92,11 @@ export interface AddExerciseProps extends Pick<
    * session" instead of "Create".
    */
   isInSession?: boolean;
+}
+
+export interface AddExerciseContentProps extends AddExerciseProps {
+  /** Its trigger was pressed before this had loaded. */
+  isInitiallyOpen: boolean;
 }
 
 export interface TagPickerProps {

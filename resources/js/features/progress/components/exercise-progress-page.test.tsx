@@ -170,7 +170,7 @@ describe("ExerciseProgressPage", () => {
     if (rangeButton === undefined) throw new Error("No range button");
     await user.click(rangeButton);
     await user.click(
-      screen.getByRole("menuitemradio", { name: "Last 3 months" }),
+      await screen.findByRole("menuitemradio", { name: "Last 3 months" }),
     );
     expect(replace).toHaveBeenLastCalledWith(
       expect.objectContaining({ url: "/en/progress/exercise/bench" }),

@@ -22,6 +22,8 @@ COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm \
     npm ci --ignore-scripts --no-audit --no-fund
 COPY vite.config.ts tsconfig.json ./
+# The build's message compiler.
+COPY scripts/i18n ./scripts/i18n
 COPY messages ./messages
 COPY resources ./resources
 COPY public ./public

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 
 import { tagSlugSchema } from "@/lib/tags/schemas";
 import { TagSlug } from "@/lib/tags/tag-slug";
@@ -15,13 +15,13 @@ export const exerciseSummarySchema = z.object({
   id: z.uuid(),
   name: z.string(),
   displayName: z.string(),
-  machineId: z.uuid().nullable(),
-  machineName: z.string().nullable(),
+  machineId: z.nullable(z.uuid()),
+  machineName: z.nullable(z.string()),
   tags: z.array(exerciseTagLabelSchema),
 });
 
 /** A search result (actions.ExerciseMatch in Go). */
-export const exerciseMatchSchema = exerciseSummarySchema.extend({
+export const exerciseMatchSchema = z.extend(exerciseSummarySchema, {
   score: z.number(),
   isExactMatch: z.boolean(),
 });
@@ -43,15 +43,15 @@ const MACHINE_NAME_MAX_LENGTH = 60;
  * like the server, by code point), the rules of nameInput in
  * handlers/machines. The server also collapses inner spaces.
  */
-export const machineNameSchema = z
-  .string()
-  .trim()
-  .refine((name) => {
+export const machineNameSchema = z.string().check(
+  z.trim(),
+  z.refine((name) => {
     const length = [...name].length;
     return (
       length >= MACHINE_NAME_MIN_LENGTH && length <= MACHINE_NAME_MAX_LENGTH
     );
-  });
+  }),
+);
 
 /** A machine with its name for the locale (actions.MachineSummary in Go). */
 export const machineSummarySchema = z.object({
@@ -61,7 +61,7 @@ export const machineSummarySchema = z.object({
 });
 
 /** A machine search result (actions.MachineMatch in Go). */
-export const machineMatchSchema = machineSummarySchema.extend({
+export const machineMatchSchema = z.extend(machineSummarySchema, {
   score: z.number(),
   isExactMatch: z.boolean(),
 });
@@ -87,25 +87,29 @@ export const EXERCISE_TAG_COUNT_MAX = 12;
 const countCodePoints = (text: string) => [...text].length;
 
 /** An exercise's name, trimmed: 2–80 characters. */
-export const exerciseNameSchema = z
-  .string()
-  .trim()
-  .refine((name) => {
+export const exerciseNameSchema = z.string().check(
+  z.trim(),
+  z.refine((name) => {
     const length = countCodePoints(name);
     return (
       length >= EXERCISE_NAME_MIN_LENGTH && length <= EXERCISE_NAME_MAX_LENGTH
     );
-  });
+  }),
+);
 
 /** An optional description, trimmed: at most 500 characters; blank is none. */
-export const exerciseDescriptionSchema = z
-  .string()
-  .trim()
-  .refine(
-    (description) =>
-      countCodePoints(description) <= EXERCISE_DESCRIPTION_MAX_LENGTH,
-  )
-  .transform((description) => (description === "" ? null : description));
+export const exerciseDescriptionSchema = z.pipe(
+  z.string().check(
+    z.trim(),
+    z.refine(
+      (description) =>
+        countCodePoints(description) <= EXERCISE_DESCRIPTION_MAX_LENGTH,
+    ),
+  ),
+  z.transform((description: string) =>
+    description === "" ? null : description,
+  ),
+);
 
 /** A tag the form saves, with whether auto-tagging suggested it. */
 export const exerciseTagChoiceSchema = z.object({
@@ -122,14 +126,16 @@ export const exerciseTagChoiceSchema = z.object({
 export const exerciseFormSchema = z.object({
   name: exerciseNameSchema,
   description: exerciseDescriptionSchema,
-  machineId: machineIdSchema.nullable(),
-  tags: z.array(exerciseTagChoiceSchema).max(EXERCISE_TAG_COUNT_MAX).readonly(),
+  machineId: z.nullable(machineIdSchema),
+  tags: z.readonly(
+    z.array(exerciseTagChoiceSchema).check(z.maxLength(EXERCISE_TAG_COUNT_MAX)),
+  ),
 });
 
 export const exerciseIdSchema = z.uuid();
 
 /** One of an exercise's tags with its label and source. */
-export const exerciseViewTagSchema = exerciseTagLabelSchema.extend({
+export const exerciseViewTagSchema = z.extend(exerciseTagLabelSchema, {
   source: z.enum(TagSource),
 });
 
@@ -139,12 +145,12 @@ export const exerciseViewTagSchema = exerciseTagLabelSchema.extend({
  * whether the reader created it (`isOwn`, so may edit it) and who did
  * (`creatorName`, `null` for the seeded catalog).
  */
-export const exerciseViewSchema = exerciseSummarySchema.extend({
-  description: z.string().nullable(),
-  displayDescription: z.string().nullable(),
+export const exerciseViewSchema = z.extend(exerciseSummarySchema, {
+  description: z.nullable(z.string()),
+  displayDescription: z.nullable(z.string()),
   tags: z.array(exerciseViewTagSchema),
   isOwn: z.boolean(),
-  creatorName: z.string().nullable(),
+  creatorName: z.nullable(z.string()),
 });
 
 /** A tag "+ Tag" offers (actions.TagOption in Go). */

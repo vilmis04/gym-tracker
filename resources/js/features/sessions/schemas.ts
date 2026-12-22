@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 
 import { userIdSchema } from "@/features/buddies/schemas";
 
@@ -23,18 +23,16 @@ export const sessionStatusSchema = z.enum([
  */
 export const sessionFormSchema = z.strictObject({
   status: z.enum(["planned", "active"]),
-  scheduledAt: z.iso.datetime({ offset: true }).nullable(),
-  title: z
-    .string()
-    .trim()
-    .max(SESSION_TITLE_MAX_LENGTH)
-    .transform(toNullWhenBlank),
-  location: z
-    .string()
-    .trim()
-    .max(SESSION_LOCATION_MAX_LENGTH)
-    .transform(toNullWhenBlank),
-  buddyIds: z.array(userIdSchema).max(INVITEE_COUNT_MAX),
+  scheduledAt: z.nullable(z.iso.datetime({ offset: true })),
+  title: z.pipe(
+    z.string().check(z.trim(), z.maxLength(SESSION_TITLE_MAX_LENGTH)),
+    z.transform(toNullWhenBlank),
+  ),
+  location: z.pipe(
+    z.string().check(z.trim(), z.maxLength(SESSION_LOCATION_MAX_LENGTH)),
+    z.transform(toNullWhenBlank),
+  ),
+  buddyIds: z.array(userIdSchema).check(z.maxLength(INVITEE_COUNT_MAX)),
 });
 
 /**
@@ -45,7 +43,7 @@ export const sessionFormSchema = z.strictObject({
 export const sessionDetailsSchema = z.strictObject({
   title: sessionFormSchema.shape.title,
   location: sessionFormSchema.shape.location,
-  scheduledAt: z.iso.datetime({ offset: true }).optional(),
+  scheduledAt: z.optional(z.iso.datetime({ offset: true })),
 });
 
 /** What `POST /actions/sessions/{id}/status` moves a session to. */
@@ -55,7 +53,9 @@ export const sessionStatusChangeSchema = z.strictObject({
 
 /** The body of `POST /actions/sessions/{id}/participants` (**Invite buddies**). */
 export const sessionInviteSchema = z.strictObject({
-  buddyIds: z.array(userIdSchema).min(1).max(INVITEE_COUNT_MAX),
+  buddyIds: z
+    .array(userIdSchema)
+    .check(z.minLength(1), z.maxLength(INVITEE_COUNT_MAX)),
 });
 
 /** A session's id, as the session endpoints' paths take it. */

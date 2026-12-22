@@ -2,6 +2,7 @@ import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { Button } from "@/components/ui/button";
 import { SEARCH_DEBOUNCE_MS } from "@/components/ui/combobox/use-combobox-search";
 import { renderWithIntl } from "@tests/helpers/render-with-intl";
 
@@ -78,7 +79,12 @@ describe("AddExercise", () => {
   }: { excludeIds?: readonly string[] } = {}) => {
     const onSelect = vi.fn();
     renderWithIntl(
-      <AddExercise onSelect={onSelect} excludeIds={excludeIds} isInSession />,
+      <AddExercise
+        onSelect={onSelect}
+        excludeIds={excludeIds}
+        isInSession
+        trigger={<Button>Search exercises</Button>}
+      />,
       { locale: "en" },
     );
     return { onSelect };
@@ -86,7 +92,8 @@ describe("AddExercise", () => {
 
   const searchAndCreate = async (query: string) => {
     await act(() => vi.runOnlyPendingTimersAsync());
-    await user.click(screen.getByRole("button", { name: /Add exercise/ }));
+    await user.click(screen.getByRole("button", { name: "Search exercises" }));
+    await act(() => vi.dynamicImportSettled());
     await user.keyboard(query);
     await act(() => vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS));
     await user.click(

@@ -3,6 +3,8 @@ package feature_test
 import (
 	"fmt"
 	"net/url"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"go.laravel.com/db"
@@ -43,6 +45,27 @@ func TestTheLandingPageDescribesItselfForLinkPreviews(t *testing.T) {
 		AssertOK().
 		AssertTitle("Gym Tracker: train together, track together").
 		AssertMeta("og:image", "http://example.com/og-image-en.png")
+}
+
+func TestBrowsersKeepBuiltAssetsButNotPages(t *testing.T) {
+	client := tests.New(t)
+	const directory = "../../public/build/assets"
+	if err := os.MkdirAll(directory, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const name = "cache-headers-test-Ab12Cd34.js"
+	file := filepath.Join(directory, name)
+	if err := os.WriteFile(file, []byte("export {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Remove(file) })
+
+	client.Get("/build/assets/"+name).
+		AssertOK().
+		AssertHeader("Cache-Control", "public, max-age=31536000, immutable")
+	// A file of an older version: gone, and not remembered as such.
+	client.Get("/build/assets/gone-Ab12Cd34.js").AssertNotFound().AssertHeaderMissing("Cache-Control")
+	client.Get("/en").AssertOK().AssertHeaderMissing("Cache-Control")
 }
 
 func TestUsersSaveTheirPreferences(t *testing.T) {

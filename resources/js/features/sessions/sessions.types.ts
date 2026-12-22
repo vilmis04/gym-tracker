@@ -8,7 +8,7 @@ import type {
 } from "./schemas";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
-import type { z } from "zod";
+import type * as z from "zod/mini";
 
 /** `planned → active | cancelled`, `active → completed | cancelled`, … */
 export type SessionStatus = z.infer<typeof sessionStatusSchema>;
@@ -346,6 +346,19 @@ export interface SessionControlsProps extends Pick<
   onStatusAction: (action: SessionStatusAction) => void;
   onRemove: (participant: SessionParticipant) => void;
   onLeave: () => void;
+}
+
+export interface SessionPanelsProps extends Omit<
+  SessionControlsProps,
+  "canReopen" | "isLocked" | "pendingAction"
+> {
+  /** Neither cancelled nor locked. */
+  isEditable: boolean;
+  /** The one open now, or closed last (it may still be closing). */
+  panel: SessionPanelState;
+  onPanelOpenChange: (name: SessionPanel, isOpen: boolean) => void;
+  /** Where focus goes once a sheet has closed. */
+  onCloseAutoFocus: (event: Event) => void;
 }
 
 interface SessionSheetProps {

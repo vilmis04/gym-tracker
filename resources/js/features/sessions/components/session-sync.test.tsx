@@ -1,7 +1,7 @@
 import { act, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getEcho } from "@/lib/realtime/echo";
+import { subscribeToEcho } from "@/lib/realtime/echo";
 import { createFakeEcho } from "@tests/helpers/fake-echo";
 import { stubInertiaPage } from "@tests/helpers/inertia-page";
 import { renderWithIntl } from "@tests/helpers/render-with-intl";
@@ -17,7 +17,7 @@ import {
 import type { SessionParticipant } from "../sessions.types";
 
 vi.mock("@/lib/realtime/echo", () => ({
-  getEcho: vi.fn(),
+  subscribeToEcho: vi.fn(),
   getSocketId: vi.fn(),
 }));
 
@@ -95,7 +95,7 @@ const goOffline = (isOffline: boolean) => {
 describe("useSessionSync", () => {
   beforeEach(() => {
     fakeEcho = createFakeEcho();
-    vi.mocked(getEcho).mockReturnValue(fakeEcho.echo);
+    vi.mocked(subscribeToEcho).mockImplementation(fakeEcho.subscribe);
   });
 
   afterEach(() => {
@@ -236,7 +236,7 @@ describe("useSessionSync", () => {
   });
 
   it("still reloads and says it's offline while live updates are off", () => {
-    vi.mocked(getEcho).mockReturnValue(null);
+    vi.mocked(subscribeToEcho).mockReturnValue(() => {});
     const { reload } = renderSync();
 
     act(() => window.dispatchEvent(new Event("focus")));

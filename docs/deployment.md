@@ -86,7 +86,7 @@ The first is `APP_KEY` (encrypts sessions and cookies: changing it signs everyon
    | `SENTRY_ENVIRONMENT` | optional; defaults to `production` |
 
    `SERVICE_PASSWORD_POSTGRES` (the database password) and `SOURCE_COMMIT` (the deployed SHA, shown by `/api/health`) are filled in by Coolify.
-4. Health checks come from the compose file (`/up` on the app and on Reverb); don't override them in the UI.
+4. Health checks (`/up` on the app and on Reverb) and CPU and memory limits come from the compose file; don't override them in the UI. The limits fit the server above with room to spare ([performance.md → Load](performance.md#load)). Leave *Enable gzip compression* on: the app doesn't compress.
 5. **Deploy** once by hand. The `app` container runs all migrations before it serves.
 
 ### 6. Deploy workflow (GitHub Actions)
@@ -126,7 +126,7 @@ Coolify builds the image, starts the new containers, and switches traffic once `
 - The exercise catalog (tags, machines, exercises in EN and LT) is [`database/seeders/catalog.json`](../database/seeders/catalog.json). `app` runs `db:seed catalog --force` after migrating, on every start, so a change to the JSON reaches production with the next deploy.
 - The seed is idempotent: seeded rows have fixed ids derived from their keys (tags: their slug) and are inserted or brought in line with the JSON; seeded rows have no creator, so users can't have changed them. Removing an entry from the JSON doesn't delete its row.
 - A seeded name that a user's own machine or exercise already holds is skipped with a warning in the log (exercises then use the user's machine of that name). Renaming a seeded entry to a name a user already holds fails the seed, and with it the deploy: pick another name.
-- Always name the seeder: the others (`database`, `demo`) write sample users for local development. `demo` refuses to run in production, which also fails a `db:seed` without a name.
+- Always name the seeder: the others (`database`, `demo`, `demo-load`) write sample users for local development. `demo` and `demo-load` refuse to run in production, which also fails a `db:seed` without a name.
 
 ### Smoke test after a deploy
 
@@ -180,4 +180,5 @@ Schedule it (cron or Coolify *Scheduled tasks* on the `db` service) and copy the
 | Google says `redirect_uri_mismatch` | The client's redirect URI must be exactly `<APP_URL>/auth/google/callback`; check `APP_URL` has `https` and no trailing slash. |
 | Sign-in loops back to the sign-in page | `APP_URL` doesn't match the domain (cookies) or `APP_KEY` changed. |
 | Live updates don't arrive | Browser console: the WebSocket to `wss://<ws-domain>` must connect (check the `reverb` domain and `REVERB_PUBLIC_HOST`). If it connects but nothing arrives, check the `queue` logs: broadcasts go through the queue. `POST /broadcasting/auth` `403` means the user asked for someone else's channel, or for a session they aren't an accepted member of (`presence-sessions.{id}`). Session updates late by about 3 s: the `queue` service runs without `--sleep=1`. |
+| A container restarts and `docker inspect` says `OOMKilled` | It reached its `mem_limit` in the compose file. Find out why it grew before raising the limit ([performance.md](performance.md#load)). |
 | Disk full | Coolify → Server → *Docker cleanup*. |

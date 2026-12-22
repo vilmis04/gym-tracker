@@ -1,7 +1,7 @@
 import { router } from "@inertiajs/react";
 import { useOptimistic, useRef, useTransition } from "react";
 import { useLocale, useTranslations } from "use-intl";
-import { z } from "zod";
+import * as z from "zod/mini";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { showToast } from "@/components/ui/toast";

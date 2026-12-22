@@ -11,6 +11,10 @@
 # Domains (Coolify → the service → Domains): app → https://gym.example.com:8000,
 # reverb → https://ws.gym.example.com:8080, and REVERB_PUBLIC_HOST=ws.gym.example.com.
 
+# Limits: what a gym's worth of people needs several times over, measured in
+# docs/performance.md → Load, so that one runaway service can't take
+# the server (2 vCPU, 4 GB) down with it.
+
 x-app: &app
   build:
     context: .
@@ -18,6 +22,8 @@ x-app: &app
       APP_VERSION: ${SOURCE_COMMIT:-}
   image: gym-tracker:${SOURCE_COMMIT:-latest}
   restart: unless-stopped
+  mem_limit: 256m
+  cpus: 1
   depends_on:
     db:
       condition: service_healthy
@@ -25,6 +31,8 @@ x-app: &app
     APP_KEY: ${APP_KEY:?generate with ./app key:generate --show}
     APP_URL: ${APP_URL:?the public URL, e.g. https://gym.example.com}
     APP_VERSION: ${SOURCE_COMMIT:-}
+    # Go collects garbage harder near mem_limit instead of being killed at it.
+    GOMEMLIMIT: 230MiB
     DATABASE_URL: postgres://gym_tracker:${SERVICE_PASSWORD_POSTGRES}@db:5432/gym_tracker?sslmode=disable
     SESSION_DRIVER: database
     CACHE_STORE: database
@@ -62,6 +70,7 @@ services:
 
   queue:
     <<: *app
+    cpus: 0.5
     # Poll every second (the default is 3 s): a session's live updates must
     # reach the other phones within 2 s (E08-T07).
     command: ["./app", "queue:work", "--sleep=1"]
@@ -70,6 +79,7 @@ services:
 
   reverb:
     <<: *app
+    cpus: 0.5
     command: ["./app", "reverb:start"]
     expose:
       - "8080"
@@ -84,6 +94,8 @@ services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    mem_limit: 1g
+    cpus: 1.5
     environment:
       POSTGRES_DB: gym_tracker
       POSTGRES_USER: gym_tracker

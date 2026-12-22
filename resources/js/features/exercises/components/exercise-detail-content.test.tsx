@@ -204,6 +204,7 @@ describe("ExerciseDetailContent", () => {
     const { visit } = renderContent({ exercise: BELT_SQUAT });
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
+    await act(() => vi.dynamicImportSettled());
     const dialog = screen.getByRole("alertdialog", {
       name: "Delete exercise?",
     });
@@ -214,6 +215,7 @@ describe("ExerciseDetailContent", () => {
     expect(deleteExercise).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
+    await act(() => vi.dynamicImportSettled());
     await user.click(confirmButton());
     await settled();
 
@@ -241,6 +243,7 @@ describe("ExerciseDetailContent", () => {
     const { reload, visit } = renderContent({ exercise: BELT_SQUAT });
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
+    await act(() => vi.dynamicImportSettled());
     await user.click(confirmButton());
     await settled();
 

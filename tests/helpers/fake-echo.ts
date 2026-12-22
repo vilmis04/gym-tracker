@@ -1,20 +1,21 @@
 import { act } from "@testing-library/react";
 import { vi } from "vitest";
 
-import type { getEcho } from "@/lib/realtime/echo";
+import type { subscribeToEcho } from "@/lib/realtime/echo";
 
 type Listener = (payload: unknown) => void;
 type StateListener = (state: { current: string }) => void;
 
 /**
- * A stand-in for Echo (`getEcho()`, mocked by the test): private and
+ * A stand-in for Echo (which `subscribeToEcho()`, mocked by the test, hands
+ * out at once): private and
  * presence channels and the Pusher connection's state. Tests deliver
  * broadcasts, presence member lists and state changes with the helpers,
  * inside `act`.
  *
  * @example
  * const fakeEcho = createFakeEcho();
- * vi.mocked(getEcho).mockReturnValue(fakeEcho.echo);
+ * vi.mocked(subscribeToEcho).mockImplementation(fakeEcho.subscribe);
  * fakeEcho.broadcast("users.1", "BuddyConnectionChanged", payload);
  */
 export function createFakeEcho() {
@@ -67,8 +68,11 @@ export function createFakeEcho() {
     (channelName: string, payload: unknown) =>
       act(() => presenceListeners.get(`${channelName}:${kind}`)?.(payload));
 
+  const subscribe: typeof subscribeToEcho = (_config, start) =>
+    start(echo as unknown as Parameters<typeof start>[0]);
+
   return {
-    echo: echo as unknown as NonNullable<ReturnType<typeof getEcho>>,
+    subscribe,
     spies: echo,
     broadcast: (channelName: string, event: string, payload: unknown) =>
       act(() => listeners.get(`${channelName}:${event}`)?.(payload)),

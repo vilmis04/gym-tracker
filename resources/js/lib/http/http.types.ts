@@ -1,6 +1,6 @@
-import type { z } from "zod";
+import type * as z from "zod/mini";
 
-export interface JsonRequest<Schema extends z.ZodType> {
+export interface JsonRequest<Schema extends z.ZodMiniType> {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   url: string;
   /** Sent as JSON; leave out for none. */

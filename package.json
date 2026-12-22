@@ -11,8 +11,10 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check:contrast": "node scripts/check-contrast.mts",
+    "check:bundle": "node scripts/check-bundle.mts",
     "check:colors": "bash scripts/check-raw-colors.sh",
     "i18n:check": "node scripts/check-i18n.mts",
+    "load-test": "node scripts/load-test.mts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
@@ -43,6 +45,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
+    "@eloqnt/icu-minify": "4.16.1",
     "@eslint/js": "9.39.5",
     "@formatjs/icu-messageformat-parser": "3.5.18",
     "@inertiajs/vite": "3.11.0",

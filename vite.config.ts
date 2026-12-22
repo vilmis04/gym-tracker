@@ -4,6 +4,8 @@ import react from "@vitejs/plugin-react";
 import laravel from "laravel-vite-plugin";
 import { defineConfig } from "vite";
 
+import { compileMessagesPlugin } from "./scripts/i18n/compile-messages.mts";
+
 export default defineConfig({
   plugins: [
     laravel({
@@ -11,6 +13,7 @@ export default defineConfig({
       refresh: false,
       detectTls: false,
     }),
+    compileMessagesPlugin(),
     inertia(),
     react(),
     tailwindcss(),

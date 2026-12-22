@@ -1,5 +1,5 @@
 import { Monitor, Moon, Sun } from "lucide-react";
-import { z } from "zod";
+import * as z from "zod/mini";
 
 import type { MessageKey } from "@/lib/i18n/i18n.types";
 

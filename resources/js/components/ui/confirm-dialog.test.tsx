@@ -43,7 +43,9 @@ describe("ConfirmDialog", () => {
     renderWithIntl(<Harness onConfirmed={onConfirmed} />, { locale: "en" });
 
     await user.click(screen.getByRole("button", { name: "Open" }));
-    const dialog = screen.getByRole("alertdialog", { name: "Remove buddy?" });
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "Remove buddy?",
+    });
     expect(dialog).toHaveAccessibleDescription("Jonas won’t see you either.");
     expect(dialog).toHaveTextContent("Since May");
     await user.click(within(dialog).getByRole("button", { name: "Remove" }));
@@ -59,7 +61,7 @@ describe("ConfirmDialog", () => {
 
     const open = screen.getByRole("button", { name: "Open" });
     await user.click(open);
-    await user.click(screen.getByRole("button", { name: "Atšaukti" }));
+    await user.click(await screen.findByRole("button", { name: "Atšaukti" }));
 
     await waitFor(() => expect(open).toHaveFocus());
     expect(onConfirmed).not.toHaveBeenCalled();
@@ -72,7 +74,7 @@ describe("ConfirmDialog", () => {
     });
 
     await user.click(screen.getByRole("button", { name: "Open" }));
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(await screen.findByRole("button", { name: "Cancel" }));
 
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Menu" })).toHaveFocus(),

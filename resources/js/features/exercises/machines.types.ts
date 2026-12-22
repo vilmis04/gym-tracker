@@ -5,7 +5,7 @@ import type {
   machineMatchSchema,
   machineSummarySchema,
 } from "./schemas";
-import type { z } from "zod";
+import type * as z from "zod/mini";
 
 /**
  * A machine with its name in the reader's language (`displayName`, else the

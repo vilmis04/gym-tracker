@@ -62,7 +62,7 @@ describe("AccountMenu", () => {
     expect(trigger).toHaveFocus();
     await user.keyboard("{Enter}");
 
-    expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(await screen.findByRole("menu")).toBeInTheDocument();
     expect(getMenuItemNames()).toEqual([
       "Lietuvių",
       "English",
@@ -84,7 +84,9 @@ describe("AccountMenu", () => {
 
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-    expect(trigger).toHaveFocus();
+    expect(
+      screen.getByRole("button", { name: "Account, language and theme" }),
+    ).toHaveFocus();
   });
 
   it("opens with Space and names the language and theme groups", async () => {

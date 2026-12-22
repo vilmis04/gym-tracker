@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"strings"
+	"time"
 	_ "time/tzdata" // Validates the browser's time zone even on images without zoneinfo.
 
 	laravel "go.laravel.com"
@@ -37,6 +39,7 @@ func Options() laravel.Options {
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			// Coolify's proxy (Traefik) terminates TLS in front of the app.
 			m.Proxies = []string{"*"}
+			m.Global.Append(builtAssets{})
 			// The browser writes its time zone for server-rendered dates.
 			m.Replace(middleware.EncryptCookies{Except: []string{localization.TimeZoneCookieName}})
 
@@ -69,6 +72,19 @@ func Options() laravel.Options {
 
 		Services: laravel.BuildServices(services.New),
 	}
+}
+
+// builtAssets lets browsers keep Vite's files for good: their names carry a
+// hash of their content, so a new version has a new name. The framework
+// serves public/ without cache headers.
+type builtAssets struct{}
+
+func (builtAssets) Handle(r *web.Request, next web.Next) *web.Response {
+	if !strings.HasPrefix(r.URL.Path, "/build/assets/") {
+		return next(r)
+	}
+
+	return middleware.CacheHeaders{Public: true, MaxAge: 365 * 24 * time.Hour, Immutable: true}.Handle(r, next)
 }
 
 // documentLanguage sets <html lang> of the full page loads; Inertia visits
