@@ -47,7 +47,7 @@ tests/
                        rate_limits_test.go (routes/throttles.go: the minute and daily limits, per user, sign-in per address),
                        security_headers_test.go (Content-Security-Policy and the other headers on pages, errors, files and redirects),
                        reverb_access_test.go (which pages may connect to Reverb; browsers can't publish),
-                       database_backup_test.go (E10-T07: scripts/database dump, restore and swap a real database of their own; needs the Postgres client tools, skipped without them outside CI),
+                       database_backup_test.go (E10-T07: scripts/database dump, restore and swap a real database of their own; needs the Postgres 16 client tools, skipped without them outside CI),
                        health_test.go (health checks with a dead database and a stalled queue),
                        success_metrics_test.go, delete_accounts_command_test.go (the commands),
                        app_test.go (locales, page head, preferences, channels, dev pages, local sign-in)

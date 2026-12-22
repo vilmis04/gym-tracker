@@ -93,6 +93,16 @@ jobs:
         run: test -z "$(gofmt -l $(git ls-files '*.go'))" || { gofmt -l $(git ls-files '*.go'); exit 1; }
       - name: Vet
         run: go vet ./...
+      # database_backup_test.go dumps and restores with the server's own
+      # version, as the `db` container does; the runner's client is newer.
+      - name: Use the Postgres 16 client tools
+        run: |
+          mkdir "$RUNNER_TEMP/postgres-tools"
+          for tool in pg_dump pg_restore psql; do
+            printf '#!/bin/sh\nexec docker run --rm --network host --user "$(id -u):$(id -g)" -v /tmp:/tmp -e PGHOST -e PGPORT -e PGPASSWORD -e PGOPTIONS postgres:16-alpine %s "$@"\n' "$tool" > "$RUNNER_TEMP/postgres-tools/$tool"
+          done
+          chmod +x "$RUNNER_TEMP"/postgres-tools/*
+          echo "$RUNNER_TEMP/postgres-tools" >> "$GITHUB_PATH"
       - name: Test
         run: go test -race ./...
 

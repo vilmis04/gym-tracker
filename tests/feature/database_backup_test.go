@@ -35,13 +35,17 @@ type backupDatabase struct {
 func newBackupDatabase(t *testing.T) backupDatabase {
 	t.Helper()
 
+	// The `db` container's tools and server have one version: a newer
+	// pg_dump writes settings that Postgres 16 doesn't know.
 	for _, tool := range []string{"pg_dump", "pg_restore", "psql"} {
-		if _, err := exec.LookPath(tool); err != nil {
-			if os.Getenv("CI") != "" {
-				t.Fatal(err)
-			}
-			t.Skipf("needs %s", tool)
+		version, err := exec.Command(tool, "--version").Output()
+		if err == nil && strings.Contains(string(version), " 16.") {
+			continue
 		}
+		if os.Getenv("CI") != "" {
+			t.Fatalf("needs %s of Postgres 16, got %q (%v)", tool, version, err)
+		}
+		t.Skipf("needs %s of Postgres 16, got %q", tool, version)
 	}
 
 	databaseURL, err := url.Parse(testDatabaseURL(t))
