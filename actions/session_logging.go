@@ -171,37 +171,50 @@ func LogSet(ctx context.Context, userID int64, sessionExerciseID uuid.UUID, part
 // adding it twice, and a realtime echo of it can be matched (E08-T07). An id
 // taken by another exercise's or participant's set is ErrSetIDTaken.
 func LogSetWithID(ctx context.Context, userID int64, setID, sessionExerciseID uuid.UUID, participantID int64, values SetValues) (models.SessionSet, error) {
-	if err := validateSetValues(values); err != nil {
+	sets, err := LogSets(ctx, userID, sessionExerciseID, participantID, []NewSet{{ID: setID, Values: values}})
+	if err != nil {
 		return models.SessionSet{}, err
 	}
 
-	return db.TransactionValue(ctx, func(ctx context.Context) (models.SessionSet, error) {
+	return sets[0], nil
+}
+
+// NewSet is a set to log with the id the client chose for it.
+type NewSet struct {
+	ID     uuid.UUID
+	Values SetValues
+}
+
+// LogSets logs several of participantID's next sets of a session exercise
+// at once, numbered in the given order (E08-T05's **Copy all**): all of them
+// or, on any error, none. Each set is idempotent by its id, as in
+// LogSetWithID, so sending the same sets again answers the saved ones.
+func LogSets(ctx context.Context, userID int64, sessionExerciseID uuid.UUID, participantID int64, newSets []NewSet) ([]models.SessionSet, error) {
+	for _, newSet := range newSets {
+		if err := validateSetValues(newSet.Values); err != nil {
+			return nil, err
+		}
+	}
+
+	return db.TransactionValue(ctx, func(ctx context.Context) ([]models.SessionSet, error) {
 		sessionExercise, err := lockSessionExerciseForLogging(ctx, userID, sessionExerciseID)
 		if err != nil {
-			return models.SessionSet{}, err
+			return nil, err
 		}
 		if err := ensureLoggingParticipant(ctx, sessionExercise.SessionID, participantID); err != nil {
-			return models.SessionSet{}, err
+			return nil, err
 		}
 
-		// The session's lock serializes two sends of the same set.
-		existing, err := db.SelectOne[models.SessionSet](ctx, "select * from session_sets where id = ?", setID)
-		switch {
-		case err == nil && existing.SessionExerciseID == sessionExercise.ID && existing.UserID == participantID:
-			return existing, nil
-		case err == nil:
-			return models.SessionSet{}, ErrSetIDTaken
-		case !db.IsNotFound(err):
-			return models.SessionSet{}, err
+		sets := make([]models.SessionSet, 0, len(newSets))
+		for _, newSet := range newSets {
+			set, err := insertSetOnce(ctx, sessionExercise.ID, participantID, newSet)
+			if err != nil {
+				return nil, err
+			}
+			sets = append(sets, set)
 		}
 
-		set, err := db.SelectOne[models.SessionSet](ctx, `
-			insert into session_sets (id, session_exercise_id, user_id, weight_kg, reps)
-			values (?, ?, ?, ?, ?)
-			returning *`,
-			setID, sessionExercise.ID, participantID, values.WeightKg, values.Reps)
-
-		return set, loggingWriteError(err)
+		return sets, nil
 	})
 }
 
@@ -431,6 +444,29 @@ func setActingUser(ctx context.Context, userID int64) error {
 
 // validateSetValues refuses weights with more than 2 decimals, which
 // numeric(6,2) would round silently; the ranges are the table's checks.
+// insertSetOnce inserts a set under its id, or answers the set already
+// saved under it. The caller holds the session's lock, which serializes two
+// sends of the same set.
+func insertSetOnce(ctx context.Context, sessionExerciseID uuid.UUID, participantID int64, newSet NewSet) (models.SessionSet, error) {
+	existing, err := db.SelectOne[models.SessionSet](ctx, "select * from session_sets where id = ?", newSet.ID)
+	switch {
+	case err == nil && existing.SessionExerciseID == sessionExerciseID && existing.UserID == participantID:
+		return existing, nil
+	case err == nil:
+		return models.SessionSet{}, ErrSetIDTaken
+	case !db.IsNotFound(err):
+		return models.SessionSet{}, err
+	}
+
+	set, err := db.SelectOne[models.SessionSet](ctx, `
+		insert into session_sets (id, session_exercise_id, user_id, weight_kg, reps)
+		values (?, ?, ?, ?, ?)
+		returning *`,
+		newSet.ID, sessionExerciseID, participantID, newSet.Values.WeightKg, newSet.Values.Reps)
+
+	return set, loggingWriteError(err)
+}
+
 func validateSetValues(values SetValues) error {
 	if !values.WeightKg.Round(2).Equal(values.WeightKg) {
 		return ErrInvalidSetValues

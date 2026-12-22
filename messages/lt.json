@@ -313,7 +313,16 @@
     "setSaveFailed": "Nepavyko išsaugoti serijos. Spustelėkite „Bandyti dar kartą“.",
     "setDeleteFailed": "Nepavyko ištrinti serijos.",
     "machineDetail": "Treniruoklis: {name}",
-    "tagsDetail": "Žymos: {tags}"
+    "tagsDetail": "Žymos: {tags}",
+    "lastTime": "Praėjusį kartą",
+    "firstTime": "Pirmas kartas",
+    "lastAttemptLoading": "Įkeliama, kas atlikta praėjusį kartą…",
+    "lastAttemptDate": "Atlikta {date}",
+    "lastAttemptNote": "Pastaba: {note}",
+    "openLastSession": "Atidaryti tą treniruotę",
+    "copyLastAttempt": "Kopijuoti visas praėjusio karto serijas",
+    "copyLastAttemptFor": "Kopijuoti praėjusį kartą: {name}",
+    "setsCopied": "{count, plural, one {Nukopijuota # serija} few {Nukopijuotos # serijos} many {Nukopijuota # serijos} other {Nukopijuota # serijų}} iš praėjusio karto."
   },
   "progress": {
     "emptyState": "Čia matysite kiekvieno pratimo pažangą.",

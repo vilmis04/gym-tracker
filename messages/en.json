@@ -313,7 +313,16 @@
     "setSaveFailed": "Couldn’t save the set. Tap Retry to try again.",
     "setDeleteFailed": "Couldn’t delete the set.",
     "machineDetail": "Machine: {name}",
-    "tagsDetail": "Tags: {tags}"
+    "tagsDetail": "Tags: {tags}",
+    "lastTime": "Last time",
+    "firstTime": "First time",
+    "lastAttemptLoading": "Loading last time…",
+    "lastAttemptDate": "Done on {date}",
+    "lastAttemptNote": "Note: {note}",
+    "openLastSession": "Open that session",
+    "copyLastAttempt": "Copy all from last time",
+    "copyLastAttemptFor": "Copy last time: {name}",
+    "setsCopied": "{count, plural, one {# set} other {# sets}} copied from last time."
   },
   "progress": {
     "emptyState": "Your progress in each exercise will appear here.",

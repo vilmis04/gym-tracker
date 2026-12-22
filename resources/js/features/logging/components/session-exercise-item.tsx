@@ -5,7 +5,7 @@ import type { SessionExerciseItemProps } from "../logging.types";
 
 /**
  * An exercise card of the phone layout: the card with its ⋯ menu
- * (`SessionExerciseMenu`: machine, tags, Move, Remove); the open card's body
+ * (`SessionExerciseMenu`: machine, tags, Copy all, Move, Remove); the open card's body
  * is the logging (E08-T04).
  */
 export function SessionExerciseItem({
@@ -17,6 +17,7 @@ export function SessionExerciseItem({
   canEdit,
   onMove,
   onRemove,
+  loggingItems,
   summary,
   children,
   cardRef,
@@ -35,6 +36,7 @@ export function SessionExerciseItem({
           canEdit={canEdit}
           onMove={onMove}
           onRemove={onRemove}
+          loggingItems={loggingItems}
         />
       }
       cardRef={cardRef}

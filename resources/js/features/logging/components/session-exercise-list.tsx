@@ -14,7 +14,9 @@ import { DesktopExerciseLog } from "./desktop-exercise-log";
 import { ExerciseLogging } from "./exercise-logging";
 import { SessionExerciseItem } from "./session-exercise-item";
 import { SessionExerciseNav } from "./session-exercise-nav";
+import { useCopyLastAttemptItems } from "./use-copy-last-attempt-items";
 import { useExerciseDrag } from "./use-exercise-drag";
+import { useLastAttempts } from "./use-last-attempts";
 import { useSessionExercises } from "./use-session-exercises";
 import { useSetLog } from "./use-set-log";
 import { useSetSummary } from "./use-set-summary";
@@ -33,6 +35,10 @@ import type { SessionExerciseListProps } from "../logging.types";
  * - **From 1024 px** ("Session · desktop"): the exercises on the left
  *   (drag to reorder, **Add exercise** under them) and the chosen one's
  *   participants side by side, each with their own Add set row.
+ *
+ * Each participant's last attempt is prefetched for every exercise
+ * (`useLastAttempts`): the open card shows "Last time …", pre-fills the Add
+ * set row from it and offers **Copy all** in the ⋯ menu (E08-T05).
  *
  * Sets change optimistically (`useSetLog`). **Add exercise** opens
  * AddExercise: picking an exercise adds it last, opened; one already in the
@@ -75,6 +81,21 @@ export function SessionExerciseList({
   const { draggedId, getDragProps, getHandleProps, getDropIndicator } =
     useExerciseDrag({ entryIds, onMove: moveExercise });
   const setLog = useSetLog({ entries });
+  const getLastAttempt = useLastAttempts({
+    sessionId,
+    entries,
+    participants,
+    isEnabled: canEdit,
+  });
+  const getCopyItems = useCopyLastAttemptItems({
+    participants,
+    getSets: setLog.getSets,
+    getLastAttempt,
+    setLog,
+  });
+  const selectedParticipant =
+    participants.find(({ id }) => id === selectedParticipantId) ??
+    participants.at(0);
   const summarize = useSetSummary();
   const count = orderedEntries.length;
   const selectedIndex = Math.max(
@@ -146,8 +167,10 @@ export function SessionExerciseList({
             canEdit={canEdit}
             onMove={(direction) => moveExerciseBy(selectedEntry.id, direction)}
             onRemove={() => removeExercise(selectedEntry)}
+            loggingItems={getCopyItems(selectedEntry, participants)}
             participants={participants}
             getSets={setLog.getSets}
+            getLastAttempt={getLastAttempt}
             setLog={setLog}
           />
         </div>
@@ -168,6 +191,11 @@ export function SessionExerciseList({
             canEdit={canEdit}
             onMove={(direction) => moveExerciseBy(entry.id, direction)}
             onRemove={() => removeExercise(entry)}
+            loggingItems={
+              selectedParticipant === undefined
+                ? []
+                : getCopyItems(entry, [selectedParticipant])
+            }
             summary={summarize(setLog.getSets(entry.id, currentUserId))}
             cardRef={setCardElement(entry.id)}
           >
@@ -177,6 +205,7 @@ export function SessionExerciseList({
               selectedParticipantId={selectedParticipantId}
               onSelectParticipant={setSelectedParticipantId}
               getSets={setLog.getSets}
+              getLastAttempt={getLastAttempt}
               canEdit={canEdit}
               setLog={setLog}
             />

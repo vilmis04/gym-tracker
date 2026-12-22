@@ -5,17 +5,19 @@ import type { SetSummaryOptions, SetValues } from "./logging.types";
 /**
  * Sets as lifters write them, weight × reps in order: "60×8, 60×8, 57,5×7"
  * (lt) / "60×8, 60×8, 57.5×7" (en). Weights have up to 2 decimals and no
- * grouping, so a comma only ever separates sets in English.
+ * grouping, so a comma only ever separates sets in English. The session's
+ * "Last time" line separates them with " · " (E08-T05).
  */
 export function formatSetList(
   sets: readonly SetValues[],
   format: Pick<FormatPresets, "weightValue">,
+  separator = ", ",
 ): string {
   return sets
     .map(
       ({ weightKg, reps }) => `${format.weightValue(Number(weightKg))}×${reps}`,
     )
-    .join(", ");
+    .join(separator);
 }
 
 /**

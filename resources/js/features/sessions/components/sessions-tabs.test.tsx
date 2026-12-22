@@ -298,7 +298,9 @@ describe("SessionsPage", () => {
       );
 
       await waitFor(() => expect(showToast).toHaveBeenCalledWith(toast));
-      expect(screen.getByText("Upper body")).toBeVisible();
+      // useOptimistic reverts only once the transition has ended, in a
+      // render after the toast: wait for it (this raced under load).
+      expect(await screen.findByText("Upper body")).toBeVisible();
       expect(
         screen.getByRole("tab", { name: "Invitations · 2" }),
       ).toBeVisible();

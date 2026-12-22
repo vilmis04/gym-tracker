@@ -11,7 +11,8 @@ import type { SessionExerciseMenuProps } from "../logging.types";
 
 /**
  * An exercise's ⋯ menu (E08-T02, E08-T04): the machine and tags as muted
- * lines (kept off the main view), then **Move up** / **Move down** (not at
+ * lines (kept off the main view), then the logging items (**Copy all**,
+ * E08-T05), **Move up** / **Move down** (not at
  * the ends) and **Remove**, with the confirmation before removing an
  * exercise with sets ("Remove exercise?": its sets go for everyone). One
  * holding a former participant's sets can't be removed; Remove then says
@@ -24,6 +25,7 @@ export function SessionExerciseMenu({
   canEdit,
   onMove,
   onRemove,
+  loggingItems = NO_ITEMS,
 }: SessionExerciseMenuProps) {
   const translate = useTranslations("logging");
   const [isConfirmingRemove, setIsConfirmingRemove] = useState(false);
@@ -43,7 +45,7 @@ export function SessionExerciseMenu({
     }
     setIsConfirmingRemove(true);
   };
-  const items: SessionMenuItem[] = [];
+  const items: SessionMenuItem[] = canEdit ? [...loggingItems] : [];
   if (canEdit && index > 0) {
     items.push({
       key: "moveUp",
@@ -104,3 +106,5 @@ export function SessionExerciseMenu({
     </>
   );
 }
+
+const NO_ITEMS: readonly SessionMenuItem[] = [];

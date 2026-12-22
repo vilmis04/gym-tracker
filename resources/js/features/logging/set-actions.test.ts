@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { deleteSet, logSet, updateSet } from "./set-actions";
+import { deleteSet, logSet, logSets, updateSet } from "./set-actions";
 
 const SESSION_EXERCISE_ID = "e0000000-0000-4000-8000-000000000001";
 const SET_ID = "5e7c0000-0000-4000-8000-000000000001";
@@ -125,5 +125,46 @@ describe("deleteSet", () => {
       method: "DELETE",
       body: undefined,
     });
+  });
+});
+
+describe("logSets", () => {
+  const SECOND_SET_ID = "5e7c0000-0000-4000-8000-000000000002";
+
+  it("posts the sets in order, each with its id, in one request", async () => {
+    respondWith({ ok: true, data: [LOGGED_SET] });
+
+    const result = await logSets({
+      sessionExerciseId: SESSION_EXERCISE_ID,
+      participantId: "2",
+      sets: [
+        { setId: SET_ID, values: { weightKg: "60.00", reps: 8 } },
+        { setId: SECOND_SET_ID, values: { weightKg: "57.50", reps: 7 } },
+      ],
+    });
+
+    expect(result).toEqual({ ok: true, data: [LOGGED_SET] });
+    expect(sentRequest()).toEqual({
+      url: `/actions/session-exercises/${SESSION_EXERCISE_ID}/sets/batch`,
+      method: "POST",
+      body: {
+        participantId: "2",
+        sets: [
+          { id: SET_ID, weightKg: "60.00", reps: 8 },
+          { id: SECOND_SET_ID, weightKg: "57.50", reps: 7 },
+        ],
+      },
+    });
+  });
+
+  it("refuses an empty batch without asking", async () => {
+    expect(
+      await logSets({
+        sessionExerciseId: SESSION_EXERCISE_ID,
+        participantId: "2",
+        sets: [],
+      }),
+    ).toEqual({ ok: false, error: "VALIDATION" });
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

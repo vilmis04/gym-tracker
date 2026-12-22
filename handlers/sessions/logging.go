@@ -1,6 +1,7 @@
 package sessions
 
 import (
+	"slices"
 	"strconv"
 
 	"go.laravel.com/numeric"
@@ -205,6 +206,81 @@ func LogSet(r *web.Request) *web.Response {
 	}
 
 	return result.OK(actions.NewSessionLogSet(set))
+}
+
+// maxSetsPerBatch bounds **Copy all** (a last attempt's sets): far more
+// than anyone logs of one exercise, small enough for one transaction.
+const maxSetsPerBatch = 50
+
+// batchSetInput is one set of LogSets, with the id the client chose for it.
+type batchSetInput struct {
+	ID       string `json:"id"`
+	WeightKg string `json:"weightKg"`
+	Reps     int    `json:"reps"`
+}
+
+func (f *batchSetInput) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.ID, rule.Required, rule.UUID),
+		rule.Field(&f.WeightKg, rule.Required, rule.Numeric, rule.DecimalBetween(0, 2)),
+		rule.Field(&f.Reps, rule.Required, rule.Between(1, 999)),
+	)
+}
+
+// setsInput is LogSets' body: whose sets they are, in order.
+type setsInput struct {
+	ParticipantID string          `json:"participantId"`
+	Sets          []batchSetInput `json:"sets"`
+}
+
+func (f *setsInput) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.ParticipantID, rule.Required),
+		rule.Field(&f.Sets, rule.Required, rule.Max(maxSetsPerBatch)),
+	)
+}
+
+// LogSets adds several of a participant's next sets to {sessionExercise} at
+// once, in the order sent (E08-T05's **Copy all**), and answers them: all or
+// none, each idempotent by its id as in LogSet. The same id twice is
+// VALIDATION.
+func LogSets(r *web.Request) *web.Response {
+	sessionExerciseID, err := uuid.Parse(r.PathValue("sessionExercise"))
+	if err != nil {
+		return result.Fail(result.NotFound)
+	}
+	form, err := r.Validate[setsInput]()
+	if err != nil {
+		return result.Fail(result.Validation)
+	}
+	participantIDs, err := parseUserIDs([]string{form.ParticipantID})
+	if err != nil {
+		return result.Fail(result.Validation)
+	}
+	newSets := make([]actions.NewSet, 0, len(form.Sets))
+	for _, input := range form.Sets {
+		setID, err := uuid.Parse(input.ID)
+		if err != nil || slices.ContainsFunc(newSets, func(newSet actions.NewSet) bool { return newSet.ID == setID }) {
+			return result.Fail(result.Validation)
+		}
+		values, err := parseSetValues(setInput{WeightKg: input.WeightKg, Reps: input.Reps})
+		if err != nil {
+			return result.Fail(result.Validation)
+		}
+		newSets = append(newSets, actions.NewSet{ID: setID, Values: values})
+	}
+
+	sets, err := actions.LogSets(r, models.CurrentUser(r).ID, sessionExerciseID, participantIDs[0], newSets)
+	if err != nil {
+		return respond.Error(err)
+	}
+
+	answer := make([]actions.SessionLogSet, 0, len(sets))
+	for _, set := range sets {
+		answer = append(answer, actions.NewSessionLogSet(set))
+	}
+
+	return result.OK(answer)
 }
 
 // UpdateSet changes {set}'s weight and reps and answers it. A deleted set is

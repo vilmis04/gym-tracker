@@ -7,6 +7,9 @@ const WEIGHT_KG_REGEX = /^\d{1,4}\.\d{2}$/;
 // "12": a user's id as a decimal string.
 const USER_ID_REGEX = /^[1-9]\d*$/;
 
+// The server's limit on one **Copy all** (handlers' maxSetsPerBatch).
+const MAX_SETS_PER_BATCH = 50;
+
 /** A session exercise's id, as the endpoints' paths take it. */
 export const sessionExerciseIdSchema = z.uuid();
 
@@ -63,3 +66,39 @@ export const loggedSetSchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
 });
+
+/** The body of `POST /actions/session-exercises/{id}/sets/batch`. */
+export const newSetsBodySchema = z.strictObject({
+  participantId: z.string().regex(USER_ID_REGEX),
+  sets: z
+    .array(setValuesBodySchema.extend({ id: z.uuid() }))
+    .min(1)
+    .max(MAX_SETS_PER_BATCH),
+});
+
+/** What `GET /actions/sessions/{id}/last-attempts` answers. */
+export const sessionLastAttemptsSchema = z.array(
+  z.object({
+    exerciseId: z.uuid(),
+    participants: z.array(
+      z.object({
+        userId: z.string(),
+        lastAttempt: z
+          .object({
+            sessionId: z.uuid(),
+            sessionDate: z.iso.datetime({ offset: true }),
+            sets: z.array(
+              z.object({
+                setNumber: z.int(),
+                weightKg: z.string(),
+                reps: z.int(),
+              }),
+            ),
+            note: z.string().nullable(),
+          })
+          .nullable(),
+        canOpenSession: z.boolean(),
+      }),
+    ),
+  }),
+);

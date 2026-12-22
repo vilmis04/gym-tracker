@@ -15,6 +15,7 @@ import type { Locale } from "@/lib/i18n/i18n.types";
 import { createPage, stubInertiaPage } from "@tests/helpers/inertia-page";
 import { renderWithIntl } from "@tests/helpers/render-with-intl";
 
+import { fetchLastAttempts } from "../last-attempt-actions";
 import {
   addSessionExercise,
   moveSessionExercise,
@@ -25,6 +26,9 @@ import { SessionExerciseList } from "./session-exercise-list";
 import type { SessionLogEntry, SessionLogSet } from "../logging.types";
 import type { router } from "@inertiajs/react";
 
+vi.mock("../last-attempt-actions", () => ({
+  fetchLastAttempts: vi.fn(() => Promise.resolve({ ok: true, data: [] })),
+}));
 vi.mock("../session-exercise-actions", () => ({
   addSessionExercise: vi.fn(),
   moveSessionExercise: vi.fn(),
@@ -242,6 +246,34 @@ describe("SessionExerciseList", () => {
     finishReload([SQUAT_ENTRY, PRESS_ENTRY, ROW_ENTRY]);
     expect(getCardNames()).toEqual(["Squat", "Bench press", "Seal row"]);
     expect(getCardToggle("Seal row")).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("prefetches the last attempts once, then an added exercise's own", async () => {
+    vi.mocked(addSessionExercise).mockResolvedValue(
+      succeed({ id: ROW_ENTRY.id }),
+    );
+    const { user, finishReload } = renderList();
+    expect(fetchLastAttempts).toHaveBeenCalledTimes(1);
+    expect(fetchLastAttempts).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionId: SESSION_ID, exerciseId: undefined }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Pick Seal row" }));
+    finishReload([SQUAT_ENTRY, PRESS_ENTRY, ROW_ENTRY]);
+
+    expect(fetchLastAttempts).toHaveBeenCalledTimes(2);
+    expect(fetchLastAttempts).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sessionId: SESSION_ID, exerciseId: ROW.id }),
+    );
+    // A reload with the same exercises asks for nothing again.
+    finishReload([SQUAT_ENTRY, PRESS_ENTRY, ROW_ENTRY]);
+    expect(fetchLastAttempts).toHaveBeenCalledTimes(2);
+  });
+
+  it("fetches no last attempts for a read-only list", () => {
+    renderList({ canEdit: false });
+
+    expect(fetchLastAttempts).not.toHaveBeenCalled();
   });
 
   it("opens the card of an exercise that is already in the session", async () => {

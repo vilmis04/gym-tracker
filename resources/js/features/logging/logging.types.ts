@@ -1,6 +1,7 @@
 import type { BuddyUser } from "@/features/buddies/buddies.types";
 import type { ExercisePickerSelectDetails } from "@/features/exercises/components/exercise-picker.types";
 import type { ExerciseSummary } from "@/features/exercises/exercises.types";
+import type { SessionMenuItem } from "@/features/sessions/sessions.types";
 import type { FormatPresets } from "@/lib/i18n/format/format.types";
 
 import type { DragEvent, KeyboardEvent, ReactNode, RefObject } from "react";
@@ -47,6 +48,70 @@ export interface LastAttempt {
   /** By set number. */
   sets: readonly LastAttemptSet[];
   note: string | null;
+}
+
+/**
+ * A participant's last attempt at an exercise of the session
+ * (actions.ParticipantLastAttempt in Go).
+ */
+export interface ParticipantLastAttempt {
+  userId: string;
+  /** `null`: the first time. */
+  lastAttempt: LastAttempt | null;
+  /** The reader may open the last attempt's session page (they were in it). */
+  canOpenSession: boolean;
+}
+
+/**
+ * The last attempts of a session's participants at one of its exercises
+ * (actions.SessionLastAttempts in Go).
+ */
+export interface SessionLastAttempts {
+  /** The catalog exercise's id. */
+  exerciseId: string;
+  participants: readonly ParticipantLastAttempt[];
+}
+
+/**
+ * Where the reference line of a participant at an exercise stands:
+ * prefetched (`ready`, `lastAttempt` `null` the first time), still loading,
+ * or not loaded (the request failed).
+ */
+export type LastAttemptStatus =
+  | { status: "loading" }
+  | { status: "unavailable" }
+  | ({ status: "ready" } & Omit<ParticipantLastAttempt, "userId">);
+
+/** A participant's last attempt status at a catalog exercise. */
+export type LastAttemptLookup = (
+  exerciseId: string,
+  participantId: string,
+) => LastAttemptStatus;
+
+export interface LastAttemptsOptions {
+  sessionId: string;
+  entries: readonly SessionLogEntry[];
+  participants: readonly BuddyUser[];
+  /** Read-only lists show no reference lines: nothing is fetched. */
+  isEnabled: boolean;
+}
+
+export interface CopyLastAttemptOptions {
+  participants: readonly BuddyUser[];
+  getSets: SetLookup;
+  getLastAttempt: LastAttemptLookup;
+  setLog: SetLogActions;
+}
+
+export interface LastAttemptsInput {
+  sessionId: string;
+  /** One catalog exercise of the session; all of them when left out. */
+  exerciseId?: string;
+  signal?: AbortSignal;
+}
+
+export interface LastAttemptLineProps {
+  lastAttempt: LastAttemptStatus;
 }
 
 /** A member's note on an exercise (actions.SessionLogNote in Go). */
@@ -200,6 +265,11 @@ export interface SessionExerciseMenuProps {
   canEdit: boolean;
   onMove: (direction: MoveDirection) => void;
   onRemove: () => void;
+  /**
+   * Logging for participants, first in the menu: **Copy all** (E08-T05;
+   * `useCopyLastAttemptItems`), E08-T06's **Add note**.
+   */
+  loggingItems?: readonly SessionMenuItem[];
 }
 
 /** Where a set shown in the log stands with the server. */
@@ -226,6 +296,11 @@ export type SetChangeRequest =
       sessionExerciseId: string;
       participantId: string;
       values: SetValues;
+      /**
+       * Copied together (**Copy all**): the ids of the batch in order, this
+       * one included, so a Retry sends the failed ones together, in order.
+       */
+      batchSetIds?: readonly string[];
     }
   | { kind: "update"; values: SetValues }
   | { kind: "delete" };
@@ -255,6 +330,13 @@ export interface NewSetInput {
   values: SetValues;
 }
 
+export interface NewSetsInput {
+  sessionExerciseId: string;
+  participantId: string;
+  /** In the order they are numbered. */
+  sets: readonly { setId: string; values: SetValues }[];
+}
+
 export interface SetInput {
   setId: string;
 }
@@ -280,6 +362,8 @@ export interface ParticipantSetLogProps {
   entry: SessionLogEntry;
   participant: BuddyUser;
   sets: readonly DisplayedSet[];
+  /** Pre-fills the Add set row (`getNextSetDefaults`). */
+  lastAttempt: LastAttemptStatus;
   canEdit: boolean;
   setLog: SetLogActions;
   /** `column`: a desktop column, more compact. */
@@ -288,6 +372,12 @@ export interface ParticipantSetLogProps {
 
 export interface SetLogActions {
   logSet: (entryId: string, participantId: string, values: SetValues) => void;
+  /** Logs several sets at once, in order (**Copy all**). */
+  logSets: (
+    entryId: string,
+    participantId: string,
+    valuesList: readonly SetValues[],
+  ) => void;
   updateSet: (setId: string, values: SetValues) => void;
   deleteSet: (setId: string) => void;
   retrySet: (setId: string) => void;
@@ -328,6 +418,7 @@ export interface ExerciseLoggingProps {
   selectedParticipantId: string;
   onSelectParticipant: (participantId: string) => void;
   getSets: SetLookup;
+  getLastAttempt: LastAttemptLookup;
   canEdit: boolean;
   setLog: SetLogActions;
 }
@@ -335,6 +426,7 @@ export interface ExerciseLoggingProps {
 export interface DesktopExerciseLogProps extends SessionExerciseMenuProps {
   participants: readonly BuddyUser[];
   getSets: SetLookup;
+  getLastAttempt: LastAttemptLookup;
   setLog: SetLogActions;
 }
 

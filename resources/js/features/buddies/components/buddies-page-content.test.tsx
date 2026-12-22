@@ -216,7 +216,9 @@ describe("BuddiesPageContent", () => {
         "Something went wrong. Please try again.",
       ),
     );
-    expect(queryRequestCards()).toHaveLength(1);
+    // useOptimistic reverts only once the transition has ended, in a render
+    // after the toast: wait for it rather than racing it (flaky under load).
+    await waitFor(() => expect(queryRequestCards()).toHaveLength(1));
     expect(getBuddyNames()).toEqual(["Ona Petraitė"]);
   });
 
@@ -333,7 +335,8 @@ describe("BuddiesPageContent", () => {
           "Something went wrong. Please try again.",
         ),
       );
-      expect(getBuddyNames()).toEqual(["Ona Petraitė"]);
+      // The revert renders after the transition ends (after the toast).
+      await waitFor(() => expect(getBuddyNames()).toEqual(["Ona Petraitė"]));
     });
 
     it("is translated to Lithuanian", async () => {
