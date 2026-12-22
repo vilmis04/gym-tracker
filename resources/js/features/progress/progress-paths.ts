@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { getAppPath } from "@/components/common/app-shell/nav-items";
 import type { Locale } from "@/lib/i18n/i18n.types";
+import { TAG_SLUGS } from "@/lib/tags/tag-slug";
 
 import { PROGRESS_RANGES } from "./filter-by-range";
 
@@ -45,30 +46,37 @@ export function parseProgressSelection(url: string): ProgressSelection {
 }
 
 /**
- * The progress overview (E09-T05), `/{locale}/progress?tab=sessions` or
- * `?sort=name`; the defaults are left out.
+ * The progress overview (E09-T05), `/{locale}/progress?tab=sessions`,
+ * `?sort=name` or `?tags=back,legs` (E09-T06); the defaults are left out. The
+ * tags are always in the same order, so the same filter is the same link.
  */
 export function getProgressOverviewPath(
   locale: Locale,
-  { tab, sort }: ProgressOverviewSelection,
+  { tab, sort, tags }: ProgressOverviewSelection,
 ): string {
-  const parameters = new URLSearchParams();
-  if (tab !== DEFAULT_OVERVIEW_TAB) parameters.set("tab", tab);
-  if (sort !== DEFAULT_EXERCISE_SORT) parameters.set("sort", sort);
+  const parameters: string[] = [];
+  if (tab !== DEFAULT_OVERVIEW_TAB) parameters.push(`tab=${tab}`);
+  if (sort !== DEFAULT_EXERCISE_SORT) parameters.push(`sort=${sort}`);
+  // Slugs are snake_case; URLSearchParams would encode the commas.
+  if (tags.length > 0) parameters.push(`tags=${orderTags(tags).join(",")}`);
 
   const path = getAppPath(locale, "progress");
-  return parameters.size === 0 ? path : `${path}?${parameters}`;
+  return parameters.length === 0 ? path : `${path}?${parameters.join("&")}`;
 }
 
-/** The tab and order an overview URL asks for; unknown ones as not asked. */
+/** What an overview URL asks for; unknown values as not asked. */
 export function parseProgressOverviewSelection(
   url: string,
 ): ProgressOverviewSelection {
   const { searchParams } = new URL(url, "http://localhost");
-  return overviewSelectionSchema.parse({
-    tab: searchParams.get("tab"),
-    sort: searchParams.get("sort"),
-  });
+  const tags = searchParams.get("tags") ?? "";
+  return {
+    ...overviewSelectionSchema.parse({
+      tab: searchParams.get("tab"),
+      sort: searchParams.get("sort"),
+    }),
+    tags: orderTags(tags.split(",").map((slug) => slug.trim())),
+  };
 }
 
 /** The orders of the exercises, as they are offered. */
@@ -79,6 +87,12 @@ export const progressOverviewTabSchema = z.enum(["exercises", "sessions"]);
 
 const DEFAULT_OVERVIEW_TAB = "exercises";
 const DEFAULT_EXERCISE_SORT = "last_done";
+
+/** Those of `slugs` that are tags, once each, in `TagSlug`'s order. */
+const orderTags = (slugs: readonly string[]) => {
+  const askedSlugs = new Set(slugs);
+  return TAG_SLUGS.filter((slug) => askedSlugs.has(slug));
+};
 
 const overviewSelectionSchema = z.object({
   tab: progressOverviewTabSchema.catch(DEFAULT_OVERVIEW_TAB),

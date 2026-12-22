@@ -136,6 +136,7 @@ describe("HomePage", () => {
         sessionsThisMonth: 9,
         weeklyStreak: 6,
         recordsThisMonth: 4,
+        volumeThisMonthKg: "0.00",
         calendar: { firstDay: "2025-12-22", today: "2026-12-22", days: [] },
       },
     };

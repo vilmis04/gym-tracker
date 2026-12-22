@@ -107,13 +107,21 @@ func ListSessionHistory(ctx context.Context, userID int64, page pagination.Page)
 
 // ListTrainingSessions is one page of the progress overview's sessions
 // (E09-T05): those ViewTrainingOverview counts, so without cancelled ones and
-// with the active one, in History's order and with its results.
-func ListTrainingSessions(ctx context.Context, userID int64, page pagination.Page) (*pagination.CursorPaginator[SessionListItem], error) {
-	return listSessionPage(ctx, trainingSessionPageSQL, userID, page)
+// with the active one, in History's order and with its results. With tagSlugs,
+// only the sessions userID logged an exercise with any of those tags in
+// (E09-T06); their results are still of the whole session.
+func ListTrainingSessions(ctx context.Context, userID int64, tagSlugs []string, page pagination.Page) (*pagination.CursorPaginator[SessionListItem], error) {
+	encodedSlugs, err := encodeTagSlugs(tagSlugs)
+	if err != nil {
+		return nil, err
+	}
+
+	return listSessionPage(ctx, trainingSessionPageSQL, userID, page, encodedSlugs, encodedSlugs)
 }
 
-// listSessionPage runs a query of buildSessionPageSQL.
-func listSessionPage(ctx context.Context, query string, userID int64, page pagination.Page) (*pagination.CursorPaginator[SessionListItem], error) {
+// listSessionPage runs a query of buildSessionPageSQL; filterBindings are
+// its filter's.
+func listSessionPage(ctx context.Context, query string, userID int64, page pagination.Page, filterBindings ...any) (*pagination.CursorPaginator[SessionListItem], error) {
 	after, hasAfter := readHistoryCursor(page.Cursor)
 	var afterTime *time.Time
 	var afterID *uuid.UUID
@@ -121,8 +129,9 @@ func listSessionPage(ctx context.Context, query string, userID int64, page pagin
 		afterTime, afterID = &after.sortedAt, &after.id
 	}
 
-	items, err := selectSessionListItems(ctx, userID, query,
-		userID, afterTime, afterTime, afterID, page.Size+1, userID, userID, userID)
+	bindings := append([]any{userID}, filterBindings...)
+	bindings = append(bindings, afterTime, afterTime, afterID, page.Size+1, userID, userID, userID)
+	items, err := selectSessionListItems(ctx, userID, query, bindings...)
 	if err != nil {
 		return nil, err
 	}
@@ -155,13 +164,20 @@ func FindLastCompletedSession(ctx context.Context, userID int64) (*SessionListIt
 // (TestProgressIsFastWithTwoYearsOfData).
 var SessionHistorySQL = buildSessionPageSQL("session.status in ('completed', 'cancelled')")
 
-// Bindings: as SessionHistorySQL's.
-var trainingSessionPageSQL = buildSessionPageSQL(startedSessionSQL)
+// Bindings: as SessionHistorySQL's, with the tag slugs (encodeTagSlugs) twice
+// after the third user.
+var trainingSessionPageSQL = buildSessionPageSQL(startedSessionSQL + `
+	and (jsonb_array_length(?::jsonb) = 0 or exists (
+		select 1
+		from session_sets as own_set
+		where own_set.session_id = session.id and own_set.user_id = own.user_id
+			and own_set.exercise_id in (` + anyTagExercisesSQL + `)
+	))`)
 
-// buildSessionPageSQL reads the page after a cursor of the sessions statusFilter
+// buildSessionPageSQL reads the page after a cursor of the sessions filter
 // keeps.
-func buildSessionPageSQL(statusFilter string) string {
-	return buildSessionResultsSQL(statusFilter+`
+func buildSessionPageSQL(filter string) string {
+	return buildSessionResultsSQL(filter+`
 	and (?::timestamp is null or (coalesce(session.started_at, session.scheduled_at), session.id) < (?::timestamp, ?::uuid))`,
 		"?")
 }

@@ -398,6 +398,9 @@ func TestProgressIsFastWithTwoYearsOfData(t *testing.T) {
 	assertFast(t, "the progress overview page", func(int) {
 		client.ActingAs(&jonas).Get("/lt/progress").AssertOK()
 	})
+	assertFast(t, "the progress overview page filtered by tag", func(int) {
+		client.ActingAs(&jonas).Get("/lt/progress?tags=legs,back").AssertOK()
+	})
 	assertFast(t, "Home", func(int) { homePage(client, jonas) })
 
 	for _, explained := range []struct {
@@ -406,7 +409,7 @@ func TestProgressIsFastWithTwoYearsOfData(t *testing.T) {
 	}{
 		{actions.ExerciseProgressSQL, []any{jonas.ID, exerciseIDs[0], jonas.ID, yearAgo, yearAgo, nil, nil, jonas.ID, jonas.ID, jonas.ID}},
 		{actions.SessionSummarySQL, []any{jonas.ID, latest.ID, latest.ID, jonas.ID, latest.ID, latest.ID}},
-		{actions.TrainingSessionsSQL, []any{jonas.ID, jonas.ID}},
+		{actions.TrainingSessionsSQL, []any{jonas.ID, `["legs","back"]`, `["legs","back"]`, `["legs","back"]`, jonas.ID}},
 		{actions.ExerciseOverviewsSQL, []any{jonas.ID, actions.RecentSessionCount, "lt"}},
 		{actions.SessionHistorySQL, []any{jonas.ID, jonas.ID, jonas.ID, nil, nil, nil, actions.SessionHistoryPageSize + 1, jonas.ID, jonas.ID, jonas.ID}},
 	} {

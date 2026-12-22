@@ -2,7 +2,6 @@ package actions
 
 import (
 	"context"
-	"encoding/json"
 	"math"
 
 	"go.laravel.com/db"
@@ -50,11 +49,11 @@ type LibraryExercise struct {
 // ExerciseLibraryPageSize; the paginator reads one row more to know whether
 // another page follows.
 func ListLibraryExercises(ctx context.Context, userID int64, locale string, filter ExerciseLibraryFilter, page pagination.Page) (*pagination.SimplePaginator[ExerciseSummary], error) {
-	tagSlugs, err := json.Marshal(nonNilSlugs(filter.TagSlugs))
+	tagSlugs, err := encodeTagSlugs(filter.TagSlugs)
 	if err != nil {
 		return nil, err
 	}
-	filterBindings := []any{string(tagSlugs), filter.MachineID, filter.MachineID, filter.IsOnlyDone, userID}
+	filterBindings := []any{tagSlugs, filter.MachineID, filter.MachineID, filter.IsOnlyDone, userID}
 	limit := page.Size + 1
 
 	query := canonicalName(filter.Query)
@@ -168,15 +167,6 @@ func findOwnMachineSummary(ctx context.Context, userID int64, locale string, mac
 	}
 
 	return &machines[0], nil
-}
-
-// nonNilSlugs keeps an empty filter "[]" in JSON rather than "null".
-func nonNilSlugs(slugs []string) []string {
-	if slugs == nil {
-		return []string{}
-	}
-
-	return slugs
 }
 
 // libraryFilterSQL keeps the exercises (of a source with exercises joined)

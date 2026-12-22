@@ -25,8 +25,11 @@ type TrainingOverview struct {
 	WeeklyStreak int `json:"weeklyStreak"`
 	// RecordsThisMonth adds up the RecordCount of this month's sessions, as
 	// their summaries and rows show it.
-	RecordsThisMonth int              `json:"recordsThisMonth"`
-	Calendar         ActivityCalendar `json:"calendar"`
+	RecordsThisMonth int `json:"recordsThisMonth"`
+	// VolumeThisMonthKg is the calendar's volume in this month: with a tag
+	// filter, of the matching exercises only.
+	VolumeThisMonthKg numeric.Decimal  `json:"volumeThisMonthKg"`
+	Calendar          ActivityCalendar `json:"calendar"`
 }
 
 // ActivityCalendar is the last 12 months: ActivityWeekCount whole weeks, the
@@ -43,8 +46,12 @@ type ActivityCalendar struct {
 type ActivityDay struct {
 	Date date.Date `json:"date"`
 	// VolumeKg is the sum of weight × reps over the day's sets, 0 when they
-	// were all bodyweight or none was logged.
-	VolumeKg numeric.Decimal   `json:"volumeKg"`
+	// were all bodyweight or none was logged. With a tag filter, over the sets
+	// of the matching exercises.
+	VolumeKg numeric.Decimal `json:"volumeKg"`
+	// IsMatch: the user logged a matching exercise that day. Without a filter
+	// every day is one.
+	IsMatch  bool              `json:"isMatch"`
 	Sessions []ActivitySession `json:"sessions"`
 }
 
@@ -64,8 +71,17 @@ const ActivityWeekCount = 53
 // ViewTrainingOverview reads userID's TrainingOverview for the days of
 // timeZone; nil while they have no session that counts. It is one query over
 // the whole history, which the streak and the records need anyway.
-func ViewTrainingOverview(ctx context.Context, userID int64, timeZone *time.Location) (*TrainingOverview, error) {
-	sessions, err := db.Select[trainingSessionRow](ctx, TrainingSessionsSQL, userID, userID)
+//
+// tagSlugs narrow the volumes, and which days match, to the exercises with any
+// of those tags (E09-T06); none is no filter. The numbers of sessions, weeks
+// and records, and the calendar's days, are always of all training.
+func ViewTrainingOverview(ctx context.Context, userID int64, timeZone *time.Location, tagSlugs []string) (*TrainingOverview, error) {
+	encodedSlugs, err := encodeTagSlugs(tagSlugs)
+	if err != nil {
+		return nil, err
+	}
+	sessions, err := db.Select[trainingSessionRow](ctx, TrainingSessionsSQL,
+		userID, encodedSlugs, encodedSlugs, encodedSlugs, userID)
 	if err != nil || len(sessions) == 0 {
 		return nil, err
 	}
@@ -82,6 +98,7 @@ type trainingSessionRow struct {
 	ScheduledAt time.Time
 	StartedAt   *time.Time
 	VolumeKg    numeric.Decimal
+	IsMatch     bool
 	RecordCount int
 }
 
@@ -106,6 +123,7 @@ func buildTrainingOverview(sessions []trainingSessionRow, today date.Date, timeZ
 		if day.Format(monthLayout) == thisMonth {
 			overview.SessionsThisMonth++
 			overview.RecordsThisMonth += session.RecordCount
+			overview.VolumeThisMonthKg = overview.VolumeThisMonthKg.Add(session.VolumeKg)
 		}
 		if !day.Before(overview.Calendar.FirstDay) {
 			overview.Calendar.addSession(day, session)
@@ -124,6 +142,7 @@ func (calendar *ActivityCalendar) addSession(day date.Date, session trainingSess
 	}
 	activityDay := &calendar.Days[last]
 	activityDay.VolumeKg = activityDay.VolumeKg.Add(session.VolumeKg)
+	activityDay.IsMatch = activityDay.IsMatch || session.IsMatch
 	activityDay.Sessions = append(activityDay.Sessions, ActivitySession{
 		ID:          session.ID,
 		Title:       session.Title,
@@ -156,18 +175,29 @@ func mondayOf(day date.Date) date.Date {
 const monthLayout = "2006-01"
 
 // TrainingSessionsSQL is every session of a user that counts, oldest first,
-// with its volume and record count; the records compare with the user's whole
-// history, sessions they left included. Bindings: the user twice. Exported
-// only for the load test's EXPLAIN (TestProgressIsFastWithTwoYearsOfData).
+// with its record count, its volume over the exercises with any of the tags (all
+// without tags) and whether it has such an exercise (without tags: always); the
+// records compare with the user's whole history, sessions they left included.
+// Bindings: the user, the tag slugs (encodeTagSlugs) three times, the user.
+// Exported only for the load test's EXPLAIN
+// (TestProgressIsFastWithTwoYearsOfData).
 var TrainingSessionsSQL = buildSessionMetricsSQL("logged.user_id = ?", "session.status <> 'cancelled'") + `,
-	results as (
-		select session_id, sum(volume_kg) as volume_kg,
-			count(*) filter (where ` + hasRecordSQL + `) as record_count
+	tagged_metrics as (
+		select session_metrics.*,
+			jsonb_array_length(?::jsonb) = 0 or exercise_id in (` + anyTagExercisesSQL + `) as is_match
 		from session_metrics
+	),
+	results as (
+		select session_id, sum(volume_kg) filter (where is_match) as volume_kg, bool_or(is_match) as is_match,
+			count(*) filter (where ` + hasRecordSQL + `) as record_count
+		from tagged_metrics
 		group by session_id
 	)
 	select session.id, session.title, session.status, session.scheduled_at, session.started_at,
-		coalesce(results.volume_kg, 0) as volume_kg, coalesce(results.record_count, 0) as record_count
+		coalesce(results.volume_kg, 0) as volume_kg,
+		-- A session without sets matches only while nothing is filtered.
+		coalesce(results.is_match, jsonb_array_length(?::jsonb) = 0) as is_match,
+		coalesce(results.record_count, 0) as record_count
 	from session_participants as own
 	join gym_sessions as session on session.id = own.session_id
 	left join results on results.session_id = session.id

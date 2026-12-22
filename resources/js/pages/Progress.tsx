@@ -1,5 +1,6 @@
-import { Link, router, usePage } from "@inertiajs/react";
-import { ChartLine, Dumbbell } from "lucide-react";
+import { Link } from "@inertiajs/react";
+import { ChartLine, Dumbbell, History } from "lucide-react";
+import { useMemo, useRef } from "react";
 import { useLocale, useTranslations } from "use-intl";
 
 import { getAppPath } from "@/components/common/app-shell/nav-items";
@@ -11,16 +12,16 @@ import { ActivityHeatmap } from "@/features/progress/components/activity-heatmap
 import { ExerciseOverviewList } from "@/features/progress/components/exercise-overview-list";
 import { ExerciseSortMenu } from "@/features/progress/components/exercise-sort-menu";
 import { getProgressPillClassName } from "@/features/progress/components/progress-pill";
+import { TagFilter } from "@/features/progress/components/tag-filter";
+import { TagFilterSummary } from "@/features/progress/components/tag-filter-summary";
 import { TrainingNumbers } from "@/features/progress/components/training-numbers";
+import { useOverviewSelection } from "@/features/progress/components/use-overview-selection";
 import {
-  getProgressOverviewPath,
-  parseProgressOverviewSelection,
-  progressOverviewTabSchema,
-} from "@/features/progress/progress-paths";
-import type {
-  ProgressOverviewPageProps,
-  ProgressOverviewSelection,
-} from "@/features/progress/progress.types";
+  filterByTags,
+  listTagChoices,
+} from "@/features/progress/filter-by-tags";
+import { progressOverviewTabSchema } from "@/features/progress/progress-paths";
+import type { ProgressOverviewPageProps } from "@/features/progress/progress.types";
 import { SessionHistoryList } from "@/features/sessions/components/session-history-list";
 import { getNewSessionPath } from "@/features/sessions/session-paths";
 
@@ -29,11 +30,12 @@ import { getNewSessionPath } from "@/features/sessions/session-paths";
  * exercise** (every logged exercise with its trend) and **By session** (the
  * activity heatmap over the sessions), each item leading to its details.
  *
- * Both tabs come with the page. The tab and the exercises' order live in the
- * URL (`?tab=&sort=`) and only rewrite it, as on the Sessions page, so
- * switching asks nothing of the server and Back leaves the page.
+ * The tag filter (E09-T06) between them is for everything below it, whichever
+ * tab is open; the numbers above are of all training. The browser filters the
+ * exercises, the server the volumes and the sessions.
  */
 export default function ProgressOverviewPage({
+  tags,
   trainingOverview,
   exercises,
   sessions,
@@ -42,15 +44,27 @@ export default function ProgressOverviewPage({
   const translate = useTranslations("progress");
   const translateSessions = useTranslations("sessions");
   const locale = useLocale();
-  const { url } = usePage();
-  const selection = parseProgressOverviewSelection(url);
+  const translateExercises = useTranslations("exercises");
+  const { selection, isLoading, select } = useOverviewSelection();
+  const tagFilterRef = useRef<HTMLDivElement>(null);
+  const isFiltered = selection.tags.length > 0;
+  const filteredExercises = useMemo(
+    () => filterByTags(exercises, selection.tags),
+    [exercises, selection.tags],
+  );
+  const tagChoices = listTagChoices({
+    tags,
+    exercises,
+    selected: selection.tags,
+  });
+  const chosenTagLabels = tagChoices
+    .filter(({ slug }) => selection.tags.includes(slug))
+    .map(({ label }) => label);
 
-  const select = (changes: Partial<ProgressOverviewSelection>) => {
-    router.replace({
-      url: getProgressOverviewPath(locale, { ...selection, ...changes }),
-      preserveState: true,
-      preserveScroll: true,
-    });
+  const clearTags = () => {
+    select({ tags: [] });
+    // The pressed button goes away with the filter.
+    tagFilterRef.current?.focus();
   };
 
   const startSessionButton = (
@@ -58,6 +72,11 @@ export default function ProgressOverviewPage({
       <Link href={getNewSessionPath(locale)}>
         {translateSessions("startSession")}
       </Link>
+    </Button>
+  );
+  const clearTagsButton = (
+    <Button variant="secondary" onClick={clearTags}>
+      {translateExercises("libraryClearFilters")}
     </Button>
   );
   const libraryPath = getAppPath(locale, "exercises");
@@ -95,6 +114,26 @@ export default function ProgressOverviewPage({
       {trainingOverview !== null && (
         <TrainingNumbers overview={trainingOverview} />
       )}
+      {tagChoices.length > 0 && (
+        <section
+          aria-label={translate("tagFilter")}
+          className="flex flex-col gap-4"
+        >
+          <TagFilter
+            ref={tagFilterRef}
+            choices={tagChoices}
+            selected={selection.tags}
+            onChange={(nextTags) => select({ tags: nextTags })}
+          />
+          <TagFilterSummary
+            tagLabels={chosenTagLabels}
+            exercises={filteredExercises}
+            volumeThisMonthKg={trainingOverview?.volumeThisMonthKg ?? null}
+            isLoading={isLoading}
+            onClear={clearTags}
+          />
+        </section>
+      )}
       <Tabs
         value={selection.tab}
         onValueChange={(tab) =>
@@ -122,23 +161,49 @@ export default function ProgressOverviewPage({
               {libraryLabel}
             </Link>
           </div>
-          {exercises.length > 0 ? (
-            <ExerciseOverviewList exercises={exercises} sort={selection.sort} />
+          {filteredExercises.length > 0 ? (
+            <ExerciseOverviewList
+              exercises={filteredExercises}
+              sort={selection.sort}
+            />
           ) : (
             <EmptyState
               icon={
                 <ChartLine aria-hidden="true" size={20} strokeWidth={1.5} />
               }
-              message={translate("emptyExercises")}
-              action={startSessionButton}
+              message={translate(
+                isFiltered ? "emptyFilteredExercises" : "emptyExercises",
+              )}
+              action={isFiltered ? clearTagsButton : startSessionButton}
             />
           )}
         </TabsContent>
-        <TabsContent value="sessions" className="flex flex-col gap-6">
+        <TabsContent
+          value="sessions"
+          aria-busy={isLoading}
+          className="flex flex-col gap-6 transition-opacity duration-150 ease-out aria-busy:opacity-50"
+        >
           {trainingOverview !== null && (
-            <ActivityHeatmap calendar={trainingOverview.calendar} />
+            <ActivityHeatmap
+              calendar={trainingOverview.calendar}
+              isFiltered={isFiltered}
+            />
           )}
-          <SessionHistoryList sessions={sessions.data} pageProp="sessions" />
+          {isFiltered && sessions.data.length === 0 ? (
+            <EmptyState
+              icon={<History aria-hidden="true" size={20} strokeWidth={1.5} />}
+              message={translate("emptyFilteredSessions")}
+              action={clearTagsButton}
+            />
+          ) : (
+            <SessionHistoryList
+              // A new list cancels its next page still loading for the old
+              // tags, which Inertia would add to the new ones' sessions.
+              key={`${selection.tags.join()}-${isLoading}`}
+              sessions={sessions.data}
+              pageProp="sessions"
+            />
+          )}
         </TabsContent>
       </Tabs>
     </>

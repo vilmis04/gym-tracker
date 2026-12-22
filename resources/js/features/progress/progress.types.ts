@@ -1,4 +1,7 @@
-import type { ExerciseSummary } from "@/features/exercises/exercises.types";
+import type {
+  ExerciseSummary,
+  TagOption,
+} from "@/features/exercises/exercises.types";
 import type {
   ActiveSession,
   SessionDetails,
@@ -10,6 +13,9 @@ import type {
   PersonalRecordKind,
   SessionMetrics,
 } from "@/lib/metrics/metrics.types";
+import type { TagSlug } from "@/lib/tags/tag-slug";
+
+import type { Ref } from "react";
 
 /**
  * What someone did at an exercise in one session (actions.ExerciseAttempt
@@ -222,6 +228,8 @@ export interface TrainingOverview {
   /** Weeks in a row with a session. */
   weeklyStreak: number;
   recordsThisMonth: number;
+  /** Of the exercises the tag filter leaves. */
+  volumeThisMonthKg: string;
   calendar: ActivityCalendar;
 }
 
@@ -236,7 +244,10 @@ export interface ActivityCalendar {
 
 export interface ActivityDay {
   date: string;
+  /** Of the exercises the tag filter leaves. */
   volumeKg: string;
+  /** Has such an exercise; always without a filter. */
+  isMatch: boolean;
   /** At least one. */
   sessions: readonly ActivitySession[];
 }
@@ -246,8 +257,11 @@ export interface ActivitySession extends ActiveSession {
   startedAt: string | null;
 }
 
-/** How much a day's volume is: 0 = no session, 4 = the most. */
-export type ActivityLevel = 0 | 1 | 2 | 3 | 4;
+/**
+ * How much a day's volume is: 0 = no session, 4 = the most; `unmatched` = a
+ * session, but nothing the tag filter leaves.
+ */
+export type ActivityLevel = 0 | 1 | 2 | 3 | 4 | "unmatched";
 
 /** A square of the heatmap. */
 export interface HeatmapDay {
@@ -272,17 +286,21 @@ export interface TrainingNumbersProps {
 
 export interface ActivityHeatmapProps {
   calendar: ActivityCalendar;
+  /** The volumes are only of the exercises a tag filter leaves. */
+  isFiltered?: boolean;
 }
 
 export interface HeatmapWeeksProps {
   weeks: readonly HeatmapWeek[];
   /** The training day the Tab key stops at. */
   tabStop: string | undefined;
+  isFiltered: boolean;
 }
 
 export interface HeatmapDayMarkProps {
   day: HeatmapDay;
   isTabStop: boolean;
+  isFiltered: boolean;
 }
 
 /** The square the tooltip describes. */
@@ -310,15 +328,50 @@ export type ExerciseSort = "last_done" | "most_improved" | "name";
 export interface ProgressOverviewSelection {
   tab: ProgressOverviewTab;
   sort: ExerciseSort;
+  /** An exercise needs any of them; none = every exercise. */
+  tags: readonly TagSlug[];
 }
 
 export interface ProgressOverviewPageProps {
+  /** Every tag, for its label. */
+  tags: readonly TagOption[];
   /** `null` while no session counts. */
   trainingOverview: TrainingOverview | null;
   /** Every exercise the reader has logged, the last done first. */
   exercises: readonly ExerciseOverview[];
-  /** The sessions the overview counts, newest first, 20 per page. */
+  /** The sessions the overview counts and the tags leave, newest first, 20 per page. */
   sessions: SessionHistoryPage;
+}
+
+/** A tag the overview's filter offers. */
+export interface TagChoice {
+  slug: TagSlug;
+  label: string;
+}
+
+export interface ListTagChoicesInput {
+  tags: readonly TagOption[];
+  exercises: readonly ExerciseOverview[];
+  selected: readonly TagSlug[];
+}
+
+export interface TagFilterProps {
+  choices: readonly TagChoice[];
+  selected: readonly TagSlug[];
+  onChange: (tags: readonly TagSlug[]) => void;
+  ref: Ref<HTMLDivElement>;
+}
+
+export interface TagFilterSummaryProps {
+  /** Of the chosen tags; empty without a filter. */
+  tagLabels: readonly string[];
+  /** Those the filter leaves. */
+  exercises: readonly ExerciseOverview[];
+  /** `null` while no session counts. */
+  volumeThisMonthKg: string | null;
+  /** The volume is still of the tags chosen before. */
+  isLoading: boolean;
+  onClear: () => void;
 }
 
 export interface ExerciseSortMenuProps {
