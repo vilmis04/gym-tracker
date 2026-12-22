@@ -143,7 +143,8 @@ export const exerciseViewTagSchema = z.extend(exerciseTagLabelSchema, {
  * One exercise for its details and the edit form (actions.ExerciseView in
  * Go): the saved `name` and `description` and the reader's translations,
  * whether the reader created it (`isOwn`, so may edit it) and who did
- * (`creatorName`, `null` for the seeded catalog).
+ * (`creatorName`, `null` for the seeded catalog, `isSeeded`, and once the
+ * creator deleted their account).
  */
 export const exerciseViewSchema = z.extend(exerciseSummarySchema, {
   description: z.nullable(z.string()),
@@ -151,6 +152,7 @@ export const exerciseViewSchema = z.extend(exerciseSummarySchema, {
   tags: z.array(exerciseViewTagSchema),
   isOwn: z.boolean(),
   creatorName: z.nullable(z.string()),
+  isSeeded: z.boolean(),
 });
 
 /** A tag "+ Tag" offers (actions.TagOption in Go). */

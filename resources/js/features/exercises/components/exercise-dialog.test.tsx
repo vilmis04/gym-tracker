@@ -42,6 +42,7 @@ const SLED_PUSH: ExerciseView = {
   tags: [{ slug: "legs", label: "Legs", source: TagSource.MANUAL }],
   isOwn: true,
   creatorName: "Rūta",
+  isSeeded: false,
 };
 
 const SEEDED_BENCH_PRESS: ExerciseView = {
@@ -55,6 +56,7 @@ const SEEDED_BENCH_PRESS: ExerciseView = {
   tags: [{ slug: "chest", label: "Krūtinė", source: TagSource.MANUAL }],
   isOwn: false,
   creatorName: null,
+  isSeeded: true,
 };
 
 describe("ExerciseDialog", () => {

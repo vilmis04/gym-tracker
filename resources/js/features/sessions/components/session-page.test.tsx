@@ -77,6 +77,7 @@ const SESSION: SessionPageProps["session"] = {
   completedAt: null,
   status: "planned",
   location: null,
+  deletedParticipantCount: 0,
   participants: [OWNER, INVITEE],
 };
 

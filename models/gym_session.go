@@ -41,8 +41,10 @@ const (
 // started_at and completed_at when the status changes, and adds the owner as
 // an accepted participant when the session is created.
 type GymSession struct {
-	ID          uuid.UUID     `json:"id"`
-	OwnerID     int64         `json:"ownerId"`
+	ID uuid.UUID `json:"id"`
+	// OwnerID is nil once its owner's account was deleted and only people
+	// who had left the session logged in it (E10-T05): nobody opens it.
+	OwnerID     *int64        `json:"ownerId"`
 	Title       *string       `json:"title"`
 	ScheduledAt time.Time     `json:"scheduledAt"`
 	StartedAt   *time.Time    `json:"startedAt"`
@@ -51,10 +53,13 @@ type GymSession struct {
 	Location    *string       `json:"location"`
 	CreatedAt   time.Time     `json:"createdAt"`
 	UpdatedAt   time.Time     `json:"updatedAt"`
+	// DeletedParticipantCount is how many of its accepted participants
+	// deleted their account after it started ("Deleted user").
+	DeletedParticipantCount int `json:"deletedParticipantCount" db:",default"`
 }
 
 func (s GymSession) IsOwnedBy(userID int64) bool {
-	return s.OwnerID == userID
+	return s.OwnerID != nil && *s.OwnerID == userID
 }
 
 // IsOpen is whether people can still join: the session hasn't ended.

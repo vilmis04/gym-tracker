@@ -60,7 +60,7 @@ func planSession(t *testing.T, client *laraveltest.Client, owner models.User, sc
 func invite(t *testing.T, client *laraveltest.Client, session models.GymSession, invitee models.User) {
 	t.Helper()
 
-	if err := actions.InviteToSession(client.Context(), session.OwnerID, session.ID, invitee.ID); err != nil {
+	if err := actions.InviteToSession(client.Context(), *session.OwnerID, session.ID, invitee.ID); err != nil {
 		t.Fatal(err)
 	}
 }

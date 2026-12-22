@@ -181,13 +181,30 @@
 **Out of scope:** Data import.
 
 **Acceptance criteria**
-- [ ] Export contains all of the user's sessions, sets and notes, and opens as valid JSON.
-- [ ] After deletion, no row in any table references the user id (automated test).
-- [ ] Buddies still see their own sets in shared sessions; the deleted user appears as "Deleted user".
-- [ ] Deletion completes within 1 minute.
-- [ ] Privacy policy is linked from the landing page and Settings in both languages.
+- [x] Export contains all of the user's sessions, sets and notes, and opens as valid JSON. (`account_export_test.go` compares the counts with the database; `account.e2e.ts` downloads and parses the file.)
+- [x] After deletion, no row in any table references the user id (automated test). (`TestNoRowMentionsADeletedUser` searches every table, and fails when a new column that references users isn't covered.)
+- [x] Buddies still see their own sets in shared sessions; the deleted user appears as "Deleted user". (`TestOthersKeepTheirHistoryAndSeeADeletedUser` for active, completed and locked sessions; `account.e2e.ts` on the buddy's open page, phone and desktop.)
+- [x] Deletion completes within 1 minute. (0.25 s for 721 sessions among 180 000 sets, `TestDeletingTheBusiestAccountIsQuick`; it is done when the request answers. Measured locally, not on the server.)
+- [x] Privacy policy is linked from the landing page and Settings in both languages. (`settings-cards.test.tsx`; seen in the browser in both languages, light and dark.)
 
 **Depends on:** E04-T03, E08-T01
+
+**Done (E10-T05):**
+- **Built as.** `actions/account_deletion.go`, `account_export.go` and `retention.go`; `POST /actions/account/delete`, `GET /actions/account/export` and the page `/{locale}/privacy`; migration `2026_12_18_000005_allow_account_deletion`. The rules, the retention table and what the maintainer must do are in [privacy.md](../privacy.md).
+- **Decisions.**
+  - **Everything happens in one transaction in the request**, so there is no half-deleted account and nothing to retry later.
+  - **The new owner is the accepted participant who joined first**, also in cancelled and locked sessions: the edit lock protects results, not ownership.
+  - **A session only former participants logged in stays without an owner**, so their history doesn't change.
+  - **"Deleted user" is a count**, not a row: no pseudonym is left that could be linked between sessions. Planned sessions don't show it, since nobody has trained in them.
+  - **The typed word is the only confirmation**: Google sign-in has no password to ask for again. Either language's word is accepted, in upper or lower case.
+  - **Retention:** sign-in sessions until 2 hours without use, failed jobs for 7 days, checked every hour.
+  - **The operator's name, address and hosting come from the environment**, because the repository is public.
+- **Deviations:** the task was written for Clerk and Supabase. There is no Clerk user or `user.deleted` webhook: the app deletes its own data directly, and the Google account isn't touched. The policy is also linked from the sign-in page.
+- **Not verified:** the policy's text by a lawyer or the maintainer, the download on a real iPhone, and the hourly task on the real server.
+
+**Hand-offs from E10-T05:**
+- **T06 (PWA):** the service worker must not cache `/actions/…` or pages, which hold personal data; try the export in the installed app on iOS, where downloads open a preview.
+- **T07 (launch):** set the `PRIVACY_…` variables, review the policy, put its address in Google's consent screen and decide how long backups are kept ([the list](../privacy.md#to-do-by-the-maintainer)).
 
 ### E10-T06 · Installable PWA shell — `S`
 **Why:** Opening the app from the home screen like a native app makes it faster to use in the gym.

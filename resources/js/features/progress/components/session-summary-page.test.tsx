@@ -27,6 +27,7 @@ const SESSION: SessionDetails = {
   completedAt: "2026-12-15T13:05:00Z",
   status: "completed",
   location: null,
+  deletedParticipantCount: 0,
   participants: [
     {
       user: { id: "1", displayName: "Jonas", avatarUrl: null },

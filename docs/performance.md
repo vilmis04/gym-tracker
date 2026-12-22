@@ -14,6 +14,8 @@ The session page is budgeted at **200 kB of first-load JavaScript** (gzipped): t
 | Landing | 252.9 kB | 158.4 kB |
 | Exercise progress (Recharts, only here) | 418.1 kB | 320.0 kB |
 
+Since E10-T05 every page is about 2.5 kB larger (session page: 192.0 kB): the privacy policy's text is part of the messages.
+
 What moved out of the first load, and when it arrives:
 
 | Part | Loads |

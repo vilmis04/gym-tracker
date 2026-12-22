@@ -103,14 +103,16 @@ describe("settings page sections", () => {
     expect(screen.getByRole("radio", { name: "Lietuvių" })).toBeChecked();
   });
 
-  it("shows export and deletion as coming soon, not usable yet", () => {
-    renderSettings();
+  it.each([
+    { locale: "en", name: "Privacy policy" },
+    { locale: "lt", name: "Privatumo politika" },
+  ] as const)("links to the privacy policy in $locale", ({ locale, name }) => {
+    renderSettings(locale);
 
-    expect(screen.getByText(/^Coming soon:/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Export data" })).toBeDisabled();
-    expect(
-      screen.getByRole("button", { name: "Delete account" }),
-    ).toBeDisabled();
+    expect(screen.getByRole("link", { name })).toHaveAttribute(
+      "href",
+      `/${locale}/privacy`,
+    );
   });
 
   it("signs out (the server then opens the landing page)", async () => {

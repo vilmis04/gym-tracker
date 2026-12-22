@@ -15,6 +15,7 @@ const SESSION: SessionDetails = {
   completedAt: null,
   status: "planned",
   location: "Home gym",
+  deletedParticipantCount: 0,
   participants: [
     {
       user: { id: "1", displayName: "Rūta", avatarUrl: null },
@@ -70,6 +71,22 @@ describe("SessionPage", () => {
       expect(screen.getByText("Home gym")).toBeInTheDocument();
     },
   );
+
+  it("keeps a row for each participant who deleted their account", () => {
+    renderWithIntl(
+      <SessionPage
+        session={{ ...SESSION, deletedParticipantCount: 2 }}
+        isOwner={false}
+        inviteStatus="invited"
+        canReopen={false}
+        isLocked={false}
+        loggedExercises={[]}
+      />,
+      { locale: "lt" },
+    );
+
+    expect(screen.getAllByText("Ištrintas naudotojas")).toHaveLength(2);
+  });
 
   it("shows the session's own title", () => {
     renderWithIntl(

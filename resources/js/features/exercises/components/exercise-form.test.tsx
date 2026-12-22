@@ -90,6 +90,7 @@ const OWN_EXERCISE: ExerciseView = {
   ],
   isOwn: true,
   creatorName: "Rūta",
+  isSeeded: false,
 };
 
 // The duplicate check waits this long after the last change.

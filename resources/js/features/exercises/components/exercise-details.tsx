@@ -22,6 +22,7 @@ export function ExerciseDetails({
   onRenameMachine,
 }: ExerciseDetailsProps) {
   const translate = useTranslations("exercises");
+  const translateCommon = useTranslations("common");
 
   return (
     <div className="flex flex-col gap-6">
@@ -78,9 +79,11 @@ export function ExerciseDetails({
         )}
       </dl>
       <p className="text-sm text-muted-foreground">
-        {exercise.creatorName === null
+        {exercise.isSeeded
           ? translate("detailsAddedByApp")
-          : translate("detailsAddedBy", { name: exercise.creatorName })}
+          : translate("detailsAddedBy", {
+              name: exercise.creatorName ?? translateCommon("deletedUser"),
+            })}
       </p>
       {onEdit && (
         <Button

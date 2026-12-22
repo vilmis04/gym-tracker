@@ -67,6 +67,8 @@ export interface SessionDetails extends TitledSession {
   completedAt: string | null;
   /** Every participant row, the owner first. */
   participants: readonly SessionParticipant[];
+  /** Participants who deleted their account after it started. */
+  deletedParticipantCount: number;
 }
 
 export interface SessionNewPageProps {
@@ -194,6 +196,8 @@ export interface SessionListItem extends TitledSession {
   completedAt: string | null;
   /** The other accepted participants, the owner first. */
   companionNames: readonly string[];
+  /** How many others who trained in it have deleted their account. */
+  deletedCompanionCount: number;
   /** How many others haven't answered their invitation yet. */
   invitedCount: number;
   /** Who invited the user, on the Invitations tab only. */

@@ -66,6 +66,7 @@ const LISTED: SessionListItem = {
   ...MONDAY,
   completedAt: "2026-12-14T17:00:00Z",
   companionNames: [],
+  deletedCompanionCount: 0,
   invitedCount: 0,
   invitedBy: null,
   results: { exerciseCount: 5, recordCount: 2 },

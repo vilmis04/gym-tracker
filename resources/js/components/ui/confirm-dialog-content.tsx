@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { type FormEvent, useRef } from "react";
 import { useTranslations } from "use-intl";
 
 import { Button } from "./button";
@@ -21,6 +21,7 @@ export function ConfirmDialogContent({
   title,
   description,
   children,
+  canConfirm,
   confirmLabel,
   cancelLabel,
   confirmVariant = "destructive",
@@ -39,7 +40,9 @@ export function ConfirmDialogContent({
         : null;
   };
 
-  const confirm = () => {
+  const confirm = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (canConfirm?.() === false) return;
     isConfirmedRef.current = true;
     onOpenChange(false);
   };
@@ -65,17 +68,19 @@ export function ConfirmDialogContent({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        {children}
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button variant="secondary">
-              {cancelLabel ?? translate("cancel")}
+        <form onSubmit={confirm} className="contents">
+          {children}
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="secondary">
+                {cancelLabel ?? translate("cancel")}
+              </Button>
+            </DialogClose>
+            <Button type="submit" variant={confirmVariant}>
+              {confirmLabel}
             </Button>
-          </DialogClose>
-          <Button variant={confirmVariant} onClick={confirm}>
-            {confirmLabel}
-          </Button>
-        </DialogFooter>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

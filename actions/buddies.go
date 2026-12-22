@@ -55,7 +55,12 @@ func SendBuddyRequest(ctx context.Context, userID, targetID int64) (SendOutcome,
 		existing, err := pairQuery(userID, targetID).LockForUpdate().First(ctx)
 		if db.IsNotFound(err) {
 			connection := models.BuddyConnection{RequesterID: userID, AddresseeID: targetID, Status: models.BuddyPending}
-			if err := model.Create(ctx, &connection); err != nil {
+			err := model.Create(ctx, &connection)
+			if db.FailureOf(err) == db.ForeignKeyViolation {
+				// The target's account was deleted since the check above.
+				return SendOutcome{}, ErrUserNotFound
+			}
+			if err != nil {
 				return SendOutcome{}, err
 			}
 

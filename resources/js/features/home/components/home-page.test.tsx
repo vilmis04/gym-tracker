@@ -19,6 +19,7 @@ const ACTIVE: SessionListItem = {
   startedAt: "2026-12-22T12:00:00Z",
   completedAt: null,
   companionNames: ["Jonas", "Ona"],
+  deletedCompanionCount: 0,
   invitedCount: 0,
   invitedBy: null,
   results: null,
@@ -33,6 +34,7 @@ const UP_NEXT: SessionListItem = {
   scheduledAt: "2026-12-24T07:30:00Z",
   startedAt: null,
   companionNames: ["Rūta"],
+  deletedCompanionCount: 0,
 };
 
 const renderHome = ({

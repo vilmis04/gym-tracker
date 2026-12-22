@@ -49,10 +49,13 @@ export function useSessionRowText(): (
           translate("invitedYou", { name: session.invitedBy.displayName }),
         ];
       }
-      const { companionNames, invitedCount } = session;
+      const { companionNames, deletedCompanionCount, invitedCount } = session;
       const hasPendingInvites = tab === "upcoming" && invitedCount > 0;
       const people: string[] = [];
-      const companionsText = getCompanionsText(companionNames);
+      const companionsText = getCompanionsText(
+        companionNames,
+        deletedCompanionCount,
+      );
       if (companionsText !== null) {
         people.push(companionsText);
       } else if (!hasPendingInvites) {

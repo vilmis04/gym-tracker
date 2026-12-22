@@ -45,6 +45,8 @@ One row per person, created at their first Google sign-in (`handlers/sociallogin
 
 Search: GIN trigram index `users_name_search_index` on `lower(f_unaccent(name))` (extensions `pg_trgm`, `unaccent`; `f_unaccent()` pins the dictionary so it can be indexed).
 
+Deleting an account (E10-T05, `actions/account_deletion.go`): what goes and what stays is in [privacy.md](privacy.md#deleting-an-account). A new column that references users must be covered in `TestNoRowMentionsADeletedUser`.
+
 Framework tables: `sessions`, `cache`, `cache_locks`, `jobs`, `failed_jobs` (database drivers for sessions, cache and the queue).
 
 ### `buddy_connections`
@@ -85,7 +87,7 @@ Machines, exercises and tags, shared by every user (migration `2026_12_16_000000
 | id | uuid PK | v7 for user rows; fixed (v5 from the seed key) for seeded rows |
 | name | text not null | canonical: trimmed, single spaces |
 | name_normalized | text generated | **unique** (`machines_name_normalized_unique`) |
-| created_by | bigint FK → users, nullable, `on delete set null` | `null` = seeded; indexed |
+| created_by | bigint FK → users, nullable, `on delete set null` | `null` = seeded, or the creator deleted their account; indexed |
 | created_at, updated_at | timestamp | |
 
 #### `machine_translations`
@@ -106,7 +108,7 @@ Machines, exercises and tags, shared by every user (migration `2026_12_16_000000
 | description_normalized | text generated | `lower(f_unaccent(btrim(description)))`, stored, trigram-indexed (`exercises_description_search_index`) for search's description match (E06-T02) |
 | machine_id | uuid FK → machines, nullable, `on delete restrict` | a machine that exercises use can't be deleted; indexed |
 | popular_rank | smallint, nullable | 1, 2, … for the seeded exercises suggested to users who logged none yet (catalog.json `popular`, written by the catalog seeder); `null` for every other row, users' included. Partial index `exercises_popular_rank_index` (E06-T03, migration `2026_12_16_000002_add_exercise_popular_rank`) |
-| created_by | bigint FK → users, nullable, `on delete set null` | `null` = seeded; indexed |
+| created_by | bigint FK → users, nullable, `on delete set null` | `null` = seeded, or the creator deleted their account; indexed |
 | created_at, updated_at | timestamp | |
 
 #### `exercise_translations`
@@ -163,12 +165,13 @@ Built in E07-T01 (migration `2026_12_18_000000_create_gym_sessions_tables`). Tim
 | Column | Type | Notes |
 |---|---|---|
 | id | uuid PK | |
-| owner_id | bigint FK → users, `on delete cascade` | can't change (trigger) |
+| owner_id | bigint FK → users, nullable, `on delete restrict` | can't change (trigger), but when the owner deletes their account (migration `2026_12_18_000005_allow_account_deletion`): `app.deleting_user_id` names them in that transaction; `null` = nobody's, kept for the history of someone who left it |
 | title | text, nullable | trimmed, never blank; `null` = the UI shows the generated default ("Tuesday session") |
 | scheduled_at | timestamp not null | |
 | started_at, completed_at | timestamp, nullable | set by the status trigger, never by the app |
 | status | `planned` \| `active` \| `completed` \| `cancelled`, default `planned` | a new session is `planned` or `active` |
 | location | text, nullable | trimmed, never blank |
+| deleted_participant_count | int not null default 0 | participants who deleted their account after it started, shown as "Deleted user" |
 | created_at / updated_at | timestamp | |
 
 - Check `gym_sessions_timestamps_match_status`: planned → no `started_at` / `completed_at`; active → `started_at` only; completed → both; cancelled → no `completed_at`.
@@ -188,7 +191,7 @@ Built in E07-T01 (migration `2026_12_18_000000_create_gym_sessions_tables`). Tim
 | created_at / updated_at | timestamp | |
 
 - Trigger `session_participants_check_new`: only the session's owner has the `owner` role; everyone else starts `invited`.
-- Trigger `session_participants_check_change`: `invited → accepted | declined | removed`, `accepted → left | removed`, `declined | left | removed → invited` (invite again); session, user and role never change; the owner's row stays `accepted`. Errors: SQLSTATE `GS003`.
+- Trigger `session_participants_check_change`: `invited → accepted | declined | removed`, `accepted → left | removed`, `declined | left | removed → invited` (invite again); session, user and role never change (the role does when the owner deletes their account); the owner's row stays `accepted`. Errors: SQLSTATE `GS003`.
 - Lists (E07-T03, `actions/session_lists.go`) start from the reader's rows by `(user_id, invite_status)`: Upcoming and History read `accepted` rows, Invitations and its count `invited` rows of `planned` / `active` sessions (`pendingInvitationSQL`, shared by the list and the count). History pages by keyset on `(coalesce(started_at, scheduled_at), id)` descending; its query (`actions.SessionHistorySQL`) picks the page first, then counts the reader's exercises and records in those sessions (E09-T02), reading only the history of the exercises on the page. `ListTrainingSessions` (E09-T05) is the same page of the sessions that count as training. Home's agenda (`ListAgenda`) reads `accepted` and `invited` rows of `planned` sessions in a time window.
 - Nothing references `buddy_connections`: being buddies is checked only when inviting (`actions.InviteToSession`), so removing a buddy leaves shared sessions alone.
 
@@ -244,7 +247,7 @@ Each table and operation with the tests that prove it: [security-review.md](secu
 
 | Table | Read | Write |
 |---|---|---|
-| users | self; buddies and users with a pending request either way; co-participants of a session the user sees (name and photo in `FindSession`); search results and invite links show only name and photo | self: `locale`, `theme`, `invite_code` |
+| users | self; buddies and users with a pending request either way; co-participants of a session the user sees (name and photo in `FindSession`); search results and invite links show only name and photo | self: `locale`, `theme`, `invite_code`; delete the account |
 | buddy_connections | where self is requester or addressee | see [rules](#buddy_connections) |
 | machines, exercises, tags, exercise_tags, translations | any signed-in user | create; change own entries only (tags and translations: seed only) |
 | gym_sessions | session members + invited users | owner creates, edits details (not once cancelled or locked), cancels; any member starts, completes, reopens (inside the edit window) |

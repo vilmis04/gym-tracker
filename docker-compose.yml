@@ -53,6 +53,10 @@ x-app: &app
     REVERB_CLIENT_SCHEME: https
     SENTRY_DSN: ${SENTRY_DSN:-}
     SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-production}
+    # Shown on the privacy policy; set all three before opening to the public.
+    PRIVACY_CONTROLLER_NAME: ${PRIVACY_CONTROLLER_NAME:-}
+    PRIVACY_CONTACT_EMAIL: ${PRIVACY_CONTACT_EMAIL:-}
+    PRIVACY_HOSTING: ${PRIVACY_HOSTING:-}
     # Turn on briefly to check error tracking after a deploy.
     ENABLE_TEST_ERROR_PAGE: ${ENABLE_TEST_ERROR_PAGE:-false}
 

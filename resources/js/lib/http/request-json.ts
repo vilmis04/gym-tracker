@@ -5,6 +5,7 @@ import { getSocketId } from "@/lib/realtime/echo";
 import { fail, type Result } from "@/lib/result";
 import { reportError, reportMessage } from "@/lib/sentry/error-reporting";
 
+import { getErrorCodeOfStatus } from "./error-code-of-status";
 import { readCookie } from "./read-cookie";
 
 import type { JsonRequest } from "./http.types";
@@ -51,7 +52,7 @@ export async function requestJson<Schema extends z.ZodMiniType>({
 
   const parsedBody = resultSchema.safeParse(await readJson(response));
   if (!parsedBody.success) {
-    const code = STATUS_CODES[response.status] ?? ErrorCode.UNKNOWN;
+    const code = getErrorCodeOfStatus(response.status);
     if (code === ErrorCode.UNKNOWN) {
       // Without the query, which holds what the user searched for.
       const [path] = url.split("?");
@@ -74,19 +75,6 @@ const resultSchema = z.discriminatedUnion("ok", [
   z.object({ ok: z.literal(true), data: z.unknown() }),
   z.object({ ok: z.literal(false), error: z.enum(ErrorCode) }),
 ]);
-
-// What a response that isn't a result means; 419 is an expired CSRF token
-// (the page was open too long), which signing in again fixes.
-const STATUS_CODES: Partial<Record<number, ErrorCode>> = {
-  401: ErrorCode.UNAUTHORIZED,
-  403: ErrorCode.FORBIDDEN,
-  404: ErrorCode.NOT_FOUND,
-  409: ErrorCode.CONFLICT,
-  419: ErrorCode.UNAUTHORIZED,
-  422: ErrorCode.VALIDATION,
-  423: ErrorCode.LOCKED,
-  429: ErrorCode.TOO_MANY_REQUESTS,
-};
 
 const buildHeaders = (hasBody: boolean): HeadersInit => {
   const headers: Record<string, string> = {

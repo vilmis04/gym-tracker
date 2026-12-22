@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"strings"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -25,6 +26,21 @@ type Services struct {
 	// Broadcasting is how browsers reach Reverb, which may differ from the
 	// address the server publishes to (an internal host in Docker)...
 	Broadcasting BroadcastingClient
+	// SessionLifetime is how long an unused sign-in session lasts.
+	SessionLifetime time.Duration
+	// Privacy is what the privacy policy says about who runs this instance.
+	Privacy PrivacyContact
+}
+
+// PrivacyContact comes from the environment, as it differs per deployment and
+// is personal data itself. The policy has a neutral sentence for whatever is
+// empty.
+type PrivacyContact struct {
+	// ControllerName is the person or company responsible for the data.
+	ControllerName string `json:"controllerName"`
+	ContactEmail   string `json:"contactEmail"`
+	// Hosting is where the data is, e.g. "Example Hosting GmbH, Germany".
+	Hosting string `json:"hosting"`
 }
 
 type SentryClient struct {
@@ -64,6 +80,12 @@ func New(env *config.Env, app *laravel.App) Services {
 			Port:    env.Int("REVERB_CLIENT_PORT", env.Int("REVERB_PORT", 8080)),
 			Scheme:  env.String("REVERB_CLIENT_SCHEME", env.String("REVERB_SCHEME", "http")),
 			Path:    env.String("REVERB_CLIENT_PATH", ""),
+		},
+		SessionLifetime: app.Config().Session.Lifetime,
+		Privacy: PrivacyContact{
+			ControllerName: env.String("PRIVACY_CONTROLLER_NAME", ""),
+			ContactEmail:   env.String("PRIVACY_CONTACT_EMAIL", ""),
+			Hosting:        env.String("PRIVACY_HOSTING", ""),
 		},
 	}
 }

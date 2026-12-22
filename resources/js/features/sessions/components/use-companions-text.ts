@@ -4,13 +4,16 @@ import { useLocale, useTranslations } from "use-intl";
 /**
  * Who someone trains with, in the active language: "with Jonas and Ona" /
  * "kartu: Jonas ir Ona"; more than 3 names are shortened to "with Jonas,
- * Ona, and 2 more". `null` without companions (the caller says "solo" or
- * nothing).
+ * Ona, and 2 more". Each companion who deleted their account since is a
+ * "Deleted user" after the others. `null` without companions (the caller
+ * says "solo" or nothing).
  */
 export function useCompanionsText(): (
   names: readonly string[],
+  deletedCount: number,
 ) => string | null {
   const translate = useTranslations("sessions");
+  const translateCommon = useTranslations("common");
   const locale = useLocale();
 
   return useMemo(() => {
@@ -25,13 +28,18 @@ export function useCompanionsText(): (
       ];
     };
 
-    return (names) =>
-      names.length === 0
+    return (names, deletedCount) => {
+      const companions = [
+        ...names,
+        ...Array<string>(deletedCount).fill(translateCommon("deletedUser")),
+      ];
+      return companions.length === 0
         ? null
         : translate("withCompanions", {
-            names: listFormat.format(shortenNames(names)),
+            names: listFormat.format(shortenNames(companions)),
           });
-  }, [translate, locale]);
+    };
+  }, [translate, translateCommon, locale]);
 }
 
 // "with Jonas, Ona and 3 more": two names and the rest counted.

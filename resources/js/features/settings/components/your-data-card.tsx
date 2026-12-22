@@ -1,7 +1,6 @@
-import { Download, Trash2 } from "lucide-react";
 import { useTranslations } from "use-intl";
 
-import { Button } from "@/components/ui/button";
+import { PrivacyPolicyLink } from "@/components/common/privacy/privacy-policy-link";
 import {
   Card,
   CardDescription,
@@ -10,10 +9,12 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
+import { DeleteAccountButton } from "./delete-account-button";
+import { ExportDataButton } from "./export-data-button";
+
 /**
- * Placeholder for data export and account deletion (E10-T05): the buttons
- * are shown, disabled, under a "Coming soon" note, so the page says honestly
- * that these don't exist yet.
+ * The settings page's Your data section (E10-T05): download everything,
+ * delete the account, and the privacy policy that says what both cover.
  */
 export function YourDataCard() {
   const translate = useTranslations("settings");
@@ -22,17 +23,12 @@ export function YourDataCard() {
     <Card>
       <CardHeader>
         <CardTitle as="h2">{translate("dataTitle")}</CardTitle>
-        <CardDescription>{translate("dataComingSoon")}</CardDescription>
+        <CardDescription>{translate("dataDescription")}</CardDescription>
       </CardHeader>
+      <PrivacyPolicyLink className="self-start" />
       <CardFooter>
-        <Button variant="secondary" disabled>
-          <Download aria-hidden="true" size={20} strokeWidth={1.5} />
-          {translate("exportData")}
-        </Button>
-        <Button variant="destructive" disabled>
-          <Trash2 aria-hidden="true" size={20} strokeWidth={1.5} />
-          {translate("deleteAccount")}
-        </Button>
+        <ExportDataButton />
+        <DeleteAccountButton />
       </CardFooter>
     </Card>
   );

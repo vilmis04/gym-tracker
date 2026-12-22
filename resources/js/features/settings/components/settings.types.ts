@@ -5,3 +5,6 @@ export interface AccountCardProps {
   /** The Google photo; `null` shows the initials. */
   avatarUrl: string | null;
 }
+
+export type AccountFailureKey =
+  "settings.exportFailed" | "settings.deleteAccountFailed";

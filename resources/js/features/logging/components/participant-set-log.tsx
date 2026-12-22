@@ -1,6 +1,7 @@
 import { useMemo, useRef } from "react";
 import { useTranslations } from "use-intl";
 
+import { useDeletedUser } from "@/lib/profiles/use-deleted-user";
 import { focusNeighborItem } from "@/lib/utils/focus-neighbor-item";
 
 import { getNextSetDefaults } from "../next-set-defaults";
@@ -14,7 +15,8 @@ import type { LastAttemptSet, ParticipantSetLogProps } from "../logging.types";
  * One participant's sets of an exercise and, for editors, the **Add set**
  * row under them (E08-T04): the card's selected participant on phones, a
  * column on desktop. A set someone else typed for them shows that
- * person's avatar (E08-T07). Their note (E08-T06) sits between the two. The Add set row starts at `getNextSetDefaults`: the
+ * person's avatar (E08-T07), "Deleted user" once their account is gone
+ * (E10-T05). Their note (E08-T06) sits between the two. The Add set row starts at `getNextSetDefaults`: the
  * last attempt's set N, else this session's previous set (E08-T05).
  *
  * Focus stays here when what had it goes away (E10-T02): a deleted set's
@@ -33,6 +35,7 @@ export function ParticipantSetLog({
   layout,
 }: ParticipantSetLogProps) {
   const translate = useTranslations("logging");
+  const deletedUser = useDeletedUser();
   const containerRef = useRef<HTMLDivElement>(null);
   const setListRef = useRef<HTMLOListElement>(null);
   const participantsById = useMemo(
@@ -44,6 +47,11 @@ export function ParticipantSetLog({
       ? lastAttempt.lastAttempt.sets
       : NO_SETS;
 
+  const getRecorder = (recordedBy: string | null) => {
+    if (recordedBy === participant.id) return null;
+    if (recordedBy === null) return deletedUser;
+    return participantsById.get(recordedBy) ?? null;
+  };
   const getAddSetButton = () =>
     containerRef.current?.querySelector<HTMLElement>(
       ":scope > form [type=submit]",
@@ -67,11 +75,7 @@ export function ParticipantSetLog({
             <SetRow
               key={set.id}
               set={set}
-              recorder={
-                set.recordedBy === participant.id || set.recordedBy === null
-                  ? null
-                  : (participantsById.get(set.recordedBy) ?? null)
-              }
+              recorder={getRecorder(set.recordedBy)}
               canEdit={canEdit}
               layout={layout}
               onUpdate={(values) => setLog.updateSet(set.id, values)}

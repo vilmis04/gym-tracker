@@ -38,7 +38,7 @@ func describeSessionChanges(t *testing.T, broadcasts *broadcasttest.Fake, sessio
 		if changed.SessionID != session.ID.String() {
 			t.Errorf("a change of session %s, want %s", changed.SessionID, session.ID)
 		}
-		description := string(changed.Change) + " by " + names[changed.ActorID]
+		description := string(changed.Change) + " by " + describeActor(changed.ActorID, names)
 		if changed.ParticipantID != nil {
 			description += " for " + names[*changed.ParticipantID]
 		}
@@ -49,6 +49,14 @@ func describeSessionChanges(t *testing.T, broadcasts *broadcasttest.Fake, sessio
 	}
 
 	return described
+}
+
+func describeActor(actorID *string, names map[string]string) string {
+	if actorID == nil {
+		return "nobody"
+	}
+
+	return names[*actorID]
 }
 
 func userNames(users ...models.User) map[string]string {

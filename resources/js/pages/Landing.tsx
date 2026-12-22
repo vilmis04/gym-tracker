@@ -2,6 +2,7 @@ import { Dumbbell } from "lucide-react";
 import { useTranslations } from "use-intl";
 
 import { LanguageSwitcher } from "@/components/common/language/language-switcher";
+import { PrivacyPolicyLink } from "@/components/common/privacy/privacy-policy-link";
 import { ThemeToggle } from "@/components/common/theme/theme-toggle";
 import { BenefitList } from "@/features/landing/components/benefit-list";
 import { ContinueWithGoogle } from "@/features/landing/components/continue-with-google";
@@ -54,6 +55,7 @@ export default function LandingPage() {
           </h2>
           <LanguageSwitcher />
           <ThemeToggle />
+          <PrivacyPolicyLink className="my-0" />
         </section>
       </div>
     </main>

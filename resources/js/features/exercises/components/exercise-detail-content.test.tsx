@@ -56,6 +56,7 @@ const BELT_SQUAT: ExerciseView = {
   tags: [{ slug: "legs", label: "Legs", source: TagSource.AUTO }],
   isOwn: true,
   creatorName: "Rūta",
+  isSeeded: false,
 };
 
 const SEEDED_SQUAT: ExerciseView = {
@@ -69,6 +70,7 @@ const SEEDED_SQUAT: ExerciseView = {
   tags: [{ slug: "legs", label: "Kojos", source: TagSource.MANUAL }],
   isOwn: false,
   creatorName: null,
+  isSeeded: true,
 };
 
 describe("ExerciseDetailContent", () => {
@@ -130,6 +132,16 @@ describe("ExerciseDetailContent", () => {
     expect(screen.queryByRole("button", { name: "Redaguoti" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Ištrinti" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Pervadinti" })).toBeNull();
+  });
+
+  it("says when an exercise's creator deleted their account", () => {
+    renderContent(
+      { exercise: { ...BELT_SQUAT, isOwn: false, creatorName: null } },
+      "en",
+    );
+
+    expect(screen.getByText(/Deleted user/)).toBeVisible();
+    expect(screen.queryByText(/Gym Tracker/)).toBeNull();
   });
 
   it.each([

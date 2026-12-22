@@ -97,7 +97,7 @@ func (details SessionDetails) VisibleTo(userID int64) SessionDetails {
 // session, sets started_at.
 func CreateSession(ctx context.Context, ownerID int64, fields SessionFields, status models.SessionStatus) (models.GymSession, error) {
 	session := models.GymSession{
-		OwnerID:     ownerID,
+		OwnerID:     &ownerID,
 		Title:       canonicalOptionalText(fields.Title),
 		Location:    canonicalOptionalText(fields.Location),
 		ScheduledAt: fields.ScheduledAt.UTC(),
@@ -276,6 +276,10 @@ func InviteToSession(ctx context.Context, ownerID int64, sessionID uuid.UUID, in
 			return nil
 		default:
 			err = setInviteStatus(ctx, sessionID, inviteeID, models.InviteInvited, &ownerID)
+		}
+		if db.FailureOf(err) == db.ForeignKeyViolation {
+			// Their account was deleted since the check above.
+			return ErrInviteeNotBuddy
 		}
 		if err != nil {
 			return err

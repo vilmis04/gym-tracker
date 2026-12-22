@@ -9,6 +9,11 @@ export interface ConfirmDialogProps {
   description: string;
   /** More to read before deciding, e.g. a short summary, below the description. */
   children?: ReactNode;
+  /**
+   * Asked when the confirm button (or Enter in a field among `children`) is
+   * pressed: `false` keeps the dialog open, e.g. to show the field's error.
+   */
+  canConfirm?: () => boolean;
   confirmLabel: string;
   /** Defaults to "Cancel" (`ui.cancel`). */
   cancelLabel?: string;

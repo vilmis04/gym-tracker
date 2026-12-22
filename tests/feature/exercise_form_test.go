@@ -31,6 +31,7 @@ type exerciseViewResult struct {
 		Name               string            `json:"name"`
 		DisplayName        string            `json:"displayName"`
 		Description        *string           `json:"description"`
+		IsSeeded           bool              `json:"isSeeded"`
 		DisplayDescription *string           `json:"displayDescription"`
 		MachineID          *string           `json:"machineId"`
 		MachineName        *string           `json:"machineName"`

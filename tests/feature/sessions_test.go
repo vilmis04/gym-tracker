@@ -45,7 +45,7 @@ func createSession(t *testing.T, client *laraveltest.Client, owner models.User, 
 func joinSession(t *testing.T, client *laraveltest.Client, session models.GymSession, participant models.User) {
 	t.Helper()
 
-	if err := actions.InviteToSession(client.Context(), session.OwnerID, session.ID, participant.ID); err != nil {
+	if err := actions.InviteToSession(client.Context(), *session.OwnerID, session.ID, participant.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := actions.AcceptSessionInvitation(client.Context(), participant.ID, session.ID); err != nil {
