@@ -4,8 +4,8 @@
 # After CI succeeds on a push to `main`, deploy-production asks Coolify to
 # deploy exactly that commit and waits until https://<prod>/api/health
 # reports its SHA. The app container runs pending migrations before it
-# serves; when they fail, it never becomes healthy, the deployment fails and
-# production keeps running the previous version.
+# serves. Coolify has no rolling updates for Docker Compose: when they fail,
+# the previous version is already gone and production is down until a rollback.
 #
 # Until the repository variable DEPLOY_ENABLED is `true` (set it once the
 # environments and secrets exist), every run skips with a notice instead of
@@ -85,9 +85,9 @@ jobs:
           ref: ${{ env.DEPLOY_SHA }}
       - name: Check secrets
         run: scripts/require-env.sh COOLIFY_URL COOLIFY_API_TOKEN COOLIFY_APP_UUID PRODUCTION_URL
-      # Pins the Coolify app to DEPLOY_SHA, deploys it and waits for Coolify:
-      # a container that fails its health check fails the deployment and the
-      # old one keeps running.
+      # Pins the Coolify app to DEPLOY_SHA, deploys it and waits for Coolify.
+      # A failed build leaves the old containers running; after that they are
+      # replaced, so a later failure means downtime.
       - name: Deploy with Coolify
         id: deploy
         run: scripts/coolify-deploy.sh

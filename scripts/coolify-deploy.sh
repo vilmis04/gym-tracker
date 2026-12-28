@@ -8,16 +8,17 @@
 #
 # Steps (Coolify v4 API, https://coolify.io/docs/api-reference):
 #   1. PATCH /api/v1/applications/{uuid} {"git_commit_sha": DEPLOY_SHA}
-#      Pins the app to exactly the commit whose migrations just ran, so a newer
-#      commit on `main` (whose migrations haven't run yet) is never deployed by
-#      accident. Needs the token's `write` permission.
+#      Pins the app to exactly the commit CI tested, so a newer commit on
+#      `main` (which CI hasn't passed yet) is never deployed by accident.
+#      Needs the token's `write` permission.
 #   2. POST /api/v1/deploy?uuid={uuid}&force=false  (`deploy` permission)
 #   3. GET /api/v1/deployments/{deployment_uuid} every POLL_INTERVAL seconds
 #      until status is `finished` (exit 0) or `failed` / `cancelled*` (exit 1),
 #      or DEPLOY_TIMEOUT seconds pass (exit 1). (`read` permission)
 #
-# Coolify marks a deployment `failed` when the new container doesn't become
-# healthy; the previous container keeps serving traffic (rolling update).
+# Coolify has no rolling updates for Docker Compose: once the build is done, the
+# old containers are replaced, so a deployment that fails after that leaves
+# production down until a rollback.
 #
 # Optional: DEPLOY_TIMEOUT (default 1200 s), POLL_INTERVAL (default 10 s).
 # Requires bash, curl and jq. Writes `deployment_uuid` to $GITHUB_OUTPUT when set.
@@ -99,7 +100,7 @@ while :; do
         exit 0
         ;;
       failed | cancelled*)
-        error "Coolify deployment ${deployment_uuid} ended with status '${status}'. The previous version keeps running. See the deployment logs in Coolify."
+        error "Coolify deployment ${deployment_uuid} ended with status '${status}'. Production may be down: check it, and roll back if it is (docs/deployment.md → Roll back). See the deployment logs in Coolify."
         exit 1
         ;;
     esac

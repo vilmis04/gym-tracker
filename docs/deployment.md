@@ -95,8 +95,9 @@ The first is `APP_KEY` (encrypts sessions and cookies: changing it signs everyon
    Live updates accept connections only from pages of `APP_URL`'s host; with more than one public host, add `REVERB_APP_ALLOWED_ORIGINS` (comma-separated hosts) to the compose file.
 
    `SERVICE_PASSWORD_POSTGRES` (the database password) and `SOURCE_COMMIT` (the deployed SHA, shown by `/api/health`) are filled in by Coolify.
-4. Health checks (`/up` on the app and on Reverb) and CPU and memory limits come from the compose file; don't override them in the UI. The limits fit the server above with room to spare ([performance.md → Load](performance.md#load)). Leave *Enable gzip compression* on: the app doesn't compress.
-5. **Deploy** once by hand. The `app` container runs all migrations before it serves.
+4. *Advanced*: turn **automatic deployment** on push off, so that only commits that passed CI are deployed (step 6), and set *Build → Source commit availability* to **Available during build**: the compose file names the image after `SOURCE_COMMIT`, which Coolify keeps out of builds by default.
+5. Health checks (`/up` on the app and on Reverb) and CPU and memory limits come from the compose file; don't override them in the UI. The limits fit the server above with room to spare ([performance.md → Load](performance.md#load)). Leave *Enable gzip compression* on: the app doesn't compress.
+6. **Deploy** once by hand. The `app` container runs all migrations before it serves.
 
 ### 6. Deploy workflow (GitHub Actions)
 
@@ -122,12 +123,16 @@ The first is `APP_KEY` (encrypts sessions and cookies: changing it signs everyon
 | **Preflight** | Skips everything with a notice unless `DEPLOY_ENABLED` is `true`. |
 | **Deploy production** | [`scripts/coolify-deploy.sh`](../scripts/coolify-deploy.sh) pins the resource to the tested commit (`git_commit_sha`), queues a deployment and polls it until `finished` (fails on `failed`/`cancelled` or after 20 min). [`scripts/wait-for-health.sh`](../scripts/wait-for-health.sh) then polls `https://<prod-domain>/api/health` until `version` is that commit (5 min). |
 
-Coolify builds the image, starts the new containers, and switches traffic once `app` is healthy. Because `app` migrates and seeds the catalog before it serves, a failing migration or seed keeps it unhealthy: the deployment fails and the old containers keep serving.
+Coolify builds the image while the old containers keep serving, then runs `docker compose up`, which replaces them. Coolify has [no rolling updates for Docker Compose](https://coolify.io/docs/applications/deployments/rolling-updates), so:
+
+- **Every deploy interrupts the app briefly**, while `app` migrates, seeds the catalog and starts.
+- **A failed build changes nothing**: the old containers keep serving.
+- **A failed migration or seed, or a container that doesn't start, is downtime**: the old containers are already gone. The Deploy workflow fails; [roll back](#roll-back) at once.
 
 ### Migrations
 
 - Migrations live in [`database/migrations`](../database/migrations) and run on every `app` start (`migrate --force`; already-applied ones are skipped).
-- Old and new code run side by side for a moment during a deploy, so keep schema changes backwards compatible (add a column in one deploy, start using it in the next; drop it only when no running code reads it).
+- A rollback runs the old code on the new schema, and `queue` and `reverb` may change over at another moment than `app`, so keep schema changes backwards compatible (add a column in one deploy, start using it in the next; drop it only when no running code reads it).
 - There is no automatic down-migration on rollback. Fix forward with a new migration.
 
 ### Catalog seed
@@ -149,7 +154,7 @@ When the weekly [Security audit](ci.md#security-audit) reports the image, or a b
 
 ## Roll back
 
-The containers are stateless; the database is not rolled back.
+After a failed deploy the app may be down (see [How a deploy works](#how-a-deploy-works)): roll back first, look for the cause after. The containers are stateless; the database is not rolled back.
 
 1. Coolify → resource → *General* → set the commit SHA to the last good one → **Deploy**. (The deploy workflow pins the SHA on every run, so a plain *Redeploy* rebuilds the last deployed commit.)
 2. Or from a machine with the token: `DEPLOY_SHA=<good sha> COOLIFY_URL=… COOLIFY_API_TOKEN=… COOLIFY_APP_UUID=… sh scripts/coolify-deploy.sh`.
@@ -268,7 +273,7 @@ The two health addresses are public and say only `ok` or `unavailable`; the reas
 | *"Missing secrets/variables: …"* | Add the named secret to the `production` GitHub environment. |
 | Coolify API `401` / `403` / `404` | Token wrong or API disabled / token lacks `write`/`deploy` or this resource / wrong `COOLIFY_APP_UUID`. |
 | Deployment failed, *health check failed* | `app` didn't answer `/up`: read its logs. Usual causes: a missing required variable (the compose file names it), a failing migration, or `db` not healthy. |
-| `/api/health` reports an old or empty `version` | Traffic still goes to the old container, or `SOURCE_COMMIT` wasn't passed: check the deployment log. |
+| `/api/health` reports an old or empty `version` | The old container wasn't replaced, or `SOURCE_COMMIT` wasn't passed: check the deployment log. |
 | Google says `redirect_uri_mismatch` | The client's redirect URI must be exactly `<APP_URL>/auth/google/callback`; check `APP_URL` has `https` and no trailing slash. |
 | Sign-in loops back to the sign-in page | `APP_URL` doesn't match the domain (cookies) or `APP_KEY` changed. |
 | Live updates don't arrive | Browser console: the WebSocket to `wss://<ws-domain>` must connect (check the `reverb` domain and `REVERB_PUBLIC_HOST`). If it connects but nothing arrives, check the `queue` logs: broadcasts go through the queue. `POST /broadcasting/auth` `403` means the user asked for someone else's channel, or for a session they aren't an accepted member of (`presence-sessions.{id}`). Session updates late by about 3 s: the `queue` service runs without `--sleep=1`. |
