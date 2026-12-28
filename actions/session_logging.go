@@ -333,6 +333,12 @@ func ListSessionLog(ctx context.Context, userID int64, sessionID uuid.UUID) ([]L
 		return nil, err
 	}
 
+	return readSessionLog(ctx, sessionID)
+}
+
+// readSessionLog is ListSessionLog without its membership check, for callers
+// that have made it.
+func readSessionLog(ctx context.Context, sessionID uuid.UUID) ([]LoggedExercise, error) {
 	var (
 		sessionExercises []models.SessionExercise
 		sets             []models.SessionSet

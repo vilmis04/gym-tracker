@@ -58,18 +58,21 @@ type SessionLogNote struct {
 // exercise with its names, machine and tags in locale. Same access rules: an
 // invitee gets ErrNotSessionMember, anyone else ErrSessionNotFound.
 func ViewSessionLog(ctx context.Context, userID int64, sessionID uuid.UUID, locale string) ([]SessionLogEntry, error) {
+	// Before the concurrent reads: a refusal among them would cancel the
+	// others' queries, which closes their database connections.
+	if err := ensureSessionReader(ctx, userID, sessionID); err != nil {
+		return nil, err
+	}
+
 	var (
 		logged      []LoggedExercise
 		summaries   []sessionExerciseSummary
 		noteEditors []noteEditor
 		bests       map[uuid.UUID][]PersonalBest
 	)
-	// The summaries, note editors and bests read nothing a non-member may not see
-	// unless the log's membership check passed: their result is dropped
-	// with its error.
 	err := task.Run(ctx,
 		func(ctx context.Context) (err error) {
-			logged, err = ListSessionLog(ctx, userID, sessionID)
+			logged, err = readSessionLog(ctx, sessionID)
 			return err
 		},
 		func(ctx context.Context) (err error) {

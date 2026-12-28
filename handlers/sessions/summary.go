@@ -1,13 +1,11 @@
 package sessions
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"strconv"
 
 	"go.laravel.com/inertia"
-	"go.laravel.com/task"
 	"go.laravel.com/web"
 	"uuid"
 
@@ -36,18 +34,16 @@ func Summary(r *web.Request) *web.Response {
 	}
 
 	locale := localization.Of(r)
-	var details actions.SessionDetails
-	var summary actions.SessionSummary
-	err = task.Run(r,
-		func(ctx context.Context) (err error) {
-			details, err = actions.FindSession(ctx, readerID, sessionID)
-			return err
-		},
-		func(ctx context.Context) (err error) {
-			summary, err = actions.ViewSessionSummary(ctx, readerID, participantID, sessionID, locale)
-			return err
-		},
-	)
+	// One after the other: both refuse outsiders, and a refusal inside task.Run
+	// would cancel the other's query, which closes its database connection.
+	details, err := actions.FindSession(r, readerID, sessionID)
+	if errors.Is(err, actions.ErrSessionNotFound) {
+		return web.Abort(http.StatusNotFound)
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+	summary, err := actions.ViewSessionSummary(r, readerID, participantID, sessionID, locale)
 	if errors.Is(err, actions.ErrSessionNotFound) ||
 		errors.Is(err, actions.ErrNotSessionMember) ||
 		errors.Is(err, actions.ErrParticipantNotFound) {

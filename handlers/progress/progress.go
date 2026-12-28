@@ -74,14 +74,19 @@ func Exercise(r *web.Request) *web.Response {
 
 	userID := models.CurrentUser(r).ID
 	locale := localization.Of(r)
-	var exercise actions.ExerciseSummary
+	// Before the concurrent reads: a 404 among them would cancel the others'
+	// queries, which closes their database connections.
+	exercise, err := actions.FindExerciseSummary(r, locale, exerciseID)
+	if errors.Is(err, actions.ErrExerciseNotFound) {
+		return web.Abort(http.StatusNotFound)
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	var loggedExercises []actions.ExerciseSummary
 	var attempts []actions.ExerciseAttempt
 	err = task.Run(r,
-		func(ctx context.Context) (err error) {
-			exercise, err = actions.FindExerciseSummary(ctx, locale, exerciseID)
-			return err
-		},
 		func(ctx context.Context) (err error) {
 			loggedExercises, err = actions.ListLoggedExercises(ctx, userID, locale)
 			return err
@@ -91,9 +96,6 @@ func Exercise(r *web.Request) *web.Response {
 			return err
 		},
 	)
-	if errors.Is(err, actions.ErrExerciseNotFound) {
-		return web.Abort(http.StatusNotFound)
-	}
 	if err != nil {
 		return web.Fail(err)
 	}
